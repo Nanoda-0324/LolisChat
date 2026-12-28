@@ -23,7 +23,11 @@ if ($LASTEXITCODE -ne 0) { Write-Host '（没查成 VPet 会不会拦，照样�
 $mod = Join-Path $VPet 'mod\LolisChat'
 $plugin = Join-Path $mod 'plugin'
 New-Item -ItemType Directory -Force $plugin | Out-Null
+# 工坊更新要作者号对得上（VPet 上传时写进装好的那份 info.lps）。它是 Steam 账号的号码，不进仓库，所以盖过去之前先留着
+$info = Join-Path $mod 'info.lps'
+$author = if ((Test-Path $info) -and ((Get-Content $info -Raw -Encoding UTF8) -match 'authorid#([1-9]\d*):\|')) { $Matches[1] }
 Copy-Item "$root\mod\info.lps" $mod -Force
+if ($author) { [IO.File]::WriteAllText($info, ([IO.File]::ReadAllText($info) -replace 'authorid#0:\|', "authorid#${author}:|")) }
 Copy-Item "$root\mod\icon.png" $mod -Force
 Copy-Item "$root\mod\pet", "$root\mod\theme", "$root\mod\lolischat" $mod -Recurse -Force
 
