@@ -1,0 +1,65 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- 截图用 System.Drawing / SystemInformation -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>11.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>LolisChat</AssemblyName>
+    <RootNamespace>LolisChat</RootNamespace>
+    <!--
+      版本号只在这里改：dll 的版本、设置「关于 LolisChat」、启动日志、诊断报告都从这里读。
+      mod/info.lps 的 ver 要跟着改（2.0.0 写成 20000），CHANGELOG.md 最上面一节也是这个版本——测试会对这三处。
+    -->
+    <Version>2.0.0</Version>
+    <Product>LolisChat</Product>
+    <Company>Nanoda</Company>
+    <Authors>Nanoda</Authors>
+    <!-- 公开仓库的地址，设置「关于 LolisChat」里那个链接从这里读。没填就不显示。 -->
+    <RepositoryUrl>https://github.com/Nanoda-0324/LolisChat</RepositoryUrl>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <DebugType>none</DebugType>
+    <NoWarn>CA1416</NoWarn>
+    <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- tests/ 是独立测试工程，tools/ 是一次性小工具，examples/ 是给写 mod 的人看的例子，addons/ 是别的 mod 里带的小程序；mod/ 是发包模板 -->
+    <Compile Remove="tests\**;tools\**;examples\**;addons\**" />
+    <EmbeddedResource Remove="tests\**;tools\**;examples\**;addons\**" />
+    <None Remove="tests\**;tools\**;examples\**;addons\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- defaults/：新装时放进数据目录的默认文件，编进 dll 里 -->
+    <EmbeddedResource Include="defaults\persona.txt" LogicalName="LolisChat.defaults.persona.txt" />
+    <!-- 往 dll 里嵌东西只能嵌 VPet 的检测认得的（txt、json、xml、png……），别的会让整个 mod 不加载；自己的样子和动作所以是 mod\lolischat 里的普通文件，和别人的内容包一样。
+         编出来的 dll 旁边也放一份，台架照装好的样子摆 -->
+    <None Remove="mod\lolischat\**" />
+    <None Include="mod\lolischat\**" Link="lolischat\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="VPet-Simulator.Core">
+      <HintPath>$(VPetDir)\VPet-Simulator.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="VPet-Simulator.Windows.Interface">
+      <HintPath>$(VPetDir)\VPet-Simulator.Windows.Interface.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- Harmony 2.4.2（MIT 许可，见 libs/THIRD-PARTY.md），部署时拷到 plugin\ -->
+    <Reference Include="0Harmony">
+      <HintPath>libs\0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Panuon.WPF.UI">
+      <HintPath>$(VPetDir)\Panuon.WPF.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>

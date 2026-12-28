@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -24 48 48">
+<path d="M0 -7.5 L0 -15 M5.3 -5.3 L10.61 -10.61 M7.5 0 L15 0 M5.3 5.3 L10.61 10.61 M0 7.5 L0 15 M-5.3 5.3 L-10.61 10.61 M-7.5 0 L-15 0 M-5.3 -5.3 L-10.61 -10.61" fill="none" stroke="#6B4248" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 -7.5 L0 -15 M5.3 -5.3 L10.61 -10.61 M7.5 0 L15 0 M5.3 5.3 L10.61 10.61 M0 7.5 L0 15 M-5.3 5.3 L-10.61 10.61 M-7.5 0 L-15 0 M-5.3 -5.3 L-10.61 -10.61" fill="none" stroke="#F6D271" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="6.89" cy="-16.63" r="2.3" fill="#F6D271"/>
+<circle cx="16.63" cy="-6.89" r="2.3" fill="#F6D271"/>
+<circle cx="16.63" cy="6.89" r="2.3" fill="#F6D271"/>
+<circle cx="6.89" cy="16.63" r="2.3" fill="#F6D271"/>
+<circle cx="-6.89" cy="16.63" r="2.3" fill="#F6D271"/>
+<circle cx="-16.63" cy="6.89" r="2.3" fill="#F6D271"/>
+<circle cx="-16.63" cy="-6.89" r="2.3" fill="#F6D271"/>
+<circle cx="-6.89" cy="-16.63" r="2.3" fill="#F6D271"/>
+<circle cx="0" cy="0" r="3.6" fill="#FFF2CC" stroke="#6B4248" stroke-width="1.5" stroke-linejoin="round"/>
+</svg>

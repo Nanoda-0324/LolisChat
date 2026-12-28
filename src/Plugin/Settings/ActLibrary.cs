@@ -1,0 +1,168 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using LolisChat.Core;
+using LolisChat.Features.Companion;
+using LolisChat.Kernel;
+using LolisChat.Kernel.Settings;
+
+namespace LolisChat.Plugin
+{
+    /// <summary>
+    /// 设置「LolisActions」页的动作库：现在的形象里有的动作都摆出来，点名字她马上做给他看，右键看用在哪。
+    /// 我们画的分平常的、低落时的两排，每个都有开关（「body.off」）；低落那一排另归总开关「低落时的动作」管，它关着就都关着、拨不动。
+    /// VPet 自带的、别的 mod 带来的没有开关，只当图鉴看：自带的分好类，写着 VPet 什么时候会放（<see cref="ActAtlas"/>）。
+    /// </summary>
+    internal sealed class ActLibrary
+    {
+        private const string Section = "body";
+        private static readonly string[] Shelves = { "平常", "低落时", "VPet 自带", "其他" };   // 照 ActShelf 的顺序
+        private static int _shelf = 1;   // 看的是哪一排：换页回来还在
+
+        private readonly SettingsView _v;
+        private readonly StackPanel _root = new StackPanel();
+
+        public FrameworkElement Root => _root;
+
+        public ActLibrary(SettingsView v)
+        {
+            _v = v;
+            v.Watch(Section, Draw);
+            v.Watch("companion", Draw);   // 「低落时的动作」在那一节
+            Draw();
+        }
+
+        private IReadOnlyList<string> Off => _v.Host.Settings.Body.Value.Off;
+        /// <summary>总开关「低落时的动作」。</summary>
+        private bool LowOn => _v.Host.ProactiveConfig.Morale.LowActions;
+
+        private void Draw()
+        {
+            _root.Children.Clear();
+            var have = _v.Host.Speech.Catalog;
+            var shown = Enumerable.Range(0, Shelves.Length).Select(i => have.Where(a => (int)a.Shelf == i).ToList()).ToList();
+            if (shown[^1].Count == 0) shown.RemoveAt(shown.Count - 1);
+            if (_shelf > shown.Count) _shelf = 1;
+            var top = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+            var pick = SettingsTheme.Segments(shown.Select((s, i) => $"{Shelves[i]} {s.Count}").ToList(), _shelf, n => { _shelf = n; Draw(); });
+            DockPanel.SetDock(pick, Dock.Left);
+            top.Children.Add(pick);
+            if (Off.Count > 0 && _shelf <= (int)ActShelf.Low + 1)
+            {
+                var all = SettingsTheme.LinkButton($"关着 {Off.Count} 个，都打开");
+                all.HorizontalAlignment = HorizontalAlignment.Right;
+                all.VerticalAlignment = VerticalAlignment.Center;
+                all.Click += (_, _) => Save("动作都打开", new List<string>());
+                top.Children.Add(all);
+            }
+            _root.Children.Add(top);
+            for (int i = 0; i < shown.Count; i++)
+            {
+                if (_v.ExpandsAll) _root.Children.Add(SettingsTheme.Small(Shelves[i]));   // 渲染预览：每排都摆出来
+                else if (i != _shelf - 1) continue;
+                if (shown[i].Count == 0) { _root.Children.Add(SettingsTheme.Small("要装动作 mod「LolisActions」。", SettingsTheme.Faint)); continue; }
+                if (i == (int)ActShelf.Stock) { Atlas(shown[i]); continue; }
+                if (i == (int)ActShelf.Other) { _root.Children.Add(Chips(shown[i])); continue; }
+                bool low = i == (int)ActShelf.Low;
+                if (low && !LowOn) _root.Children.Add(Note("上面的「低落时的动作」关着，这一排都不做。", 0));
+                _root.Children.Add(Tiles(shown[i], low));
+            }
+        }
+
+        private static FrameworkElement Note(string text, double above)
+        {
+            var note = SettingsTheme.Small(text, SettingsTheme.Faint);
+            note.Margin = new Thickness(0, above, 0, 6);
+            return note;
+        }
+
+        /// <summary>图鉴：VPet 自带的一类一类摆，每类说明它什么时候放。</summary>
+        private void Atlas(IReadOnlyList<ActEntry> stock)
+        {
+            foreach (var (name, when, acts) in ActAtlas.Of(stock))
+            {
+                var head = SettingsTheme.Body(name);
+                head.Margin = new Thickness(0, _root.Children.Count == 1 ? 0 : 8, 0, 0);
+                _root.Children.Add(head);
+                _root.Children.Add(Note(when, 1));
+                _root.Children.Add(Chips(acts));
+            }
+        }
+
+        private WrapPanel Chips(IReadOnlyList<ActEntry> acts)
+        {
+            var chips = new WrapPanel();
+            foreach (var a in acts)
+            {
+                var chip = ActChip.Make(a.Name, $"{a.About}。点一下她做给你看", true, () => Try(a.Name, low: false));
+                chip.MouseRightButtonUp += (_, _) => Links(a, chip);
+                chips.Children.Add(chip);
+            }
+            return chips;
+        }
+
+        private FrameworkElement Tiles(IReadOnlyList<ActEntry> acts, bool low)
+        {
+            var wrap = new WrapPanel { Margin = new Thickness(0, 0, -8, 0) };
+            foreach (var a in acts)
+            {
+                bool free = !low || LowOn, on = free && !Off.Contains(a.Name);
+                var line = new DockPanel();
+                var toggle = SettingsTheme.Switch(on);
+                toggle.LayoutTransform = new ScaleTransform(0.76, 0.76);
+                toggle.IsEnabled = free;
+                if (!free) toggle.Opacity = 0.45;
+                toggle.ToolTip = on ? "关掉：什么时候都不做" : "打开";
+                toggle.Click += (_, _) => Save(on ? $"不做「{a.Name}」" : $"「{a.Name}」又做了", on ? Off.Append(a.Name).ToList() : Off.Where(t => t != a.Name).ToList());
+                DockPanel.SetDock(toggle, Dock.Right);
+                line.Children.Add(toggle);
+                var name = new TextBlock { Text = a.Name, FontSize = SettingsTheme.BodySize, Foreground = SettingsTheme.Text, Opacity = on ? 1 : 0.45, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+                var play = new Border { Child = name, Background = Brushes.Transparent, Cursor = Cursors.Hand, Padding = new Thickness(10, 5, 4, 6), ToolTip = $"{a.About}。点一下她做给你看，右键看用在哪" };
+                play.MouseLeftButtonUp += (_, _) => Try(a.Name, low);
+                line.Children.Add(play);
+                var tile = new Border { Child = line, Width = low ? 139 : 127, Padding = new Thickness(0, 0, 6, 0), Margin = new Thickness(0, 0, 8, 8), CornerRadius = new CornerRadius(9), Background = SettingsTheme.Background };
+                tile.MouseEnter += (_, _) => tile.Background = SettingsTheme.Hover;
+                tile.MouseLeave += (_, _) => tile.Background = SettingsTheme.Background;
+                tile.MouseRightButtonUp += (_, _) => Links(a, tile);
+                wrap.Children.Add(tile);
+            }
+            return wrap;
+        }
+
+        /// <summary>右键：这个动作用在哪几条规矩里，点一条就翻过去。</summary>
+        private void Links(ActEntry a, FrameworkElement at)
+        {
+            var body = _v.Host.Settings.Body.Value;
+            var links = ActLinks.Of(a, new ActRules(body.Rules), _v.Host.ProactiveConfig.Morale.LowStyle);
+            var menu = new ContextMenu { PlacementTarget = at };
+            void Line(string text, Action? go)
+            {
+                var item = new MenuItem { Header = text, IsEnabled = go != null };
+                if (go != null) item.Click += (_, _) => go();
+                menu.Items.Add(item);
+            }
+            bool said = a.Ours && a.Tag && body.Talk;
+            var place = a.Ours ? ActPlaces.Of(a.Graph) : null;
+            Line(links.Count > 0 || said || place != null ? $"「{a.Name}」用在" : $"「{a.Name}」没有关联的项目", null);
+            menu.Items.Add(new Separator());
+            foreach (var l in links)
+                Line($"{ActRulesPanel.CardOf(l.Where.Group)} · {ActRulesPanel.Title(l.Where)}" + (l.Stock ? "（VPet 原版）" : "") + (l.On ? "" : "（关着）"), () => ActRulesPanel.Show(_v, l.Where));
+            if (said) Line("说话时 · 她自己挑", () => _v.Open(SettingsPages.Acts, "说话时"));
+            if (place != null) Line($"{ActPlacesPanel.Pose} · {place.Name}", () => _v.Open(SettingsPages.Acts, ActPlacesPanel.Pose));
+            if (!a.Ours) Line(a.About, null);
+            menu.IsOpen = true;
+        }
+
+        private void Try(string tag, bool low) => _v.Toast(_v.Host.Speech.Rehearse(tag, low && _v.Host.Speech.HasLow(tag)) ?? $"她在做「{tag}」", undo: false);
+
+        private void Save(string what, List<string> off) =>
+            _v.Write(Section, what, new Dictionary<string, JsonNode> { ["off"] = off.Count == 0 ? null! : JsonSerializer.SerializeToNode(off, KernelJson.Settings)! });
+    }
+}

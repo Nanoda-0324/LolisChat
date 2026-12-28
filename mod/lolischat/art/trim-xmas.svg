@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 16">
+<path d="M0 1 Q40 10 80 1 Q120 10 160 1" fill="none" stroke="#9DC1B0" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(22 4.09) rotate(16)"><rect x="-1.8" y="-0.5" width="3.6" height="3" rx="0.8" fill="#8FAE9F"/><ellipse cx="0" cy="6" rx="3" ry="4.2" fill="#DA9296"/><ellipse cx="-1" cy="4.8" rx="0.8" ry="1.4" fill="#FFFFFF" opacity="0.8"/></g>
+<g transform="translate(62 3.64) rotate(-16)"><rect x="-1.8" y="-0.5" width="3.6" height="3" rx="0.8" fill="#8FAE9F"/><ellipse cx="0" cy="6" rx="3" ry="4.2" fill="#8FC0A6"/><ellipse cx="-1" cy="4.8" rx="0.8" ry="1.4" fill="#FFFFFF" opacity="0.8"/></g>
+<g transform="translate(102 4.09) rotate(16)"><rect x="-1.8" y="-0.5" width="3.6" height="3" rx="0.8" fill="#8FAE9F"/><ellipse cx="0" cy="6" rx="3" ry="4.2" fill="#E8CC86"/><ellipse cx="-1" cy="4.8" rx="0.8" ry="1.4" fill="#FFFFFF" opacity="0.8"/></g>
+<g transform="translate(142 3.64) rotate(-16)"><rect x="-1.8" y="-0.5" width="3.6" height="3" rx="0.8" fill="#8FAE9F"/><ellipse cx="0" cy="6" rx="3" ry="4.2" fill="#93BDD6"/><ellipse cx="-1" cy="4.8" rx="0.8" ry="1.4" fill="#FFFFFF" opacity="0.8"/></g>
+</svg>

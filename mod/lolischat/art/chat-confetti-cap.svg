@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 16">
+<path d="M20 12 C15 7 11 15 7 12 C4 9.5 5 7 7.5 7.5" fill="none" stroke="#8CC2EA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M24 12 C29 8 31 15.5 36 13 C40 11 39 7.5 36.5 8.5" fill="none" stroke="#F59AB5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M22 11 C19 5 13 2.5 12.5 6 C12 9.5 16 12.5 22 11 Z" fill="#F59AB5" stroke="#D9738F" stroke-width="1" stroke-linejoin="round"/>
+<path d="M22 11 C25 5 31 2.5 31.5 6 C32 9.5 28 12.5 22 11 Z" fill="#8CC2EA" stroke="#649FCB" stroke-width="1" stroke-linejoin="round"/>
+<path d="M21.5 12 L18 15 M22.5 12 L26 15" fill="none" stroke="#F59AB5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="22" cy="11" r="2.4" fill="#F6CB5C" stroke="#C79A33" stroke-width="1"/>
+<circle cx="4" cy="13.5" r="1.1" fill="#F6CB5C"/>
+<circle cx="41.5" cy="4.5" r="1.1" fill="#B9A6E0"/>
+<rect x="9" y="1.5" width="2.4" height="2.4" rx="0.5" fill="#B9A6E0" transform="rotate(30 10.2 2.7)"/>
+<rect x="35" y="2" width="2.2" height="2.2" rx="0.5" fill="#F6CB5C" transform="rotate(-20 36 3)"/>
+</svg>

@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 「功能关着时发出去的请求和旧版一字不差」：装真的插件、假的 VPet，抓最终请求体。用法见 compare.sh -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <LangVersion>11.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <NoWarn>CA1416</NoWarn>
+  </PropertyGroup>
+
+  <!-- VPet 主程序不引用、不复制，要核对挂在它上面的补丁时按这个位置加载 -->
+  <ItemGroup>
+    <AssemblyMetadata Include="VPetDir" Value="$(VPetDir)" />
+  </ItemGroup>
+
+  <!-- VPet 解图片用的本机库，pose 那套要用 -->
+  <ItemGroup>
+    <None Include="$(VPetDir)\libSkiaSharp.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="$(VPetDir)\VPet-Simulator.Core.dll;$(VPetDir)\VPet-Simulator.Windows.Interface.dll;$(VPetDir)\Panuon.WPF.UI.dll;$(VPetDir)\Panuon.WPF.dll;$(VPetDir)\LinePutScript.dll;$(VPetDir)\LinePutScript.Localization.WPF.dll;..\..\libs\0Harmony.dll" />
+  </ItemGroup>
+
+</Project>

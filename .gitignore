@@ -1,0 +1,11 @@
+bin/
+obj/
+tests/**/bin/
+tests/**/obj/
+*.user
+.vs/
+# 本机路径（VPet 装在哪）写在这里，不进仓库；样例见 LolisChat.local.props.example
+LolisChat.local.props
+
+# 打包的发布文件（pack.ps1）
+dist/

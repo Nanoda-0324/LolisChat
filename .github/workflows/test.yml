@@ -1,0 +1,26 @@
+# 每次推送、每个 PR：跑 tests/CoreTest（内核、领域和共用件的全部断言）。
+# 测试工程不引用 VPet，云上直接能跑；插件本体（LolisChat.csproj）要引用本机装的 VPet，这里不编它。
+# 换三种系统语言各跑一遍：中文、英文，还有用逗号当小数点的德语——数字和时间的格式问题在这里就暴露。
+name: 测试
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  core:
+    name: 测试（${{ matrix.culture }}）
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        culture: [zh-CN, en-US, de-DE]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: 跑测试（最后一行要是「全部通过」，有失败时退出码不是 0）
+        env:
+          LOLIS_TEST_CULTURE: ${{ matrix.culture }}
+        run: dotnet run --project tests/CoreTest -c Release

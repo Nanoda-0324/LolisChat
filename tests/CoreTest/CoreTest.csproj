@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>11.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!--
+      直接编译主工程里不碰 VPet 的几层：内核（Kernel）、搬好家的领域逻辑（Features）、还没搬的（Core）。
+      这个测试工程不引用 VPet：谁在这两层里用了 VPet 或 WPF，这里就编译不过——分层的守门员。
+    -->
+    <Compile Include="..\..\src\Kernel\**\*.cs" Link="Kernel\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Features\**\*.cs" Link="Features\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Core\**\*.cs" Link="Core\%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- 真正的绘画调度、请求和收图。宿主由测试替代，不加载 VPet 或 WPF。 -->
+    <Compile Include="..\..\src\Plugin\Features\Life\PaintModule.Craft.cs;..\..\src\Plugin\Features\Life\PaintModule.Requests.cs;..\..\src\Plugin\Features\Life\PaintModule.Generation.cs" Link="Paint\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Plugin\Features\Companion\CompanionModule.Initiative.cs" Link="Companion\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Plugin\LolisSettings.cs;..\..\src\Plugin\LolisChatPlugin.Models.cs;..\..\src\Plugin\Settings\PlayStyles.cs;..\..\src\Plugin\Settings\ConfigFileSource.cs;..\..\src\Plugin\Settings\AboutFacts.cs;..\..\src\Plugin\Settings\Limits.cs" Link="Host\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Plugin\Features\Memory\KnowledgeModule.cs;..\..\src\Plugin\Api\LolisChatApi*.cs" Link="Host\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

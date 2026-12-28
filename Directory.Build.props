@@ -1,0 +1,11 @@
+<Project>
+  <!--
+    VPet 装在哪：编译要引用 VPet 自带的几个 dll。
+    默认按 Steam 的常见安装位置找；装在别处就复制 LolisChat.local.props.example 为 LolisChat.local.props 改路径
+    （这个文件不进仓库），或者编译时加 -p:VPetDir=...
+  -->
+  <Import Project="LolisChat.local.props" Condition="Exists('$(MSBuildThisFileDirectory)LolisChat.local.props')" />
+  <PropertyGroup>
+    <VPetDir Condition="'$(VPetDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\VPet</VPetDir>
+  </PropertyGroup>
+</Project>

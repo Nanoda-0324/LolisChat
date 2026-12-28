@@ -1,0 +1,34 @@
+// LolisChat 内容包示例。不用写代码：一个 VPet mod 的文件夹里放 lolischat\pack.json 就行。
+// 每一项的写法见 docs/改装指南.md 的「内容包」。改完在她头上那个输入框里发「/调试 内容包」，会重新读一遍，写错的地方逐条告诉你，不用重启。
+{
+  "format": 1,
+  "id": "hello-pack",       // 小写字母、数字、横线。发出去以后别改：别人换到的东西按它认
+  "name": "秋天的小包",
+  "author": "你的名字",
+
+  "looks": [
+    // 气泡：底、边、名字的颜色，右上角一枚小图案。没写 price 就按默认的价钱
+    { "id": "maple", "kind": "bubble", "name": "枫叶", "about": "暖橙的底，角上一片枫叶", "fill": "#FFF4E8", "edge": "#E8B48A", "title": "#8A4A2E", "mark": "art/maple.svg" },
+
+    // 摸头特效：几张图轮着冒，share 是各占几份
+    { "id": "fall", "kind": "pat", "name": "落叶", "about": "枫叶里夹着小橡果", "art": [{ "file": "art/maple.svg", "share": 3 }, { "file": "art/acorn.svg", "share": 1 }] },
+
+    // 贴纸样式：回忆册里贴纸用的纸。花纹有 grid 方格、lines 横线、dots 圆点
+    { "id": "leaf-paper", "kind": "paper", "name": "落叶笺", "about": "米色横线纸，压着一片枫叶", "fill": "#FFFAF0", "edge": "#E3C9A0", "pattern": "lines", "ink": "#F3E6CF", "mark": "art/maple.svg" },
+
+    // 对话框：聊天里她那边、你那边（mine）的底色，和头顶输入框
+    { "id": "oak", "kind": "chat", "name": "橡果", "about": "奶咖色的话框，角上一颗橡果", "price": 80, "fill": "#FFF9F0", "edge": "#DCC3A0", "mine": "#F6E8D2", "mark": "art/acorn.svg" },
+
+    // 主面板皮肤：fill 页面的底，side 左边那条的底，edge 分界线，accent 唯一的强调色（发送键、心气条，上面写白字），mark 侧栏底下一枚。
+    // tile 是铺在页面底上的淡花纹；还能加 trim 上沿的花边、bead 心气条头上的小图、scene 输入框里的一小幅景，大小见改装指南
+    { "id": "harvest", "kind": "panel", "name": "丰收", "about": "麦色的底，落着几片枫叶", "fill": "#FFFDF8", "side": "#F9F0DE", "edge": "#EBDCBF", "accent": "#96693A", "mark": "art/acorn.svg", "tile": "art/tile.svg" }
+  ],
+
+  // 日子：那天她会来祝贺一句（话是她自己写的），VPet 开着就白送 gifts 里的几件，过后用星糖换
+  "days": [
+    { "id": "maple-day", "name": "赏枫日", "on": "11-08", "from": 2026, "hint": "秋天出门看红叶的日子", "gifts": ["leaf-paper"] }
+  ],
+
+  // 资料：聊到时她会翻。一份 .txt 或 .md，空一行就是一段
+  "knowledge": ["资料/红叶.txt"]
+}

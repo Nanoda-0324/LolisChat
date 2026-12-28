@@ -1,0 +1,16 @@
+name: 想要一个功能
+description: 想让她多会一件事，或者哪里用着别扭
+labels: [想法]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: 想要什么
+      description: 你想让她做什么、什么时候做；现在是怎样的。
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: 为什么
+      description: 碰到了什么情况让你想要这个。

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    动作 mod「LolisActions」里带的小程序。画（pet 文件夹）不在这个仓库里，打包脚本把编出来的 dll 放进它的 plugin 文件夹。
+    VPet 的 mod 设置里，只有自己文件夹里带着插件的 mod 才有「设置」按钮，所以要有这么一个。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <LangVersion>11.0</LangVersion>
+    <AssemblyName>LolisActions</AssemblyName>
+    <RootNamespace>LolisActions</RootNamespace>
+    <Version>1.3.0</Version>
+    <Company>Nanoda</Company>
+    <Authors>Nanoda</Authors>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <DebugType>none</DebugType>
+    <EnableDefaultNoneItems>false</EnableDefaultNoneItems>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="VPet-Simulator.Core"><HintPath>$(VPetDir)\VPet-Simulator.Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="VPet-Simulator.Windows.Interface"><HintPath>$(VPetDir)\VPet-Simulator.Windows.Interface.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Panuon.WPF.UI"><HintPath>$(VPetDir)\Panuon.WPF.UI.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

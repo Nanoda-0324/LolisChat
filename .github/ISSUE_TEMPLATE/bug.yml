@@ -1,0 +1,32 @@
+name: 出问题了
+description: 她不说话、报错、设置不生效、界面挡住了……
+labels: [问题]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        先在设置「概览 · 关于」里点「导出诊断报告」，把内容贴在下面。报告里的密钥、网址、用户名、聊天内容都遮掉了，贴之前还是自己看一眼。
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 你做了什么，她怎么了，你本来以为会怎样。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 怎么能再出现一次
+      placeholder: |
+        1. ……
+        2. ……
+  - type: textarea
+    id: report
+    attributes:
+      label: 诊断报告
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: LolisChat 版本
+      description: 设置「概览 · 关于」里写着，比如 2.0.0

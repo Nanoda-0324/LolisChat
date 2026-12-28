@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <LangVersion>11.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>动作测试</AssemblyName>
+    <RootNamespace>LolisChat.ActionTester</RootNamespace>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 动作表和 mod 用同一份，不另抄 -->
+    <Compile Include="..\..\src\Core\MoodActions.cs" Link="MoodActions.cs" />
+    <!-- VPet 装在哪，编译时记进去，运行时照着找动画 -->
+    <AssemblyMetadata Include="VPetDir" Value="$(VPetDir)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 动画叫什么名字，直接问 VPet 自己的代码 -->
+    <Reference Include="VPet-Simulator.Core">
+      <HintPath>$(VPetDir)\VPet-Simulator.Core.dll</HintPath>
+    </Reference>
+    <Reference Include="LinePutScript">
+      <HintPath>$(VPetDir)\LinePutScript.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+</Project>

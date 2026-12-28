@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 16">
+<path d="M0 2 Q24 8 48 2 Q72 8 96 2" fill="none" stroke="#9DBB8D" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0 C3 -3.5 8 -3.5 10 0 C8 3.5 3 3.5 0 0 Z" fill="#A9C998" transform="translate(8 3.67) rotate(55) scale(1)"/>
+<path d="M0 0 C3 -3.5 8 -3.5 10 0 C8 3.5 3 3.5 0 0 Z" fill="#C2DAB3" transform="translate(20 4.92) rotate(100) scale(0.9)"/>
+<path d="M0 0 C3 -3.5 8 -3.5 10 0 C8 3.5 3 3.5 0 0 Z" fill="#8FB680" transform="translate(33 4.58) rotate(45) scale(1.1)"/>
+<path d="M0 0 C3 -3.5 8 -3.5 10 0 C8 3.5 3 3.5 0 0 Z" fill="#C2DAB3" transform="translate(44 2.92) rotate(125) scale(0.7)"/>
+<path d="M0 0 C3 -3.5 8 -3.5 10 0 C8 3.5 3 3.5 0 0 Z" fill="#C2DAB3" transform="translate(56 3.67) rotate(70) scale(0.8)"/>
+<path d="M0 0 C3 -3.5 8 -3.5 10 0 C8 3.5 3 3.5 0 0 Z" fill="#A9C998" transform="translate(68 4.92) rotate(110) scale(1.1)"/>
+<path d="M0 0 C3 -3.5 8 -3.5 10 0 C8 3.5 3 3.5 0 0 Z" fill="#8FB680" transform="translate(81 4.58) rotate(50) scale(0.9)"/>
+<path d="M0 0 C3 -3.5 8 -3.5 10 0 C8 3.5 3 3.5 0 0 Z" fill="#C2DAB3" transform="translate(90 3.31) rotate(120) scale(0.6)"/>
+</svg>

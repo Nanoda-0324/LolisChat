@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>HelloLolis</AssemblyName>
+    <RootNamespace>HelloLolis</RootNamespace>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <DebugType>none</DebugType>
+    <EnableDefaultNoneItems>false</EnableDefaultNoneItems>
+  </PropertyGroup>
+  <!-- VPet 装在哪（VPetDir）由上一层的 Directory.Build.props 给；把这个文件夹单独拿走用时，自己写一个。不用引用 LolisChat.dll。 -->
+  <ItemGroup>
+    <Reference Include="VPet-Simulator.Core"><HintPath>$(VPetDir)\VPet-Simulator.Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="VPet-Simulator.Windows.Interface"><HintPath>$(VPetDir)\VPet-Simulator.Windows.Interface.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,6 @@
+<Project>
+  <!-- 复制成 LolisChat.local.props，改成你自己的 VPet 安装目录（里面有 VPet-Simulator.Windows.exe 的那个） -->
+  <PropertyGroup>
+    <VPetDir>D:\SteamLibrary\steamapps\common\VPet</VPetDir>
+  </PropertyGroup>
+</Project>

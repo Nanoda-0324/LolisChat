@@ -1,0 +1,35 @@
+# LolisChat 代码格式约定（VS / Rider / VS Code 都认）。改格式前先看 CONTRIBUTING.md。
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+indent_style = space
+indent_size = 4
+trim_trailing_whitespace = true
+
+# Windows PowerShell 5.1 读无 BOM 的 UTF-8 会把中文当成 ANSI，脚本必须带 BOM
+[*.{ps1,bat,cmd}]
+charset = utf-8-bom
+end_of_line = crlf
+
+[*.{json,csproj,props,targets,xml,yml,yaml,lps}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.cs]
+# using 排序：System 在前
+dotnet_sort_system_directives_first = true
+# 私有字段 _camelCase，其余 PascalCase（现有代码的写法）
+dotnet_naming_rule.private_fields_underscore.symbols = private_fields
+dotnet_naming_rule.private_fields_underscore.style = underscore_camel
+dotnet_naming_rule.private_fields_underscore.severity = suggestion
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+dotnet_naming_style.underscore_camel.required_prefix = _
+dotnet_naming_style.underscore_camel.capitalization = camel_case
+csharp_new_line_before_open_brace = all
+csharp_prefer_braces = when_multiline:suggestion
