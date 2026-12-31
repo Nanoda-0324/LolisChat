@@ -83,6 +83,39 @@ internal static partial class Program
         Check(!r.ok && r.found == glm && asked.Count == 4 && r.text.Contains("模型不存在"), "怎么写都不行的：说的是接口给的原因，写法不动");
         r = await Find(openai, b => b["reasoning_effort"] != null ? (200, thinks) : Bad(429, "访问量过大"));
         Check(r.ok && r.found == openai && asked.Count == 2 && !r.text.Contains("无法关闭"), "通了、再试时被限流：算通，不乱说关不掉");
+
+        // 关不掉思考的模型：她说短话时字数全被想光，正文是空的
+        async Task<ChatResult> Say(string model, Func<JsonNode, (int, string)> how, int max = 300, string level = "off")
+        {
+            asked.Clear();
+            server = how;
+            using var client = new DeepSeekClient(() => new LolisConfig { ApiBaseUrl = $"http://127.0.0.1:{port}/v1", ApiKey = "k", Model = model, MaxTokens = max, ThinkingLevel = level });
+            return await client.SendAsync(new List<Msg> { Msg.User("说一句") }, null, CancellationToken.None);
+        }
+        static int Room(JsonNode b) => (int)b["max_tokens"];
+        static string Line(string text, string end, int spent, int thoughts) => new JsonObject
+        {
+            ["choices"] = new JsonArray(new JsonObject { ["message"] = new JsonObject { ["role"] = "assistant", ["content"] = text }, ["finish_reason"] = end }),
+            ["usage"] = new JsonObject { ["prompt_tokens"] = 100, ["completion_tokens"] = spent, ["completion_tokens_details"] = new JsonObject { ["reasoning_tokens"] = thoughts } },
+        }.ToJsonString();
+        (int, string) Thinker(JsonNode b) => (200, Room(b) < 1500 ? Line("", "length", Room(b), Room(b)) : Line("陪我聊几句嘛。", "stop", 900, 880));
+        var said = await Say("想得多", Thinker);
+        Check(said.Message.Content == "陪我聊几句嘛。" && asked.Count == 2 && Room(asked[0]) == 300 && Room(asked[1]) == ThinkRoom.Least, "字数全被想光、一个字没说：多留地方再问一次，说得出来", $"{said.Message.Content} {asked.Count}");
+        Check(said.Usage.Prompt == 200 && said.Usage.Completion == 1200 && said.Usage.Reasoning == 1180, "两回花的都记账", $"{said.Usage.Prompt} {said.Usage.Completion} {said.Usage.Reasoning}");
+        said = await Say("想得多", Thinker);
+        Check(said.Message.Content.Length > 0 && asked.Count == 1 && Room(asked[0]) == ThinkRoom.Least, "以后直接多留，只问一次");
+        await Say("想得多", Thinker, max: 8192);
+        Check(asked.Count == 1 && Room(asked[0]) == 8192, "本来就给得够的不动");
+        await Say("一直想", b => (200, Line("", "length", Room(b), Room(b))));
+        Check(asked.Count == 2, "多给了还是想光：不再接着问");
+        said = await Say("说半句", b => (200, Room(b) < 1500 ? Line("陪我聊", "length", 300, 296) : Line("陪我聊几句嘛。", "stop", 400, 390)));
+        Check(said.Message.Content == "陪我聊几句嘛。" && asked.Count == 2, "想到只剩几个字、说了半句的也算");
+        said = await Say("话多", b => (200, Line("说个没完", "length", 300, 0)));
+        Check(said.Message.Content == "说个没完" && asked.Count == 1, "没想、只是话多：照原来的，不重问");
+        said = await Say("不想说", b => (200, Line("", "stop", 1, 0)));
+        Check(said.Message.Content.Length == 0 && asked.Count == 1, "她自己不想说：不追着问");
+        await Say("要想", b => (200, Line("", "length", Room(b), Room(b))), level: "high");
+        Check(asked.Count == 1, "本来就让它想的不归这里管");
         listener.Close();
 
         static JsonObject Sent(string effort, string level) => DeepSeekClient.BuildBody(new LolisConfig { Model = "m", ThinkingLevel = level, ThinkingParam = false, EffortStyle = effort }, new List<Msg> { Msg.User("x") }, null);

@@ -42,6 +42,18 @@ namespace LolisChat.Core
 
         private async Task<ChatResult> SendOnceAsync(LolisConfig cfg, IReadOnlyList<Msg> messages, JsonArray tools, CancellationToken ct, Action onSent)
         {
+            cfg = ThinkRoom.For(cfg);
+            var r = await AskOnceAsync(cfg, messages, tools, ct, onSent).ConfigureAwait(false);
+            if (ThinkRoom.Again(cfg, r) is not { } wide) return r;
+            var again = await AskOnceAsync(wide, messages, tools, ct, onSent).ConfigureAwait(false);
+            // 两回都花了：并在一起记账
+            again.Usage ??= new Usage();
+            if (r.Usage is { } u) { again.Usage.Prompt += u.Prompt; again.Usage.Completion += u.Completion; again.Usage.CacheHit += u.CacheHit; again.Usage.CacheMiss += u.CacheMiss; again.Usage.Reasoning += u.Reasoning; }
+            return again;
+        }
+
+        private async Task<ChatResult> AskOnceAsync(LolisConfig cfg, IReadOnlyList<Msg> messages, JsonArray tools, CancellationToken ct, Action onSent)
+        {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(Timeout(cfg));
             using var req = Request(cfg, messages, tools, stream: false);
