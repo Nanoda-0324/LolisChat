@@ -13,7 +13,7 @@ namespace LolisChat.Features.Calendar
         [Setting("节日那天主面板摆上照片", Level = SettingLevel.Tune, Hint = "用你在 VPet 里解锁过的照片")]
         public bool Banner { get; set; } = true;
 
-        [Setting("跨年夜陪你到零点", Costs = true, Level = SettingLevel.Tune, Hint = "12 月 31 日晚上，她等你到零点")]
+        [Setting("跨年夜陪你到零点", Costs = true, Level = SettingLevel.Tune, Hint = "12 月 31 日晚上，她不去睡，陪你熬夜")]
         public bool NewYear { get; set; } = true;
     }
 }

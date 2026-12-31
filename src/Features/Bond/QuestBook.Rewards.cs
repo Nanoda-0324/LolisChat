@@ -40,7 +40,7 @@ namespace LolisChat.Features.Bond
                         if (q.DoneAt is DateTime at && at <= now && now - at < TimeSpan.FromDays(1)
                             && !string.IsNullOrEmpty(q.Id) && State.Stickers.Any(s => s.QuestId == q.Id && s.At == at)
                             && !_retryRewards.Any(p => p.quest.Id == q.Id))
-                            _retryRewards.Add((q, State.StreakDay == QuestGen.DayKey(at) ? State.Streak : 0));
+                            _retryRewards.Add((q, State.StreakDay == QuestGen.DayKey(q.IssuedAt == default ? at : q.IssuedAt) ? State.Streak : 0));
                     _loadedRewards = null;
                 }
                 if (_retryRewards.Count == 0) return;

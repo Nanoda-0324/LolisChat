@@ -25,7 +25,9 @@ namespace LolisChat.Plugin
         private CompanionModule State => this;
         private CompanionModule World => this;
         private CompanionModule Muse => this;
-        internal string? Resting => null;
+        internal string? RestingFor(Matter matter) => Hours.Wait(matter);
+        internal readonly SpendHours Hours;
+        internal readonly HoursSettings HoursCfg = new();
         private readonly string _promptPath = "";
         private readonly Func<string>[] ProactiveHints = Array.Empty<Func<string>>();
         private readonly ProactiveScheduler Scheduler;
@@ -42,6 +44,7 @@ namespace LolisChat.Plugin
         {
             Agent = agent;
             Clock = new ManualClock(now);
+            Hours = new SpendHours(Clock, () => HoursCfg);
             Journal = new JournalBook(dir, Clock);
             Budget = new BudgetBook(null, Clock, () => new BudgetSettings());
             Voice = new VoiceArbiter(speaker, Clock, () => new VoiceRules());

@@ -69,8 +69,8 @@ internal static partial class Program
         var again = Stars.Rebuild(log, now.AddDays(1))!;
         Check(Stars.Balance(again) == 4 && Stars.Owned(again).Contains("sea") && again.Opened == t0 && Stars.Rebuild(new[] { Quest("x", t0) }, now) == null, "存档没了：从开张那条起重算；没开过张就是没有");
         Check(Stars.ReadFrom(again, t0.AddDays(60)) == again.Bought[0].At && Stars.ReadFrom(again, t0.AddDays(1)) == t0.AddDays(1 - Stars.LookBackDays), "很旧的存档：从它最后一笔看起");
-        var broken = new StarState { Got = null!, Bought = new List<StarBuy> { null! }, Untold = null! }; StarState.Fix(broken);
-        Check(broken.Got.Count == 0 && broken.Bought.Count == 0 && broken.Untold.Count == 0, "文件里缺了的补上");
+        var broken = new StarState { Got = null!, Bought = new List<StarBuy> { null! }, Untold = null!, Unsaid = null! }; StarState.Fix(broken);
+        Check(broken.Got.Count == 0 && broken.Bought.Count == 0 && broken.Untold.Count == 0 && broken.Unsaid.Count == 0, "文件里缺了的补上");
 
         // 过节
         var gift = Of("xmas-bubble");
@@ -87,5 +87,18 @@ internal static partial class Program
         var late = new StarState(); Stars.Open(late, 0, new DateTime(2026, 12, 29, 12, 0, 0));
         Check(Stars.Gifts(late, Looks.All, new DateTime(2026, 12, 29, 13, 0, 0), On).Count == 5 && Stars.Gifts(New(), Looks.All, new DateTime(2026, 12, 31, 23, 0, 0), On).Count == 5 && Stars.Gifts(New(), Looks.All, new DateTime(2027, 1, 8, 13, 0, 0), On).Count == 0, "那一周里哪天开着都送，晚几天才装上的也有；过了一周用星糖换");
         Check(Stars.Gifts(new StarState(), Looks.All, t0, On).Count == 0, "还没开张：不送");
+
+        // 到手的她提一句：只有已经是他的、一周以内的；明年同一天不会又冒出来
+        var told = New();
+        told.Unsaid.AddRange(Looks.All.Where(l => l.Days.Length > 0).Select(l => l.Id));   // 就算记多了，没到手的也说不出来
+        Check(Stars.Unsaid(told, Looks.All, t0).Count == 0, "还没到手的节日专属：一件都不给她说");
+        foreach (var l in Stars.Gifts(told, Looks.All, t0, On)) Stars.Take(told, l, 0, t0);
+        Check(Stars.Unsaid(told, Looks.All, t0).Count == 5 && Stars.Unsaid(told, Looks.All, t0).All(l => l.Days.Contains("xmas")) && Stars.Unsaid(told, Looks.All, t0.AddDays(Stars.GraceDays)).Count == 5
+            && Stars.Unsaid(told, Looks.All, t0.AddDays(Stars.GraceDays + 1)).Count == 0 && Stars.Unsaid(told, Looks.All, t0.AddYears(1)).Count == 0, "到手的说得出来，过了一周、到了明年都不再提");
+        Check(Stars.Unsaid(told, Looks.All, t0.AddDays(-1)).Count == 0, "时钟回到发放前，不提前提及");
+        var five = Stars.Unsaid(told, Looks.All, t0);
+        string inside = QuestPrompts.GiftsInGreeting("圣诞节", five), alone = QuestPrompts.GiftsAsk("圣诞节", five);
+        Check(new[] { inside, alone }.All(a => five.All(l => a.Contains(Looks.Title(l))) && a.Contains("都不提") && !Looks.All.Where(l => l.Days.Length > 0 && !five.Contains(l)).Any(l => a.Contains(l.Name)) && !a.Contains("星糖")),
+            "给她的话：只有到手的几件，别的节日叫她别提", inside + "\n" + alone);
     }
 }

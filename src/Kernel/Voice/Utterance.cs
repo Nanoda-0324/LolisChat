@@ -32,6 +32,8 @@ namespace LolisChat.Kernel.Voice
         public string? Mood { get; init; }
         /// <summary>那个动作刚做过也照做（睡前打哈欠）；平时五分钟内不重样，改成张嘴说话。</summary>
         public bool Again { get; init; }
+        /// <summary>话后面带的那张表情图的名字：他没开着聊天页时，在她头边冒出来（桌面表情开着才有）。</summary>
+        public string? Pic { get; init; }
         /// <summary>气泡里带的图。</summary>
         public string? ImagePath { get; init; }
         /// <summary>气泡里带的卡片（研究笔记这类）：标题、预览、点开打开的文件。</summary>

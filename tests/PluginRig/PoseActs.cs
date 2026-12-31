@@ -143,14 +143,14 @@ internal static partial class Program
         ok(await Soon(() => Played().Contains("proud")) && await Soon(() => Played().EndsWith("Default"), 12), "「干完活」试做：做单子上的头一样", Played());
         await stand();
         await Ui(() => Click(Inside(Line(Done)).OfType<Grid>().First()));   // 点开这一条
-        ok(await Ui(() => Words(Line(Done))) is var opened && opened.Contains("预设") && opened.Contains("得意") && !opened.Contains("伸懒腰"), "点开「干完活」：有预设可挑，这个形象做不出来的动作不列", opened);
+        ok(await Ui(() => Words(Line(Done))) is var opened && opened.Contains("预设") && opened.Contains("得意") && !opened.Contains("打哈欠"), "点开「干完活」：有预设可挑，这个形象做不出来的动作不列", opened);
         await stand(); await Ui(() => Click(Chip(Done, "骄傲", "骄傲")));
         ok(await Soon(() => Played().Contains("proud")), "…点动作的名字：做给你看", Played());
         await Soon(() => Played().EndsWith("Default"), 12); await stand();
         var finder = await Ui(() => Picker(Done));
         var offered = await Ui(() => Offered(finder));
         await Ui(() => Seek(finder, "nod"));
-        ok(offered.Count > 5 && offered.Contains("听你说") && !offered.Any(t => t is "发呆" or "蹲下" or "低落·委屈") && !offered.Contains("骄傲") && !offered.Contains("睡觉") && await Ui(() => Offered(finder)) is ["点头"], "「加一个…」：我们的都在、VPet 自带的和已有的不列，打字就只剩对得上的", offered.Count + "：" + string.Join("、", offered) + "｜" + await Ui(() => string.Join("、", Offered(finder))));
+        ok(offered.Count > 5 && offered.Contains("听你说") && offered.Contains("蹲下") && !offered.Any(t => t is "发呆" or "低落·委屈") && !offered.Contains("骄傲") && !offered.Contains("睡觉") && await Ui(() => Offered(finder)) is ["点头"], "「加一个…」：我们的都在，VPet 自带的只列并过来的那几个，已有的不列，打字就只剩对得上的", offered.Count + "：" + string.Join("、", offered) + "｜" + await Ui(() => string.Join("、", Offered(finder))));
         await Shot("加一个", await Ui(() => { Seek(finder, "手"); return (FrameworkElement)finder.Child; }));
         await Ui(() => finder.IsOpen = false); await Ui(() => Add(Done, "点头")); await Ui(() => Click(Chip(Done, "骄傲", "×")));
         await Shot("改一条");

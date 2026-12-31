@@ -21,7 +21,7 @@ namespace LolisChat.Plugin
         public void Start(LolisChatPlugin host)
         {
             _host = host;
-            host.State.AddFragment(() => StateExtras.Nightly(_host.Now));
+            host.State.AddFragment(() => _host.StaysUp(_host.Now) ? null : StateExtras.Nightly(_host.Now));   // 跨年夜困不困由跨年那一句说
             host.State.AddFragment(() => { var a = host.Presence.Marker(); return a.Away ? StateExtras.AwayFragment : null; });
             // 没息屏但好久没动键鼠：也告诉她多半不在（和上一条二选一）
             host.State.AddFragment(() => host.Presence.ScreenOff ? null : StateExtras.IdleAwayFragment(host.Presence.IdleSeconds, host.ProactiveConfig.Drive.AwayMinutes));

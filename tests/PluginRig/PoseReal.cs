@@ -18,7 +18,7 @@ using VPet_Simulator.Windows.Interface;
 /// </summary>
 internal static partial class Program
 {
-    private static string RealPack => Part?.StartsWith("真") == true ? Environment.GetEnvironmentVariable("PACK") ?? throw new ArgumentException("真包要另给 PACK=动作包文件夹") : null;
+    private static string RealPack => Part?.StartsWith("真") == true ? Path.GetFullPath(Environment.GetEnvironmentVariable("PACK") ?? throw new ArgumentException("真包要另给 PACK=动作包文件夹")) : null;   // VPet 照路径里的字认类别，只认反斜杠：正斜杠的会把 steamapps/common 当成 Common
 
     /// <summary>pose.sh 把真包拆成几份同时跑：真包1、真包2 各放一半整段的动作，真包3 放伸手、听、举牌子、关开关、被哄好；真包4～7 是开心、平常各放一遍。只写「真包」是全都放。</summary>
     private static bool Mine(int share) => Part == "真包" || Part == "真包" + share;

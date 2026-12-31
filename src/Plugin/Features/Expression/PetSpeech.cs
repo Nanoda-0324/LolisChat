@@ -33,6 +33,7 @@ namespace LolisChat.Plugin
         private void Speak(string text, string graph, bool force, System.Windows.UIElement content = null, IShowReceipt receipt = null)
         {
             var say = new LolisSay(text, Narration.Show(text, null).aloud, graph, force, content) { Dropped = () => Hush(force ? graph : null) };
+            BubbleHoldModule.Mark(say.Text);
             if (receipt != null) BubbleWatch.Follow(_host, say, receipt);
             if (force && graph != null) SayStart.Watch(_host, say, graph);
             MW.Main.Say(say);
@@ -61,13 +62,12 @@ namespace LolisChat.Plugin
         {
             mood = Narration.Show(text, mood).mood;
             bool hint = Array.IndexOf(LolisTalkBox.Hints, text) >= 0;
-            BubbleHoldModule.Mark(text, hold: !hint);   // 「（想一想…）」这种过程提示不用多停
             try
             {
                 MW.Dispatcher.Invoke(() =>
                 {
                     // 「（想一想…）」这种过程提示：气泡冒出来，她接着想（不收思考动作）
-                    if (hint) { MW.Main.Say(text, null, false, null); return; }
+                    if (hint) { BubbleHoldModule.Mark(text, hold: false); MW.Main.Say(text, null, false, null); return; }
                     // 她睡着时冒出来的系统提示：不是她在说话，别让她睡眼惺忪地张嘴
                     if (receipt == null && MW.Main.State == VPet_Simulator.Core.Main.WorkingState.Sleep && SaidBook.IsHint(text)) { Speak(text, null, false); return; }
                     string act = again ? ActionGraph(mood) : ActionFor(mood);
@@ -87,7 +87,6 @@ namespace LolisChat.Plugin
         /// <summary>只冒个气泡，不算她开口：正做着什么接着做（调试命令的回执，不然刚叫她做的动作会被这句收掉）。任意线程。</summary>
         public void Notice(string text)
         {
-            BubbleHoldModule.Mark(text);
             try { MW.Dispatcher.Invoke(() => Speak(text, null, false)); }
             catch (Exception ex) { Log.Write("气泡显示失败：" + ex.Message); }
         }
@@ -147,21 +146,25 @@ namespace LolisChat.Plugin
         private System.Collections.Generic.Dictionary<string, string> _moodGraphs;
         private System.Collections.Generic.Dictionary<string, string> _actionGraphs = new System.Collections.Generic.Dictionary<string, string>();
 
+        /// <summary>VPet 自带的「凑凑的爱」：比个心。</summary>
+        private const string Heart = "like520";
+
         /// <summary>张嘴说话的动画名：说话表情是它自己的；动作标签挑个合得来的表情（<see cref="MoodActions.FaceOf"/>）。</summary>
         private string SayGraph(string mood) => MoodGraph(MoodActions.FaceOf(mood));
 
         /// <summary>
         /// 这个标签要播的动作动画；不是动作、形象里没有、设置关着都返回 null。
-        /// [比心] 没有「比心心」的说话动作时，用形象自带的「凑凑的爱」（[贴贴]）代替。
+        /// [比心] 没有「比心心」的说话动作时，用形象自带的「凑凑的爱」代替。
         /// </summary>
         private string ActionGraph(string mood)
         {
             if (string.IsNullOrEmpty(mood)) return null;
             MoodGraph(mood);   // 确保查过一遍动画
+            mood = MoodActions.Now(mood);
             if (!_host.Settings.Bubble.Value.Actions) return null;
             if (_extras.TryGetValue(mood, out var extra)) return Suits(extra) ? extra.Graph : null;
-            if (mood == "比心" && MoodGraph("比心") == null) mood = "贴贴";
-            else if (!MoodTag.IsAction(mood)) return null;
+            if (mood == "比心" && MoodGraph("比心") == null) return MW.Core.Graph.GraphsList.ContainsKey(Heart) && Suits("贴贴", Heart) ? Heart : null;
+            if (!MoodTag.IsAction(mood)) return null;
             return _actionGraphs.TryGetValue(mood, out var g) && Suits(mood, g) ? g : null;   // 她低落时做不来的：改播普通说话动作
         }
 
@@ -269,10 +272,11 @@ namespace LolisChat.Plugin
                     if (hit != null) _moodGraphs[m] = hit;
                 }
                 // 动作：按形象里实际有的动画名对出来（IDEL\yawning → yawning……），设置开着就告诉她
+                InstallCuts();
                 try { _actionGraphs = MoodActions.Resolve(MW.Core.Graph.GraphsList.Keys); } catch { _actionGraphs = new System.Collections.Generic.Dictionary<string, string>(); }
                 Import();
                 RefreshActions();
-                MoodTag.HeartAvailable = _moodGraphs.ContainsKey("比心") || _actionGraphs.ContainsKey("贴贴");
+                MoodTag.HeartAvailable = _moodGraphs.ContainsKey("比心") || MW.Core.Graph.GraphsList.ContainsKey(Heart);
                 Log.Write("表情动画：VPet 说话动画 " + string.Join("/", names) + "；对上 " + string.Join("，", System.Linq.Enumerable.Select(_moodGraphs, kv => kv.Key + "=" + kv.Value))
                     + (MoodTag.HeartAvailable ? (_moodGraphs.ContainsKey("比心") ? "" : "；比心用形象自带的「凑凑的爱」") : "；没有比心动作，不跟她提 [比心]")
                     + $"；动作 {_actionGraphs.Count}/{MoodActions.All.Count} 个：{string.Join("、", _actionGraphs.Keys)}");

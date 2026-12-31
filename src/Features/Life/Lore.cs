@@ -29,11 +29,6 @@ namespace LolisChat.Features.Life
         /// <summary>比这长的多半是贴进来的文章，不在里面找。</summary>
         private const int LongText = 80;
         private const int GistMax = 120;
-        /// <summary>虚字和到处都用的字：带着它们的字对说明不了在讲什么（「为什」「的时」「不会」）。</summary>
-        private const string Hollow = "的了吗呢吧啊呀喵么是在会就都也还不没有我你他她它这那什怎为个着过把被给和跟与很太又再才只能要到得地上下里";
-        private static readonly HashSet<string> Common = new HashSet<string>(StringComparer.Ordinal)
-            { "时候", "突然", "主人", "人家", "今天", "昨天", "明天", "现在", "东西", "事情", "觉得", "知道", "感觉", "喜欢", "可以", "已经", "因为", "所以", "看见", "听见",
-              "睡觉", "自己", "别人", "出来", "起来", "味道", "永远", "一面" };
 
         private static readonly Regex Asked = new Regex("研究(了|过|出)?(些|点)?(什么|啥|哪些)|研究(成果|笔记)", RegexOptions.Compiled);
         private static readonly Regex Stamp = new Regex(@"^(?:研究|小记)_(\d{8}_\d{4})", RegexOptions.Compiled);
@@ -74,13 +69,7 @@ namespace LolisChat.Features.Life
         }
 
         /// <summary>两个题目是不是在问同一件事：0～1。</summary>
-        public static double Alike(string a, string b)
-        {
-            var x = Terms(a);
-            var y = Terms(b);
-            int least = Math.Min(x.Count, y.Count);
-            return least == 0 ? 0 : (double)x.Count(y.Contains) / least;
-        }
+        public static double Alike(string a, string b) => TextPairs.Alike(Terms(a), Terms(b));
 
         /// <summary>几个候选里挑第一个没研究过的；都研究过就挑最不像的。</summary>
         public static T Fresh<T>(IReadOnlyList<T> candidates, Func<T, string> topic, IReadOnlyCollection<string> past)
@@ -118,6 +107,6 @@ namespace LolisChat.Features.Life
 
         private static int Shared(HashSet<string> said, Lore l) { var own = Terms(l.Topic + "。" + l.Title); return said.Count(own.Contains); }
 
-        private static HashSet<string> Terms(string s) => TextPairs.Of(s, p => Hollow.Contains(p[0]) || Hollow.Contains(p[1]) || Common.Contains(p));
+        private static HashSet<string> Terms(string s) => TextPairs.Topic(s);
     }
 }

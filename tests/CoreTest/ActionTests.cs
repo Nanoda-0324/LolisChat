@@ -30,22 +30,29 @@ internal static partial class Program
         Check(MoodActions.All.SelectMany(a => a.Graphs).Select(g => g.ToLowerInvariant()).Distinct().Count() == MoodActions.All.Sum(a => a.Graphs.Length), "两个动作不共用一个动画");
         string whole = MoodTag.ActionRule(MoodActions.All.Select(a => a.Tag));
         Check(MoodActions.All.Where(a => a.LowOnly).All(a => !whole.Contains(a.Tag)) && whole.Contains("[打哈欠]") && whole.Contains("[悄悄话]"), "规矩里不列低落专用的：平时发给模型的字不变");
-        Check(whole.Length < 700, $"装了动作包、四十来个动作全列上，规矩也不超过 700 字（现在 {whole.Length}）");
+        Check(whole.Length < 700, $"装了动作包、三十多个动作全列上，规矩也不超过 700 字（现在 {whole.Length}）");
         Check(new[] { "点头", "欢呼", "委屈" }.All(t => !MoodActions.Fits(t, low: true, drawn: false) && MoodActions.Fits(t, low: false, drawn: false) && MoodActions.Fits(t, low: true, drawn: true)),
             "动作包里的动作：她低落时，有为低落画的那一份才做；平时照做");
         Check(new[] { "贴贴", "转圈", "乐" }.All(t => !MoodActions.Fits(t, low: true, drawn: false) && MoodActions.Fits(t, low: false, drawn: false)) && MoodActions.Fits("撇头", low: true, drawn: true, sad: false) && MoodActions.Fits("害羞", low: true, drawn: false),
             "VPet 自带的动作：低落时没有低落那份画的不做（不然会笑着转圈），有的照做；说话表情不拦");
-        Check(new[] { "叹气", "抹眼泪", "背过身去", "揪衣角" }.All(t => MoodActions.Fits(t, low: true, drawn: true) && !MoodActions.Fits(t, low: true, drawn: false) && !MoodActions.Fits(t, low: false, drawn: true) && !MoodActions.Fits(t, low: false, drawn: false)),
+        Check(new[] { "捂耳朵", "抹眼泪", "背过身去", "揪衣角" }.All(t => MoodActions.Fits(t, low: true, drawn: true) && !MoodActions.Fits(t, low: true, drawn: false) && !MoodActions.Fits(t, low: false, drawn: true) && !MoodActions.Fits(t, low: false, drawn: false)),
             "低落专用的：低落时有画才做，平时不做");
-        Check(!MoodActions.Fits("叹气", low: true, drawn: true, sad: false) && MoodActions.Fits("委屈", low: true, drawn: true, sad: false), "没伤心、只是饿久了身体差：低落专用的不做，有低落那份画的照做");
+        Check(!MoodActions.Fits("捂耳朵", low: true, drawn: true, sad: false) && MoodActions.Fits("委屈", low: true, drawn: true, sad: false), "没伤心、只是饿久了身体差：低落专用的不做，有低落那份画的照做");
         // 低落时实况里加的一句
-        var have = new[] { "叹气", "抹眼泪", "撇头", "蹲下", "点头", "委屈" };
+        var have = new[] { "捂耳朵", "抹眼泪", "撇头", "蹲下", "点头", "委屈" };
         string note = MoodActions.LowNote(have, t => t is not ("点头" or "抹眼泪"));
-        Check(note == "你低落着，动作标签这会儿只做得出 [撇头] [蹲下] [委屈]，另外多了 [叹气]失望、提不起劲", "低落时实况里说清楚做得出哪些：" + note);
+        Check(note == "你低落着，动作标签这会儿只做得出 [撇头] [蹲下] [委屈]，另外多了 [捂耳朵]不想听他说教", "低落时实况里说清楚做得出哪些：" + note);
         Check(MoodActions.LowNote(have, t => t == "撇头") == "你低落着，动作标签这会儿只做得出 [撇头]", "没有低落专用的：只说前半句");
         Check(MoodActions.LowNote(new[] { "撇头", "蹲下", "喵" }, _ => true) == null && MoodActions.LowNote(null, _ => true) == null, "没装动作包：不加这一句");
-        Check(new[] { "点头", "揉眼睛", "击掌", "悄悄话" }.All(t => MoodActions.Find(t).Packed) && MoodActions.All.Where(a => a.With.Length > 0).All(a => !a.Packed), "动作包里的都标上了，借 VPet 动画的不算");
+        Check(new[] { "点头", "探头", "击掌", "悄悄话" }.All(t => MoodActions.Find(t).Packed) && MoodActions.All.Where(a => a.With.Length > 0).All(a => !a.Packed), "动作包里的都标上了，借 VPet 动画的不算");
         Check(MoodActions.Resolve(null).Count == 0, "一个动画都没读到：没有动作");
+        // 并掉的旧标签
+        Check(MoodActions.Merged.All(m => MoodActions.All.All(a => a.Tag != m.Key) && MoodActions.All.Any(a => a.Tag == m.Value && a.Kept)) && MoodActions.Now("叹气") == "泄气" && MoodActions.Now("点头") == "点头" && MoodActions.Now(null) == null,
+            "并掉的旧标签都有去处，去处都单列进规矩");
+        Check(MoodTag.Parse("[叹气]算了") == ("泄气", "算了") && MoodTag.Parse("【揉眼睛】早") == ("打哈欠", "早") && MoodActions.Find("跺脚").Tag == "鼓脸" && MoodTag.IsAction("蹲着画圈") && !MoodTag.ActionRule(MoodActions.All.Select(a => a.Tag)).Contains("懒腰]"),
+            "她照旧写法标的（聊天记录里还有）认成新的，不念出来；给她的说明里只有新的");
+        var both = MoodActions.Resolve(new[] { "chuckle", "amusement", "pinch", "like520", "nestle", "heartdouble" });
+        Check(both["乐"] == "chuckle" && both["鼓脸"] == "pinch" && both["贴贴"] == "nestle" && both["双手比心"] == "heartdouble", "挑出来的官方画面在就放它，没有（换了形象）就用后备的那段");
 
         // 做完动作接着说话时的表情
         Check(MoodActions.All.All(a => MoodTag.Moods.Contains(MoodActions.FaceOf(a.Tag))) && MoodActions.FaceOf("委屈") == "害羞" && MoodActions.FaceOf("欢呼") == "闪亮" && MoodActions.FaceOf("打哈欠") == "自若"

@@ -24,7 +24,7 @@ internal static partial class Program
             .Select(e => (name: (string)Get(e, "Name"), graph: (string)Get(e, "Graph"), shelf: Get(e, "Shelf").ToString(), of: (string)GetOrNull(e, "Of"))).ToList();
         int Of(string shelf) => all.Count(e => e.shelf == shelf && e.of == null);
         int blue = all.Count(e => e.of != null);   // 「低落·某某」：平常也做、低落时换一套画的
-        ok(Of("Ours") + Of("Low") == 60 && Of("Other") <= 3, $"动作库：动作包 {Of("Ours")} + {Of("Low")} 个，低落时另有一份的 {blue} 个，VPet 自带 {Of("Stock")} 个", "其他：" + string.Join("、", all.Where(e => e.shelf == "Other").Select(e => e.name)));
+        ok(Of("Ours") + Of("Low") == 55 && Of("Other") <= 3, $"动作库：动作包 {Of("Ours")} + {Of("Low")} 个，低落时另有一份的 {blue} 个，VPet 自带 {Of("Stock")} 个", "其他：" + string.Join("、", all.Where(e => e.shelf == "Other").Select(e => e.name)));
         var folders = Directory.GetDirectories(Path.Combine(Pack, "pet", "vup", "Common")).Concat(Directory.GetDirectories(Path.Combine(Pack, "pet", "vup", "IDEL"))).Select(d => Path.GetFileName(d).ToLowerInvariant()).Where(d => !d.EndsWith("hold")).ToList();
         var lost = folders.Where(f => !all.Any(e => e.graph.ToLowerInvariant() == f)).ToList();
         ok(lost.Count == 0, $"…动作包 {folders.Count} 个文件夹，一个不落", string.Join("、", lost));

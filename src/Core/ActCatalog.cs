@@ -11,7 +11,9 @@ namespace LolisChat.Core
     /// <param name="LowOnly">只有低落时的画。</param>
     /// <param name="Job">是干活的动画：那份活叫什么。</param>
     /// <param name="Low">平常的画以外，另有专门为低落画的一份。</param>
-    public sealed record ActArt(string Graph, string Kind, bool LowOnly = false, string? Job = null, bool Low = false);
+    /// <param name="From">是从 VPet 自带的画里挑出来、另外安排的：用的哪一段，给他看的一句。</param>
+    /// <param name="Mixed">只有一种心情换成了 VPet 的画，别的心情还是动作包自己的。</param>
+    public sealed record ActArt(string Graph, string Kind, bool LowOnly = false, string? Job = null, bool Low = false, string? From = null, bool Mixed = false);
 
     /// <summary>动作库分的几排：动作包里平常的、低落时的，VPet 自带的，别的 mod 带来的。</summary>
     public enum ActShelf { Ours, Low, Stock, Other }
@@ -25,6 +27,10 @@ namespace LolisChat.Core
     {
         /// <summary>平常也做的动作，低落时换的那一份画：平常那份叫什么。不是就是 null。</summary>
         public string? Of { get; init; }
+        /// <summary>从 VPet 自带的画里挑出来、另外安排的：用的哪一段。不是就是 null。</summary>
+        public string? From { get; init; }
+        /// <summary>只有一种心情用 VPet 的画，别的心情还是我们画的。</summary>
+        public bool Mixed { get; init; }
         /// <summary>我们画的：每个都能单独关（<see cref="ActSwitches"/>）。VPet 自带的、别的 mod 的只当图鉴看。</summary>
         public bool Ours => Shelf is ActShelf.Ours or ActShelf.Low;
     }
@@ -63,7 +69,7 @@ namespace LolisChat.Core
             ("rpsscissors", "出剪刀", "和她玩：猜拳", true),
             ("rpspaper", "出布", "和她玩：猜拳", true),
             ("dice", "掷骰子", "和她玩：掷骰子", true),
-            ("drawcirclestay", "一直画圈", "低落时没人理，蹲着不走", true),
+            ("squatstay", "一直蹲着", "低落时没人理，蹲着不走", true),
         };
 
         private static readonly (string graph, string name, string about, bool add)[] Stock =
@@ -82,6 +88,10 @@ namespace LolisChat.Core
             ("levelup", "升级", "VPet 等级升了", true),
             ("bday", "过生日", "生日那天", true),
             ("switch_up", "精神来了", "状态变好时", true),
+            ("switch_down", "没精神了", "状态变差时", true),
+            ("pinch", "被捏脸", "捏她的脸", true),
+            ("amusement", "闲着笑", "闲着时", true),
+            ("like520", "凑凑的爱", "闲着时", true),
             ("sleep", "睡觉", "睡觉时", false),
             ("raise", "被拎起来", "拎着她时", false),
             ("startup", "出场", "VPet 启动时", false),
@@ -116,6 +126,9 @@ namespace LolisChat.Core
         /// <summary>一整个动作才算；吃喝时手前手后的那一层、旅行的布景，不是她。</summary>
         private static readonly Regex Layer = new Regex(@"_(front|back)_lay(_\d+)?$|^travelpet_(?!.*subject)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+        /// <summary>动作包以前有、现在并掉或者换成官方画面的：动作包还没更新的人那里还在，不列。</summary>
+        private static readonly HashSet<string> Retired = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "sigh", "stamp", "drawcircle", "drawcirclestay", "drawcirclestayhold", "sleepyrub", "stretch" };
+
         /// <summary>站着做不来的几类：在走、在睡、被拎着、躲着、进场退场。</summary>
         private static bool Stands(string kind) =>
             !new[] { "Move", "Sleep", "Default", "StartUP", "Shutdown" }.Contains(kind) && !kind.StartsWith("SideHide", StringComparison.Ordinal) && !kind.StartsWith("Raised", StringComparison.Ordinal);
@@ -123,7 +136,7 @@ namespace LolisChat.Core
         /// <summary>把形象里的动画排成动作库：有标签的在前（照登记的顺序），再是认得的，再是别的。</summary>
         public static IReadOnlyList<ActEntry> List(IEnumerable<ActArt> arts)
         {
-            var have = arts.Where(a => !Layer.IsMatch(a.Graph)).GroupBy(a => a.Graph, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            var have = arts.Where(a => !Layer.IsMatch(a.Graph) && !Retired.Contains(a.Graph)).GroupBy(a => a.Graph, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
             // 「坐着聊」「举牌子」这些闭着嘴停住的半段，和它自己算一个
             foreach (string half in have.Keys.Where(k => k.EndsWith("hold", StringComparison.OrdinalIgnoreCase) && have.ContainsKey(k[..^4])).ToList()) have.Remove(half);
             var lows = have.Values.Where(a => a.Low && !a.LowOnly).Select(a => a.Graph).ToHashSet();
@@ -140,19 +153,23 @@ namespace LolisChat.Core
             {
                 have.Remove(art.Graph);
                 if (!tag) name = Unique(name, art.Graph);
-                list.Add(new ActEntry(name, art.Graph, art.Kind, shelf, about, tag, add));
+                list.Add(new ActEntry(name, art.Graph, art.Kind, shelf, about, tag, add) { From = art.From, Mixed = art.Mixed });
             }
             foreach (var (tag, graph) in MoodActions.Resolve(have.Keys.ToList()))
                 if (have.TryGetValue(graph, out var art) && MoodActions.Find(tag) is { } a) Put(art, tag, a.Meaning, a.LowOnly ? ActShelf.Low : a.Packed ? ActShelf.Ours : ActShelf.Stock, true, true);
             foreach (var x in Pack) if (have.TryGetValue(x.graph, out var art)) Put(art, x.name, x.about, art.LowOnly || x.graph == Cheered ? ActShelf.Low : ActShelf.Ours, false, x.add && x.graph != Cheered);
             // 低落时换一套画的：另列一份，单独开关。加进规矩的还是平常那个名字，她低落时自己换画
             foreach (var e in list.Where(e => e.Shelf == ActShelf.Ours && lows.Contains(e.Graph)).ToList())
-                list.Add(e with { Name = Unique(LowMark + e.Name, e.Graph), Shelf = ActShelf.Low, Addable = false, Of = e.Name });
+                list.Add(e with { Name = Unique(LowMark + e.Name, e.Graph), Shelf = ActShelf.Low, Addable = false, Of = e.Name, From = null });
             foreach (var x in Stock) if (have.TryGetValue(x.graph, out var art)) Put(art, x.name, x.about, ActShelf.Stock, false, x.add);
             foreach (var art in have.Values.OrderBy(a => !Jobs.Contains(a.Graph)).ThenBy(a => a.Graph, StringComparer.OrdinalIgnoreCase).ToList())
                 Put(art, art.Job ?? art.Graph, art.Job != null ? "干这份活时" : "别的 mod 带来的", Jobs.Contains(art.Graph) ? ActShelf.Stock : ActShelf.Other, false, Stands(art.Kind));
             return list;
         }
+
+        /// <summary>没有标签、但认得的动画叫什么（sittalk → 坐着聊），写日志用；有标签的、不认得的是 null。</summary>
+        public static string? NameOf(string? graph) =>
+            Pack.Concat(Stock).Where(x => string.Equals(x.graph, graph, StringComparison.OrdinalIgnoreCase)).Select(x => x.name).FirstOrDefault();
 
         /// <summary>这个名字是我们画的动作（低落的那一份也算），不管现在装没装。</summary>
         public static bool IsOurs(string name)

@@ -22,6 +22,7 @@
 | 改了陪写代码、`/项目` 以后 | Git Bash 里 `bash tests/PluginRig/codemate.sh`：四种开关下各打开了什么，他又动了手还说不说（约一分钟） |
 | 改了气泡、姿势、说话的先后以后 | Git Bash 里 `bash tests/PluginRig/pose.sh`：真的 VPet 主控件放在屏幕外面，看一段段播了什么、回执准不准（约一分钟；后面写「坐」「听」这类名字只跑那一段） |
 | 改了什么时候做哪个动作以后 | `bash tests/PluginRig/pose.sh 规矩`：设置「动作」页上的每一条都照真的触发走几遍，看她做的是不是表里写的（约一分钟） |
+| 改了从 VPet 自带画里挑的那几段（`OfficialCuts`），或者 VPet 更新过画以后 | Git Bash 里 `PACK=动作包文件夹 VPET=VPet文件夹 bash tests/PluginRig/pose.sh 真原画`：每一段按标签做一遍，看插进去了没有、放的是不是那段（约一分钟）；每段拼成一条图，放在每份最后一行写的文件夹里 |
 | 改了新手引导、服务商预设以后 | Git Bash 里 `bash tests/PluginRig/first.sh`：空的数据目录，照 [从零到第一句话](docs/从零到第一句话.md) 走到她的第一句话出现在气泡里（约十秒），引导改了步骤教程跟着改 |
 | 改了里程碑、回忆册、「她的一天」以后 | Git Bash 里 `bash tests/PluginRig/marks.sh`：装上时补齐只弹一张卡、正好那天实况里只提一次、存不进去时不乱报、重启不报第二遍；前面加 `LOLIS_RIG_SHOTS=文件夹`，顺手把样例画面存成 PNG |
 | 改了装扮（攒贴纸解锁的皮肤、气泡、特效）、气泡样子以后 | Git Bash 里 `bash tests/PluginRig/looks.sh`：报一次、换上真的变色又原样还回去、重启（约一分钟）；前面加 `LOLIS_RIG_SHOTS=文件夹`，顺手把几种气泡和卡片存成 PNG |
@@ -33,7 +34,7 @@
 | 要她的动图、宣传片素材 | Git Bash 里 `PACK=动作包文件夹 bash tests/PluginRig/film.sh 剧本.tsv 文件夹`：照剧本演一遍，把她和气泡存成透明底的一帧帧图；屏幕上不出窗口 |
 | 加了每隔几秒跑一次的事、动了气泡和陪伴层以后，看占多少电脑 | Git Bash 里 `bash tests/PluginRig/load.sh`：他在用电脑、他全屏打游戏、LolisChat 收工只剩 VPet，各量一段，列出最费的几件事（约一分半）。开着的 VPet 里看：`/调试 耗时` |
 | 改了心气的数字以后 | `LOLIS_TEST_ONLY=RangeTests dotnet run --project tests/CoreTest -c Release`：九种用法各过两星期，看还在不在「正常范围」里（几秒钟） |
-| 改了聊天里的表情图、它的说明表（`mod/lolischat/chatpics.json`）以后 | Git Bash 里 `bash tests/PluginRig/pics.sh`：没解锁的不提、隔几句给她挑、气泡和聊天页都有图、图没了只说话（约半分钟）；前面加 `LOLIS_RIG_SHOTS=文件夹 VPET=VPet 文件夹`，顺手用官方的图存两张样子 |
+| 改了聊天里的表情图、它的说明表（`mod/lolischat/chatpics.json`）以后 | Git Bash 里 `bash tests/PluginRig/pics.sh`：没解锁的不提、隔几句给她挑、聊天页有图、图没了只说话，桌面表情几时冒、摆哪儿、自己加的图（约半分钟）；前面加 `LOLIS_RIG_SHOTS=文件夹 VPET=VPet 文件夹`，顺手用官方的图存两张样子 |
 | 改了特殊日子、日历以后 | Git Bash 里 `bash tests/PluginRig/festive.sh`：把钟拨到圣诞、跨年夜走一遍（约一分钟） |
 | 改了飘字（心气、数值、好感）以后 | Git Bash 里 `bash tests/PluginRig/floats.sh`：真的摸、喂、收工，看头边画出来的是什么、VPet 原来那行还出不出；前面加 `LOLIS_RIG_SHOTS=文件夹`，顺手存几张图 |
 | 改了插件协议（`src/Plugin/Api/`）以后 | Git Bash 里 `bash tests/PluginRig/mods.sh`：把示例 mod（`examples/HelloLolis`）和真插件装在一起跑一遍（约四十秒） |
@@ -77,7 +78,7 @@ GitHub 上每次推送、每个 PR 都会自动跑测试，中文、英文、德
 - **不念机制**：数字、规则、奖励给界面显示；给模型的提示里写明「别报数字、别提奖励」，或者干脆不让她知道具体数字。
 - **写给模型的字里指用户就写「他」**：发出去之前会按设置换成「她」「TA」（`Who.T`）。系统提示、实况片段、旁路请求的指令、工具说明、历史里的占位句已经统一过一遍；
   新加一条不经过这些的出口（比如工具返回的提示语），自己套一层 `Who.T(...)`。别人写的原文（书页、网页、文件、他说的话）别套，实况片段是原文就用 `raw: true` 挂。
-- **小字说明**：名字看得懂的不写。要写就一句话（34 字以内，不用分号，测试对着查），像跟朋友说话；例外、边界、「关掉会怎样」写进 `mod/lolischat/about.md` 和使用说明。
+- **小字说明**：名字看得懂的不写。要写就一句话（34 字以内，不用分号，测试对着查），用书面语；例外、边界、「关掉会怎样」写进 `mod/lolischat/about.md` 和使用说明。
 - **配色**：浅灰底、白卡片，强调色只用低饱和的蓝灰、淡金、灰粉、灰绿、灰紫，并且只用在小记号上。新界面不能压住 VPet 的输入框、右键菜单和气泡。
 
 ## 怎么加……
@@ -203,6 +204,9 @@ console.Register("开活", "开活 <活名> [不加倍]：马上开一件活", a
 能不改就不改：先找 VPet 的事件和接口。真要改，补丁登记在 `src/Plugin/VPetPatches.cs`（挂在哪个方法、哪个功能用、补丁方法是哪个），
 功能模块启动时 `VPetPatches.Apply(...)`、退出时 `VPetPatches.Remove(...)`。挂不上（VPet 更新后对不上）只停用这一个功能并记日志；
 补丁方法写成 `internal static`，里面的异常全部自己吞掉，绝不影响 VPet 原来的方法。调试命令「补丁」看每个挂上没有。
+
+`0Harmony.dll` 别改名：平常和别的 mod 共用先装上的那一份，补丁才排得到一起；先装上的太旧时，`OwnHarmony` 才单独装自己带的。
+两份 Harmony 互相看不见，改到同一个方法时后来的会冲掉先来的。
 
 ### 一个聊天工具
 

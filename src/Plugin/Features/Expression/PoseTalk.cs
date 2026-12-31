@@ -227,6 +227,8 @@ namespace LolisChat.Plugin
             _run = Hands.Reaching(pose) is Hand hand ? new HandRun(hand, rise) : Stays.Posing(pose) is Stay stay ? new StayRun(stay, _host.Now, minutes, rise) : new PoseRun(pose, rise);
             _mode = _host.MW.Core.Save.Mode;
             _echoes = 0;
+            // 数哪个姿势用了几次就靠这一行。悄悄话有标签，记在「动作：」里；一直待着的另有「待着：」，都不重复记
+            if (_run is not StayRun && ActCatalog.NameOf(pose) is string name) Log.Write($"姿势：做了「{name}」");
             Play(_run.Step);
         }
 

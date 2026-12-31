@@ -75,6 +75,8 @@ internal static partial class Program
         Check(idle.Count == 0, "…登记了的定数都用上了" + (idle.Count == 0 ? "" : "：" + string.Join("、", idle)));
         string filled = GuideBook.Fill(all, Value);
         Check(!filled.Contains('{') && !filled.Contains('？') && filled.Contains("说话 +3（隔 10 分钟") && filled.Contains("100 / 500 / 1000"), "…填好以后没有漏的，数写得对");
+        var over = System.Text.RegularExpressions.Regex.Matches(filled, @"(\d+)%").Where(m => int.Parse(m.Groups[1].Value) > 100).Select(m => m.Value).ToList();
+        Check(over.Count == 0, "…没有超过 100% 的" + (over.Count == 0 ? "" : "：" + string.Join("、", over)));
         Check(!new[] { "元旦", "跨年", "春节", "元宵", "情人节" }.Any(text.Contains), "…不提前透露节日安排");
     }
 
@@ -239,8 +241,9 @@ internal static partial class Program
         {
             int main = real2.Cards.Where(c => SettingsPages.ParentOf(c.Page) == null).Sum(c => c.Main.Count() + (c.Switch != null ? 1 : 0) + c.Presets.Count);
             int all = real2.Cards.Sum(c => c.Settings.Count);
-            Check(main <= 60, $"默认看得见的项 {main} 个（共 {all} 项，其余收在细调和实验室）"
-                + (main <= 60 ? "" : "：" + string.Join("；", real2.Cards.Select(c => $"{c.Page}·{c.Title} " + string.Join("/", c.Main.Select(m => m.setting.Label))))));
+            // 12-31 从 60 放到 62：多了「桌面表情」一张卡（一个开关、一排「出现频率」）
+            Check(main <= 62, $"默认看得见的项 {main} 个（共 {all} 项，其余收在细调和实验室）"
+                + (main <= 62 ? "" : "：" + string.Join("；", real2.Cards.Select(c => $"{c.Page}·{c.Title} " + string.Join("/", c.Main.Select(m => m.setting.Label))))));
             var sub = real2.Page(SettingsPages.Acts)!.Cards;
             Check(SettingsPages.ParentOf(SettingsPages.Acts) == SettingsPages.Overview && sub.Sum(c => c.Main.Count()) <= 16 && sub.All(c => !c.Tune.Any()) && sub.Count(c => c.Switch != null) == 6, "「动作」是概览下面的一页：项都摆在明面上，每类时候一个总开关");
             Check(sub.Select(c => c.Title).SequenceEqual(new[] { "她的动作", "碰她时", "闲着时", "听你说话时", "有事时", "说话时", "姿势" }) && sub.All(c => c.Fold == (c.Title != "她的动作")) && real2.Cards.Where(c => c.Fold).All(c => c.Page == SettingsPages.Acts && c.Summary?.Length is > 0 and <= 26),

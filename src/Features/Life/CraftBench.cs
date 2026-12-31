@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using LolisChat.Kernel;
+using LolisChat.Kernel.Budget;
 using LolisChat.Kernel.Time;
 
 namespace LolisChat.Features.Life
@@ -21,6 +22,9 @@ namespace LolisChat.Features.Life
 
         /// <summary>这件活要不要做这门手艺（看开关和活名）。</summary>
         bool Wants(string work);
+
+        /// <summary>做这门手艺算哪一类花费（分时段设置按它停用）；不花钱是 Always。</summary>
+        Matter Matter { get; }
 
         /// <summary>依赖的旧状态暂时读不到时，保留任务，由心跳重试，不能把跳过当成做完。</summary>
         bool TryReady(CraftJob job) => true;
@@ -158,16 +162,18 @@ namespace LolisChat.Features.Life
         /// 她开始干一件活。resumed：启动时发现她已经在干（VPet 存档恢复出来的活不会触发开工）——
         /// 存盘里有同一件就接着做，没有就当刚开工。
         /// </summary>
-        public void WorkStarted(string work, double minutes, bool resumed = false, bool own = false)
+        /// <param name="own">她自己挑的（含他点过头的、日程上的）。</param>
+        /// <param name="alone">没人点头、也不是日程上的，她自己就去了：时段内停用的手艺不开工。</param>
+        public void WorkStarted(string work, double minutes, bool resumed = false, bool own = false, bool alone = false)
         {
             lock (_startup)
             {
                 _pendingEnd = null;
-                StartWhenReady(() => StartCore(work, minutes, resumed, own));
+                StartWhenReady(() => StartCore(work, minutes, resumed, own, alone));
             }
         }
 
-        private void StartCore(string work, double minutes, bool resumed, bool own)
+        private void StartCore(string work, double minutes, bool resumed, bool own, bool alone)
         {
             List<Running> stale;
             List<ICraft> crafts;
@@ -181,6 +187,7 @@ namespace LolisChat.Features.Life
             foreach (var craft in crafts)
             {
                 if (taken.Contains(craft.Name) || !SafeWants(craft, work)) continue;
+                if ((alone || resumed) && Skip(craft, work)) continue;   // resumed：启动时她已经在干、存盘里又没有这一份，多半就是时段内没开工的那件，别趁重启开了工
                 var job = new CraftJob { Craft = craft.Name, Work = work, StartedAt = _clock.Now, Minutes = Math.Max(0, minutes) };
                 job.Set(PendingPlan, "1");
                 if (own) job.Set(Own, "1");

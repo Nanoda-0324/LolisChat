@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using LolisChat.Core;
+using LolisChat.Kernel.Budget;
 using LolisChat.Kernel.Time;
 using LolisChat.Kernel.Settings;
 
@@ -34,6 +35,15 @@ namespace LolisChat.Features.Life
         public double AskGapMinutes { get; set; } = 60;
         [Setting("一天最多来找几次", Unit = "次", Level = SettingLevel.Tune, Min = 0, Max = 50, Hint = "0 = 不来")]
         public int AskDailyCap { get; set; } = 6;
+
+        /// <summary>时段内（分时段设置）用的那份：来找他的间隔换成时段内的。不在时段里、没填就是自己。</summary>
+        public NeedsConfig During(HourProfile? h)
+        {
+            if (h?.NeedsGapMinutes is not { } gap) return this;
+            var c = (NeedsConfig)MemberwiseClone();
+            c.AskGapMinutes = gap;
+            return c;
+        }
     }
 
     /// <summary>她这会儿的几样数值，都是占上限的比例（0~1）；读不到是 -1。</summary>

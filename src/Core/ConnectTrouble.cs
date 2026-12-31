@@ -30,7 +30,7 @@ namespace LolisChat.Core
             if (Code("429") || Says("rate limit", "rate_limit", "too many requests", "限流", "频繁"))
                 return (TooOften, "接口连上了，但暂时被限流，等一会儿再试");
             if (Code("404|400") || Says("model_not_found", "模型"))
-                return (BadModel, "接口地址、模型名或参数可能不对（报错提到 thinking 的话，取消勾选「带 thinking 参数」）");
+                return (BadModel, "接口地址、模型名或参数可能不对（报错里提到 thinking 或 reasoning 的话，在「对话线路」点一次「连通测试」，会重新认一遍）");
             if (Says("超时", "断网", "连不上", "连接", "不是接口数据", "timeout", "socket", "ssl", "tls", "host") || Code("500|502|503|504|408"))
                 return (NoNet, "可能是断网、超时、代理不对，或者服务商暂时故障");
             return null;
@@ -42,7 +42,7 @@ namespace LolisChat.Core
             const string Later = "（以后在主面板「设置 → 连接与花费 → 对话线路」里改）";
             string e = (error ?? "").Trim();
             if (!modelReady || e.Contains("还没填密钥") || e.Contains("没有 API 密钥"))
-                return (NoModel, $"当前档案还没填密钥。点「去接模型」回到第 2 步，填好密钥并点「保存并设为当前」{Later}。");
+                return (NoModel, $"当前档案还没填密钥。点「去接模型」回到第 2 步，填好密钥并点「保存并使用」{Later}。");
             if (overBudget)
                 return (OverBudget, "后台小请求的每日预算已用完，不影响正常聊天；想调高去主面板「设置 → 连接与花费 → 预算」。");
             if (Explain(e) is var (kind, why))

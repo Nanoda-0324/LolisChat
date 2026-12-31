@@ -152,7 +152,7 @@ namespace LolisChat.Plugin
                     _plugin.ReloadConfig();
                     _plugin.Think?.Begin(HisPic.Words(text));   // 她在想怎么回：播思考动作（意思明摆着的先当场反应一下），说话前收尾
                     string reply = await _plugin.Agent.RunTurnAsync(text, _plugin.State.Line(his: text), CancellationToken.None, wait: true, lines: lines).ConfigureAwait(false);
-                    _plugin.Say(string.IsNullOrWhiteSpace(reply) ? "……" : reply.Trim(), _plugin.Agent.LastMood);
+                    _plugin.Speech.Say(string.IsNullOrWhiteSpace(reply) ? "……" : reply.Trim(), _plugin.Agent.LastMood, _plugin.DeskPics?.Follow(_plugin.Agent.LastPic));
                 }
                 catch (Exception ex)
                 {

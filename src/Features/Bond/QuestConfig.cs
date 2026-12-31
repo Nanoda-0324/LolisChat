@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using LolisChat.Kernel.Budget;
 using LolisChat.Kernel.Settings;
 
 namespace LolisChat.Features.Bond
@@ -57,6 +58,15 @@ namespace LolisChat.Features.Bond
         /// <summary>不想要的委托种类（pat / hold / feed / chat / music / sleep / ask / water / walk）。</summary>
         [Setting("不要的委托", Hint = "一行一个：pat 摸头、hold 抱起、feed 投喂、chat 陪聊、music 听歌、sleep 早睡、ask 聊点特别的、water 喝水、walk 走走", Rows = 3, Level = SettingLevel.Tune)]
         public List<string> Disabled { get; set; } = new List<string>();
+
+        /// <summary>时段内（分时段设置）用的那份：随口一句的间隔换成时段内的。不在时段里、没填就是自己。</summary>
+        public QuestConfig During(HourProfile h)
+        {
+            if (h?.QuestGapMinutes is not { } gap) return this;
+            var c = (QuestConfig)MemberwiseClone();
+            c.QuickMinGapMinutes = gap;
+            return c;
+        }
 
         public bool Allows(QuestKind k)
         {

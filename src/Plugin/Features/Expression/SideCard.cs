@@ -1,8 +1,10 @@
 #nullable enable
 using System;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Shapes;
@@ -26,7 +28,8 @@ namespace LolisChat.Plugin
         private readonly DispatcherTimer _watch = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         private readonly StackPanel _body = new StackPanel();
         private Window? _win, _pet;
-        private bool _gone;
+        private bool _gone, _bare;
+        private Point? _put;   // 他拖到哪儿了：这一回就待在那儿，不再跟着她
 
         /// <param name="title">窗口名（看不见，给读屏和测试认）。</param>
         protected SideCard(LolisChatPlugin host, string title)
@@ -47,13 +50,40 @@ namespace LolisChat.Plugin
         /// <summary>她身边已经有一张开着。</summary>
         public static bool AnyOpen => _front?.Open == true;
 
-        protected void Paint(string title, string rule, UIElement middle, UIElement buttons)
+        /// <summary>卡片多宽。</summary>
+        protected virtual double CardWide => Wide;
+        /// <summary>按住能拖走。</summary>
+        protected virtual bool Movable => false;
+
+        /// <summary>整张卡片自己画，不穿主面板的皮肤（跨年倒数）。</summary>
+        protected void Paint(FrameworkElement face)
         {
             if (_gone) return;
+            _bare = true;
+            Front();
+            if (!_body.Children.Contains(face)) { _body.Children.Clear(); _body.Children.Add(face); }
+            Show();
+        }
+
+        private void Front()
+        {
             if (_front != this && _front?.Open == true) (_front.Replaced ?? _front.Quit)();
             _front = this;
             Build();
             Dress();
+        }
+
+        private void Show()
+        {
+            Open = true;
+            _watch.Start();
+            Watch();
+        }
+
+        protected void Paint(string title, string rule, UIElement middle, UIElement buttons)
+        {
+            if (_gone) return;
+            Front();
             var head = new DockPanel();
             var close = SettingsTheme.LinkButton("✕", SettingsTheme.Faint, 12).Follow(Control.ForegroundProperty, nameof(PanelDress.Gray));
             close.ClickMode = ClickMode.Press;
@@ -74,14 +104,13 @@ namespace LolisChat.Plugin
             _body.Children.Add(head);
             _body.Children.Add(middle);
             _body.Children.Add(buttons);
-            Open = true;
-            _watch.Start();
-            Watch();
+            Show();
         }
 
         public virtual void Close()
         {
             Open = false;
+            _put = null;   // 下回还在她身边开
             _watch.Stop();
             _win?.Hide();
         }
@@ -123,7 +152,8 @@ namespace LolisChat.Plugin
             if (_win != null) return;
             var trim = new Rectangle { VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
             trim.Follow(Shape.FillProperty, nameof(PanelDress.Trim), x => Wardrobe.Shrunk(x as Brush, TrimSmall)).Follow(FrameworkElement.HeightProperty, nameof(PanelDress.TrimHigh), x => x is double h ? h * TrimSmall : 0.0);
-            var inside = new Grid { Children = { trim, _body } };
+            var inside = new Grid { Children = { _body } };
+            if (!_bare) inside.Children.Insert(0, trim);
             inside.SizeChanged += (_, e) => trim.Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), Round - 1, Round - 1);
             _win = new Window
             {
@@ -132,12 +162,14 @@ namespace LolisChat.Plugin
                 FontFamily = SettingsTheme.Font, UseLayoutRounding = true, SnapsToDevicePixels = true,
                 Content = new Border
                 {
-                    Width = Wide, Margin = new Thickness(Shadow), CornerRadius = new CornerRadius(Round), Child = inside,
+                    Width = CardWide, Margin = new Thickness(Shadow), CornerRadius = new CornerRadius(Round), Child = inside,
                     BorderThickness = new Thickness(1),
                     Effect = new DropShadowEffect { Color = Color.FromRgb(0x5B, 0x7B, 0x9B), BlurRadius = 10, ShadowDepth = 1, Opacity = 0.22 },
                 },
             };
-            ((Border)_win.Content).Follow(Border.BorderBrushProperty, nameof(PanelDress.Edge)).Follow(Border.BackgroundProperty, nameof(PanelDress.Page));
+            if (_bare) ((Border)_win.Content).BorderBrush = ((Border)_win.Content).Background = new SolidColorBrush(Color.FromRgb(0x5A, 0x62, 0x90));
+            else ((Border)_win.Content).Follow(Border.BorderBrushProperty, nameof(PanelDress.Edge)).Follow(Border.BackgroundProperty, nameof(PanelDress.Page));
+            if (Movable) Drag(_win);
             PetPlace.NoActivate(_win);
             try { _win.Owner = _pet; } catch { }
             _win.SizeChanged += (_, __) => Place();
@@ -150,7 +182,7 @@ namespace LolisChat.Plugin
         private void Dress()
         {
             var now = Outfit.Panel;
-            if (_win == null || ReferenceEquals(_win.GetValue(Skin.NowProperty), now)) return;
+            if (_win == null || _bare || ReferenceEquals(_win.GetValue(Skin.NowProperty), now)) return;
             Skin.Put(_win, now);
             _body.Margin = new Thickness(12, 8 + now.TrimHigh * TrimSmall, 12, 12);
         }
@@ -167,12 +199,46 @@ namespace LolisChat.Plugin
             Place();
         }
 
+        /// <summary>鼠标在屏幕上哪儿（像素）、左键还按着没有。直接问系统：窗口跟着挪的时候，WPF 记的位置是旧的，照它算会抖。测试里换掉。</summary>
+        internal static Func<(Point at, bool held)> Cursor = () => GetCursorPos(out var at) ? (new Point(at.X, at.Y), Mouse.LeftButton == MouseButtonState.Pressed) : default;
+
+        /// <summary>按住拖着走。自己跟着鼠标挪，不用系统的拖动：那个会把焦点抢过来。</summary>
+        private void Drag(Window win)
+        {
+            Point from = default, was = default;
+            bool on = false;
+            win.MouseLeftButtonDown += (_, _) => { win.CaptureMouse(); (from, was, on) = (Cursor().at, new Point(win.Left, win.Top), true); };
+            win.MouseMove += (_, _) =>
+            {
+                var (at, held) = Cursor();
+                on &= held;
+                if (!on || PresentationSource.FromVisual(win)?.CompositionTarget is not { } screen) return;
+                var by = screen.TransformFromDevice.Transform(at - from);
+                if (_put == null && by.Length < 3) return;   // 只是点了一下
+                _put = was + by;
+                Place();
+            };
+            win.MouseLeftButtonUp += (_, _) => { on = false; win.ReleaseMouseCapture(); };
+            win.LostMouseCapture += (_, _) => on = false;
+        }
+
+        [StructLayout(LayoutKind.Sequential)] private struct Pixel { public int X, Y; }
+        [DllImport("user32.dll")] private static extern bool GetCursorPos(out Pixel at);
+
         private void Place()
         {
             if (_win == null || _pet == null) return;
             var room = PetPlace.WorkArea(_pet);
             double w = _win.ActualWidth, h = _win.ActualHeight;
             if (w <= 0 || h <= 0) return;
+            if (_put is { } put)
+            {
+                // 哪块屏幕都能去，别拖得找不着就行
+                room.Union(new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight));
+                _win.Left = Math.Clamp(put.X, room.Left - Shadow, Math.Max(room.Left, room.Right - w + Shadow));
+                _win.Top = Math.Clamp(put.Y, room.Top - Shadow, Math.Max(room.Top, room.Bottom - h + Shadow));
+                return;
+            }
             // 阴影那圈是空的，让它伸进她窗口里一点，看着就挨着
             double left = _pet.Left - w + Shadow, right = _pet.Left + _pet.ActualWidth - Shadow;
             double x = left >= room.Left ? left : right + w <= room.Right ? right : Math.Clamp(left, room.Left, Math.Max(room.Left, room.Right - w));

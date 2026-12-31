@@ -30,7 +30,7 @@ internal static partial class Program
         foreach (string whole in new[] { "highfive", "hug", "pinky" }) Clip(Pack, $@"pet\vup\Common\{whole}\Nomal");
         foreach (string hand in new[] { "highfivereach", "hugreach", "pinkyreach" }) foreach (string part in "ABC".Select(c => c.ToString())) Clip(Pack, Path.Combine(@"pet\vup\Common", hand, part), part == "A" ? 8 : 3);
         foreach (string got in new[] { "highfivegot", "pinkygot" }) Clip(Pack, $@"pet\vup\Common\{got}\Nomal", 12);
-        Clip(Pack, @"pet\vup\Common\sigh\PoorCondition");
+        Clip(Pack, @"pet\vup\Common\coverears\PoorCondition");
         Clip(Pack, @"pet\vup\Common\cheerup\Nomal", 6);
     }
 
@@ -103,6 +103,7 @@ internal static partial class Program
 
         await Again(); await Do("等一下再说。"); await Holding(); await Task.Run(() => Call(mod, "Say", "对了，还有一件事。"));
         ok(await Soon(() => Regex.IsMatch(Played(), @"highfivereach\.B\+? (self|shy|serious|shining)\.A")), "举着手又说一句：放下手，说新的", Played());
+        await Soon(() => Regex.IsMatch(Played(), @"(self|shy|serious|shining)\.B"));   // 等她真说上了再下一段：起手还没落稳就叫她站好，起手会再来一次，混进后面
 
         await Again(); var no = new Ask { Last = false }; await Task.Run(() => Call(speech, "Say", "这句没说出来。", "击掌", no.Receipt, false));
         await match("那句话最后没说出来：手放下，不傻等", "highfivereach.A highfivereach.C Default", 12);
@@ -142,20 +143,20 @@ internal static partial class Program
     {
         object morale = Get(mod, "Morale"), speech = Get(mod, "Speech");
         string note = (string)Call(speech, "LowNote");
-        ok(note.StartsWith("你低落着") && note.Contains("[蹲下]") && note.Contains("[委屈]") && note.Contains("另外多了 [叹气]") && !note.Contains("[点头]") && !note.Contains("[喝茶]") && !note.Contains("[抹眼泪]"), "低落：告诉她这会儿做得出哪些，没画过的不列", note);
+        ok(note.StartsWith("你低落着") && note.Contains("[蹲下]") && note.Contains("[委屈]") && note.Contains("另外多了 [捂耳朵]") && !note.Contains("[点头]") && !note.Contains("[喝茶]") && !note.Contains("[抹眼泪]"), "低落：告诉她这会儿做得出哪些，没画过的不列", note);
         object state = Get(mod, "State");
         ok(((string)Call(state, "Line", false, true, true)).Contains("动作标签") && !((string)Call(state, "Line", false, true, false)).Contains("动作标签"), "…写小报、回顾这类不许标动作的，不告诉它", (string)Call(state, "Line", false, true, false));
-        await stand(); await Ui(() => Call(speech, "Say", "算了。", "叹气", null, false));
-        ok(await Soon(() => Played().Contains("sigh")), "低落专用的动作：做得出来", Played());
+        await stand(); await Ui(() => Call(speech, "Say", "算了。", "捂耳朵", null, false));
+        ok(await Soon(() => Played().Contains("coverears")), "低落专用的动作：做得出来", Played());
 
         // 关掉「低落时的动作」：我们不做，VPet 自己闲着时挑中的也换成站着
         Task Idle(string name) => Ui(() => _main.Display(name, GraphInfo.AnimatType.Single, (Action)_main.DisplayToNomal));
         await stand(); await Idle("snack");
         ok(await Soon(() => _main.DisplayType.Name == "snack") && _main.DisplayType.ModeType == IGameSave.ModeType.PoorCondition, "开着：VPet 闲着时挑中吃零食，播低落那一份", Played());
         await LowActions(mod, false); await stand();
-        ok(!await Ui(() => (bool)Call(speech, "ActNow", "委屈")) && !await Ui(() => (bool)Call(speech, "ActNow", "叹气")) && await Ui(() => (bool)Call(speech, "ActNow", "蹲下")), "关掉「低落时的动作」：包里的都不做，VPet 自带的照做", Played());
+        ok(!await Ui(() => (bool)Call(speech, "ActNow", "委屈")) && !await Ui(() => (bool)Call(speech, "ActNow", "捂耳朵")) && await Ui(() => (bool)Call(speech, "ActNow", "蹲下")), "关掉「低落时的动作」：包里的都不做，VPet 自带的照做", Played());
         note = (string)Call(speech, "LowNote") ?? "";
-        ok(!note.Contains("[委屈]") && !note.Contains("[叹气]"), "…也不告诉她做得出", note);
+        ok(!note.Contains("[委屈]") && !note.Contains("[捂耳朵]"), "…也不告诉她做得出", note);
         await stand(); await Idle("snack"); await Task.Delay(300);
         ok(!Played().Contains("snack"), "…VPet 闲着时挑中吃零食，只站着", Played());
         await LowActions(mod, true); await stand(); await Idle("snack");

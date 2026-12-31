@@ -13,8 +13,10 @@ namespace LolisChat.Features.Expression
     [SettingsSection("expression", "表现", "她身边", Summary = "她开口时的动作、气泡和飘字。", Order = 1)]
     [SettingCard("她的动作", Page = SettingsPages.Acts, Order = 1, Summary = "关掉就只有说话表情。")]
     [SettingCard("姿势", Page = SettingsPages.Acts, Order = 9, Fold = true, Summary = "说话、等你时的样子，前五样要装动作 mod。")]
-    [SettingCard("发表情", Order = 1.05, Summary = "你开着聊天页时，她话后面带的那张图。")]
-    [SettingPreset("发表情的频率", "很少|少|适中|多|很多", "chatPicChance=10,20,30,60,100; chatPicGap=6,4,2,1,0", Card = "发表情", Hint = "有合适的才发。你开口要，她一定发")]
+    [SettingCard("发表情", Order = 1.05, Summary = "聊天时，她会在回复后附带一张表情图。")]
+    [SettingPreset("发表情的频率", "很少|少|适中|多|很多", "chatPicChance=10,20,30,60,100; chatPicGap=6,4,2,1,0", Card = "发表情", Hint = "话题或情绪合适时更常发，你要求时直接发")]
+    [SettingCard("桌面表情", Order = 1.06, Summary = "她会不时在头边显示一张表情图，在桌面聊天时附带的图也显示在这里。")]
+    [SettingPreset("出现频率", "很少|少|适中|多|很多", "deskPicMinutes=90,45,20,8,3", Card = "桌面表情", Hint = "她主动显示的平均间隔：90、45、20、8、3 分钟")]
     [SettingCard("聊天记录", Order = 1.1, Summary = "除了对话，还显示什么。")]
     [SettingCard("角落卡片", Order = 1.2, Summary = "你不在时她说的话，回来后补给你看。")]
     public sealed class BubbleConfig
@@ -79,8 +81,8 @@ namespace LolisChat.Features.Expression
         /// <summary>脚边一条小状态：心气小心 + 她在做的事（作画、读书）。默认收起（样式还没定）。</summary>
         [Setting("脚边状态条", Hint = "一颗心，加上她在做的事", Level = SettingLevel.Lab)]
         public bool StatusStrip { get; set; }
-        /// <summary>聊天记录顶栏：心气条 + 心愿。</summary>
-        [Setting("顶栏", Card = "聊天记录", Hint = "心气、委托和心愿", Level = SettingLevel.Tune)]
+        /// <summary>聊天记录顶栏：心气条 + 「委托与心愿」按钮。</summary>
+        [Setting("顶栏", Card = "聊天记录", Hint = "心气、委托与心愿", Level = SettingLevel.Tune)]
         public bool ChatTopBar { get; set; } = true;
         /// <summary>聊天记录输入框上面那行数值：开口欲、心气、心情、他在不在。</summary>
         [Setting("底部数值", Card = "聊天记录", Level = SettingLevel.Tune, Hint = "开口欲、心气和心情")]
@@ -100,12 +102,22 @@ namespace LolisChat.Features.Expression
         /// <summary>她说话时偶尔带一张表情图：VPet 照片图库里解锁了的（见 <see cref="ChatPics"/>）。</summary>
         [Setting("她会发表情", Card = "发表情", Switch = true, Hint = "用你在 VPet 图库里解锁过的图", Keywords = "表情图 表情包 贴图 斗图")]
         public bool ChatPics { get; set; } = true;
-        /// <summary>一轮里给她几张、由她决定发不发的机会，百分之几。</summary>
-        [Setting("每句话的机会", Card = "发表情", Unit = "%", Hint = "轮到时发不发还看她", Min = 0, Max = 100, Level = SettingLevel.Tune)]
+        /// <summary>一轮里给她几张、由她决定发不发的机会，百分之几。对得上话题、情绪时比这高，对不上时比这低（<see cref="PicCues.Chance"/>）。</summary>
+        [Setting("每句话的机会", Card = "发表情", Unit = "%", Hint = "合适时更高，不合适时更低，由她决定发不发", Min = 0, Max = 100, Level = SettingLevel.Tune)]
         public double ChatPicChance { get; set; } = 30;
         /// <summary>发过一张，她至少再说这么多句才又给她挑；0 = 可以连着发。</summary>
         [Setting("发过一张后至少隔", Card = "发表情", Unit = "句", Hint = "0 = 可以连着发", Min = 0, Max = 50, Level = SettingLevel.Tune)]
         public int ChatPicGap { get; set; } = 2;
+        /// <summary>桌面上也冒表情（见 <see cref="LolisChat.Features.Expression.DeskPics"/>）：隔一阵自己来一张；没开着聊天页时，跟她聊天带的那张也摆在她头边。默认关。</summary>
+        [Setting("在桌面上发表情", Card = "桌面表情", Switch = true, Hint = "无需接入模型，不产生费用", Keywords = "表情包 贴图 桌面 弹出 自定义")]
+        public bool DeskPics { get; set; }
+        /// <summary>small / medium / large，跟着她的头走（<see cref="LolisChat.Features.Expression.DeskPics.Side"/>）。</summary>
+        [Setting("图片大小", Card = "桌面表情", Options = "small=小|medium=中|large=大", Level = SettingLevel.Tune)]
+        public string DeskPicSize { get; set; } = "medium";
+        [Setting("平均间隔", Card = "桌面表情", Unit = "分钟", Hint = "0 = 不主动出现，只在聊天时发送", Min = 0, Max = 1440, Level = SettingLevel.Tune)]
+        public double DeskPicMinutes { get; set; } = 20;
+        [Setting("显示时长", Card = "桌面表情", Unit = "秒", Min = 3, Max = 120, Level = SettingLevel.Tune)]
+        public double DeskPicSeconds { get; set; } = 8;
         // ---- 姿势（装了动作包才有，见 Poses） ----
         [Setting("坐着也能聊", Card = "姿势")]
         public bool SitTalk { get; set; } = true;
@@ -133,6 +145,8 @@ namespace LolisChat.Features.Expression
             if (c.AwaySeconds < 10) c.AwaySeconds = 90;
             if (c.CooldownMinutes < 0) c.CooldownMinutes = 15;
             if (c.HoldSeconds < 0) c.HoldSeconds = 0;
+            if (c.DeskPicMinutes < 0) c.DeskPicMinutes = 20;
+            if (c.DeskPicSeconds < 3) c.DeskPicSeconds = 8;
             c.IgnoreKeywords = (c.IgnoreKeywords ?? new List<string>()).Where(k => !string.IsNullOrWhiteSpace(k)).Select(k => k.Trim()).ToList();
         }
     }

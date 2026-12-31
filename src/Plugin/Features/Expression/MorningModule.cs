@@ -7,6 +7,7 @@ using LolisChat.Core;
 using LolisChat.Features.Expression;
 using LolisChat.Features.Life;
 using LolisChat.Kernel;
+using LolisChat.Kernel.Budget;
 using LolisChat.Kernel.Muse;
 
 namespace LolisChat.Plugin
@@ -96,7 +97,7 @@ namespace LolisChat.Plugin
                 bool CanWrite() => Cfg.HerLine && _k.Hush.Until == null && _k.MayLead && _host.ModelReady;
                 if (CanWrite())
                 {
-                    var r = await _k.Muse.AskAsync(new MuseRequest("morning", MorningReport.Instruction(input)) { Shape = MuseShape.Text, AllowMood = false, RecentChat = 0, MaxTokens = 300 }).ConfigureAwait(false);
+                    var r = await _k.Muse.AskAsync(new MuseRequest("morning", MorningReport.Instruction(input)) { Shape = MuseShape.Text, AllowMood = false, RecentChat = 0, MaxTokens = 300, Matter = Matter.Write }).ConfigureAwait(false);
                     if (r.Ok && !r.Silent && !string.IsNullOrWhiteSpace(r.Text)) line = r.Text.Trim();
                     else Log.Write("晨间小报：她那句没写成（" + (r.Error ?? "没出声") + "），只弹本地拼的");
                 }

@@ -19,6 +19,10 @@ namespace LolisChat.Features.Abilities
         public string Tag;
         /// <summary>当时用的模型档案名（pf）；旧记录没有。</summary>
         public string Profile;
+        /// <summary>当时发给哪个域名（at）；旧记录没有。</summary>
+        public string At;
+        /// <summary>当时的价格（pr、pc），只有价格几项有用；没设价格的、旧记录是 null。</summary>
+        public ModelProfile Then;
         public int Prompt, Completion, Reasoning;
         public int? CacheHit, CacheMiss;
         /// <summary>记账时已经算好的钱（如出图，按 paint.json 的价格）；有它就不再按档案价格算。</summary>
@@ -99,6 +103,13 @@ namespace LolisChat.Features.Abilities
                         if (o.TryGetProperty("m", out var m) && m.ValueKind == JsonValueKind.String) r.Model = m.GetString();
                         if (o.TryGetProperty("tag", out var g) && g.ValueKind == JsonValueKind.String) r.Tag = g.GetString();
                         if (o.TryGetProperty("pf", out var pfv) && pfv.ValueKind == JsonValueKind.String) r.Profile = pfv.GetString();
+                        if (o.TryGetProperty("at", out var at) && at.ValueKind == JsonValueKind.String) r.At = at.GetString();
+                        if (o.TryGetProperty("pr", out var pr) && pr.ValueKind == JsonValueKind.Array && pr.GetArrayLength() == 4
+                            && pr.EnumerateArray().All(v => v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out double x) && double.IsFinite(x) && x >= 0)
+                            && pr[3].GetDouble() is > 0 and <= 1 && o.TryGetProperty("pc", out var pc) && pc.ValueKind == JsonValueKind.String
+                            && pc.GetString()?.ToUpperInvariant() is "USD" or "CNY")
+                            r.Then = new ModelProfile { PriceHit = pr[0].GetDouble(), PriceMiss = pr[1].GetDouble(), PriceOut = pr[2].GetDouble(),
+                                OffPeakFactor = pr[3].GetDouble(), Currency = pc.GetString() };
                         r.Prompt = Int(o, "p"); r.Completion = Int(o, "c"); r.Reasoning = Int(o, "rt");
                         if (o.TryGetProperty("h", out var h) && h.ValueKind == JsonValueKind.Number) r.CacheHit = h.GetInt32();
                         if (o.TryGetProperty("mi", out var mi) && mi.ValueKind == JsonValueKind.Number) r.CacheMiss = mi.GetInt32();

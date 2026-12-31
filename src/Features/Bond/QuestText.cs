@@ -100,16 +100,35 @@ namespace LolisChat.Features.Bond
             return $"{Math.Min(q.Target, (int)Math.Floor(q.Progress))}/{q.Target}{unit}";
         }
 
-        /// <summary>剩多少时间：「还剩 12 分钟」「今天」「01:00 前」。</summary>
-        public static string Left(Quest q, DateTime now)
+        /// <summary>剩多少时间：「还剩 12 分钟」「还剩 5 小时 20 分」「01:00 前」。</summary>
+        public static string Left(Quest q, DateTime now) => q.Kind == QuestKind.Sleep ? q.Param + " 前" : "还剩 " + Span(q.Deadline - now);
+
+        /// <summary>一段时间：「12 分钟」「5 小时」「5 小时 20 分」，零头往上算；过了的是 0 分钟。</summary>
+        public static string Span(TimeSpan t)
         {
-            if (q.Kind == QuestKind.Sleep) return q.Param + " 前";
-            if (q.Daily) return "今天";
-            int m = Math.Max(0, (int)Math.Ceiling((q.Deadline - now).TotalMinutes));
-            return $"还剩 {m} 分钟";
+            int m = Math.Max(0, (int)Math.Ceiling(t.TotalMinutes));
+            return m < 60 ? $"{m} 分钟" : m % 60 == 0 ? $"{m / 60} 小时" : $"{m / 60} 小时 {m % 60} 分";
         }
 
-        /// <summary>聊天记录顶栏那行：「摸摸头 ×5 · 3/5 · 还剩 8 分钟」。</summary>
+        /// <summary>在「委托与心愿」里算哪一种。到点了、还没来得及结的，也算没完成。</summary>
+        public static TodayMark Mark(Quest q, DateTime now) => q.Done ? TodayMark.Done : q.Open && now <= q.Deadline ? TodayMark.Open : TodayMark.Missed;
+
+        /// <summary>怎么才算完成（给他看）。</summary>
+        public static string How(Quest q) => q.Kind switch
+        {
+            QuestKind.Pat => "点击她的头或身体，每次计 1 下",
+            QuestKind.Hold => "按住她提起来",
+            QuestKind.Feed => "在 VPet 商店购买并喂给她",
+            QuestKind.Chat => "每发一句话计 1 句",
+            QuestKind.Music => "用电脑播放音乐，按时长累计",
+            QuestKind.Sleep => "到时熄屏或已离开电脑",
+            QuestKind.Ask => "在聊天中告诉她，由她判定",
+            QuestKind.Water => "喝完后告诉她，由她判定",
+            QuestKind.Walk => "停用键盘和鼠标 5 分钟",
+            _ => "",
+        };
+
+        /// <summary>一行写全（调试台用）：「摸摸头 ×5 · 3/5 · 还剩 8 分钟」。</summary>
         public static string Line(Quest q, DateTime now)
         {
             string p = Progress(q);

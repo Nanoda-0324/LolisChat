@@ -22,9 +22,9 @@ internal static partial class Program
         var nq = Enumerable.Range(0, 100).Select(_ => QuestGen.Pick(false, new QuestContext { Now = night }, rng, null, cfg)).ToList();
         Check(nq.Count(q => q.Kind == QuestKind.Sleep) > 60, "深夜的随口一句：多半是早点睡");
         var sleep = nq.First(q => q.Kind == QuestKind.Sleep);
-        Check(sleep.Deadline > night.AddMinutes(59) && sleep.Deadline.Date == night.Date.AddDays(1) && sleep.Param == sleep.Deadline.ToString("HH:mm"), "早点睡：截止在今晚零点之后、至少一小时后");
+        Check(sleep.Deadline == QuestGen.DayEnd(night) && sleep.Param == "24:00", "早点睡：零点前出的，最晚到零点");
         var late = QuestGen.Pick(false, new QuestContext { Now = new DateTime(2026, 12, 14, 0, 20, 0) }, new Random(3), null, cfg);
-        Check(late.Kind != QuestKind.Sleep || late.Deadline >= new DateTime(2026, 12, 14, 1, 20, 0), "过了零点出的早点睡：截止还是今晚（不跳到前一天）");
+        Check(late.Kind != QuestKind.Sleep || late.Deadline >= new DateTime(2026, 12, 14, 1, 20, 0), "过了零点出的早点睡：截止还是这一晚（不跳到前一天）");
         var noSleep = Enumerable.Range(0, 50).Select(_ => QuestGen.Pick(false, new QuestContext { Now = night, SleepAskedTonight = true }, rng, null, cfg)).ToList();
         Check(noSleep.All(q => q.Kind != QuestKind.Sleep), "今晚问过早点睡：不再问");
         var noMusic = Enumerable.Range(0, 100).Select(_ => QuestGen.Pick(true, new QuestContext { Now = t0, MusicSense = false }, rng, null, cfg)).ToList();
@@ -54,7 +54,7 @@ internal static partial class Program
         // 过期
         var hold = new Quest { Kind = QuestKind.Hold, IssuedAt = t0, Deadline = t0.AddMinutes(15), Announced = true };
         book.Issue(hold);
-        Check(book.Line(t0.AddMinutes(5)) == "抱起来一次 · 还剩 10 分钟", "顶栏那行：标题 + 剩余时间");
+        Check(QuestText.Line(hold, t0.AddMinutes(5)) == "抱起来一次 · 还剩 10 分钟", "一行写全：标题 + 剩余时间");
         Check(book.Fragment(t0.AddMinutes(5)).Contains("抱起来") && book.Fragment(t0.AddMinutes(5)).Contains("还剩 10 分钟"), "实况里告诉她出过的委托");
         Check(book.Hold(t0.AddMinutes(20)).Count == 0, "过了截止才抱：不算");
         var gone = book.Expire(t0.AddMinutes(20));
@@ -70,9 +70,9 @@ internal static partial class Program
         Check(!book.Active().First(q => q.Kind == QuestKind.Music).Done && QuestText.Progress(book.Active().First(q => q.Kind == QuestKind.Music)) == "19/20 分钟", "听歌：按半分钟累加，没够 20 分钟");
         Check(book.Music(t0.AddMinutes(21), 0.5).Count == 1, "听满 20 分钟：完成");
 
-        // 今日委托一天一个，凌晨四点前算前一天
+        // 今日委托一天一个，零点换日
         Check(book.DailyDue(t0, cfg) == false, "今天已经出过今日委托（投喂）");
-        Check(book.DailyDue(new DateTime(2026, 12, 14, 3, 0, 0), cfg) == false && book.DailyDue(new DateTime(2026, 12, 14, 11, 0, 0), cfg), "凌晨 3 点还算昨天；第二天 11 点该出了");
+        Check(book.DailyDue(new DateTime(2026, 12, 14, 3, 0, 0), cfg) == false && book.DailyDue(new DateTime(2026, 12, 14, 11, 0, 0), cfg), "第二天凌晨 3 点没到派发的时间；11 点该出了");
         Check(!book.DailyDue(new DateTime(2026, 12, 14, 9, 0, 0), cfg), "没过 10 点不出");
         Check(book.State.Streak == 1, "完成今日委托：连续 1 天");
 
@@ -120,7 +120,7 @@ internal static partial class Program
         // 出题：今日委托会出「聊点特别的」；坐久了才出起来走走；深夜不催走走喝水；关掉她管你就都不出
         var daily = Enumerable.Range(0, 200).Select(_ => QuestGen.Pick(true, new QuestContext { Now = t0 }, rng, null, cfg)).ToList();
         var ask = daily.FirstOrDefault(q => q.Kind == QuestKind.Ask);
-        Check(ask != null && QuestText.AskKeys.Contains(ask.Param) && ask.Deadline == QuestGen.DayStart(t0).AddDays(1), "今日委托会出「聊点特别的」，题目从题库里挑、持续一整天");
+        Check(ask != null && QuestText.AskKeys.Contains(ask.Param) && ask.Deadline == t0.Date.AddDays(1).AddSeconds(-1), "今日委托会出「聊点特别的」，题目从题库里挑、当天结");
         Check(daily.All(q => q.Kind != QuestKind.Walk && q.Kind != QuestKind.Water), "今日委托不出走走、喝水");
         var fresh = Enumerable.Range(0, 300).Select(_ => QuestGen.Pick(false, new QuestContext { Now = t0, SittingMinutes = 30 }, rng, null, cfg)).ToList();
         Check(fresh.All(q => q.Kind != QuestKind.Walk) && fresh.Any(q => q.Kind == QuestKind.Water), "刚坐下：不催走走，偶尔催喝水");
@@ -262,5 +262,8 @@ internal static partial class Program
         var ms = b7.Milestones();
         Check(ms.First(m => m.Name == "连续 7 天").Reached && !ms.First(m => m.Name == "连续 14 天").Reached && !ms.First(m => m.Name == "样样都做过").Reached, "里程碑：连续天数按最长的算");
         Check(QuestPrompts.GiftIdea("今日委托他连续完成了 7 天", new[] { "陪聊 3 句" }).Contains("陪聊"), "谢礼画什么");
+
+        QuestsMidnight();
+        TodayBoardRows();
     }
 }

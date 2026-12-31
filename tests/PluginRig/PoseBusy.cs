@@ -15,7 +15,6 @@ internal static partial class Program
     {
         foreach (string act in new[] { "wavehi", "peek", "proud", "salute" }) Clip(Pack, $@"pet\vup\Common\{act}\Nomal", 8, 100);
         foreach (string act in new[] { "search", "note" }) Clip(Pack, $@"pet\vup\IDEL\{act}\Nomal", 8, 100);
-        Clip(Pack, @"pet\vup\Common\drawcircle\Nomal");
     }
 
     /// <summary>让她去干一件虚构的活，等她坐下来干上。</summary>

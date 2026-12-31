@@ -101,7 +101,8 @@ namespace LolisChat.Features.Memory
             catch (InvalidOperationException) { return null; }
         }
 
-        public static string Material(DateTime day, List<string> transcript)
+        /// <param name="known">已经记着、或者这几天聊到过的事：不让她换个说法又列一遍。没有就一个字不多。</param>
+        public static string Material(DateTime day, List<string> transcript, IReadOnlyList<string> known = null)
         {
             var sb = new StringBuilder($"{day:yyyy-MM-dd}（{Txt.WeekDay(day)}）的对话：\n");
             // 太长就留后面（一天里越晚的越像当天的结论）
@@ -110,6 +111,7 @@ namespace LolisChat.Features.Memory
             for (int i = transcript.Count - 1; i >= 0 && n < MaxChars; i--) { tail.Insert(0, transcript[i]); n += transcript[i].Length; }
             if (tail.Count < transcript.Count) sb.AppendLine($"（前面 {transcript.Count - tail.Count} 句省略）");
             foreach (var l in tail) sb.AppendLine(l);
+            if (known?.Count > 0) sb.AppendLine("（对话到这里。这些事你已经记着，或者已经问过他了，换个说法也不要再写进 loops：" + string.Join("；", known) + "）");
             return sb.ToString();
         }
 

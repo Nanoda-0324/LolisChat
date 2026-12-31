@@ -92,11 +92,10 @@ namespace LolisChat.Kernel.Voice
             Changed?.Invoke();
         }
 
-        /// <summary>「到明早」是几点：早上 morningHour 点（现在还没到那个点就是今天的，过了就是明天的）。</summary>
-        public static DateTime NextMorning(DateTime now, int morningHour)
+        /// <summary>「到明早」是几点：早上 morning 那个点（现在还没到就是今天的，过了就是明天的）。</summary>
+        public static DateTime NextMorning(DateTime now, TimeSpan morning)
         {
-            int h = Math.Clamp(morningHour, 0, 23);
-            var today = now.Date.AddHours(h);
+            var today = now.Date + morning;
             return now < today ? today : today.AddDays(1);
         }
 

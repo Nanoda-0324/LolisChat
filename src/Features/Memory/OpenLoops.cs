@@ -11,7 +11,7 @@ namespace LolisChat.Features.Memory
 {
     /// <summary>
     /// 小惦记：他随口提过、过几天值得问一句的事（「过两天去体检」「周末想打完那关」）。
-    /// 写日记那次旁路请求顺带提取（不多花一次调用），到了该问的那天挂进实况一天，之后作废。
+    /// 写日记那次旁路请求顺带提取（不多花一次调用），到了该问的那天挂进实况，问出口了（或者他自己聊到了）就算完，之后作废。
     /// 文件 open_loops.json。
     /// </summary>
     public sealed class OpenLoops
@@ -25,6 +25,8 @@ namespace LolisChat.Features.Memory
             public int Shown { get; set; }
             /// <summary>上次挂进实况的时间。</summary>
             public DateTime Last { get; set; }
+            /// <summary>哪时聊到的（她问了，或者他自己说起）；没聊到是默认值。</summary>
+            public DateTime Talked { get; set; }
         }
 
         public const int MaxPerDay = 2;
@@ -33,10 +35,26 @@ namespace LolisChat.Features.Memory
         /// <summary>每件最多挂进几轮实况：第一回没问出口，隔一阵再给一次机会；再多就成了反复念叨。</summary>
         public const int MaxShows = 2;
         public const double ShowGapHours = 3;
+        /// <summary>聊到过的记这么多天：她一问，当天的日记又会把它当成新的惦记，不拦就换个说法接着问。</summary>
+        public const int TalkedDays = 7;
+        /// <summary>刚挂出去这么多分钟内的那句，提到一处就算问了：排队、想话、说出口要一会儿。</summary>
+        private const double FreshMinutes = 10;
+        /// <summary>重合到这么多算同一件事（和研究题目同一条线，见 Lores.SameAt）。</summary>
+        private const double SameAt = 0.3;
+        /// <summary>约定、日子、「结果」这类字哪件事里都有，说明不了是哪件。</summary>
+        private static readonly HashSet<string> Vague = new HashSet<string>(StringComparer.Ordinal)
+            { "说好", "答应", "打算", "准备", "上次", "下次", "一次", "最近", "周末", "早上", "中午", "下午", "晚上", "后天", "一下", "一起", "时间", "一直",
+              "结果", "情况", "进展", "消息", "后来", "顺利", "终于", "加油", "这周", "本周", "下周", "上周",
+              "周一", "周二", "周三", "周四", "周五", "周六", "周日", "星期", "期一", "期二", "期三", "期四", "期五", "期六", "期日", "期天" };
 
-        private static bool Due(Item x, DateTime now) => x.Ask.Date <= now.Date && (now.Date - x.Ask.Date).TotalDays <= GraceDays && x.Shown < MaxShows
+        private static bool Done(Item x) => x.Talked != default;
+        private static bool Due(Item x, DateTime now) => !Done(x) && x.Ask.Date <= now.Date && (now.Date - x.Ask.Date).TotalDays <= GraceDays && x.Shown < MaxShows
             && !Later.Within(x.Last, now, TimeSpan.FromHours(ShowGapHours));
-        private static bool Expired(Item x, DateTime now) => (now.Date - x.Ask.Date).TotalDays > GraceDays || x.Shown >= MaxShows;
+        private static bool Fresh(Item x, DateTime now) => Later.Within(x.Last, now, TimeSpan.FromMinutes(FreshMinutes));
+        // 最后一轮还在等回复时，补写日记不能把它清掉。Due 仍会拦住第三次展示。
+        private static bool Expired(Item x, DateTime now) => Done(x)
+            ? !Later.Within(x.Talked, now, TimeSpan.FromDays(TalkedDays))
+            : !Fresh(x, now) && ((now.Date - x.Ask.Date).TotalDays > GraceDays || x.Shown >= MaxShows);
         private readonly object _sync = new object();
         private readonly StateFile<List<Item>> _state;
 
@@ -47,7 +65,50 @@ namespace LolisChat.Features.Memory
 
         public IReadOnlyList<Item> Items { get { lock (_sync) return _state.Value.ToList(); } }
 
-        /// <summary>加几条（同一件事不重复加）；过期的顺手清掉。</summary>
+        private static HashSet<string> Terms(string s) { var t = TextPairs.Topic(s); t.ExceptWith(Vague); return t; }
+
+        private static bool Same(string a, string b) => a == b || TextPairs.Alike(Terms(a), Terms(b)) >= SameAt;
+
+        /// <summary>还记着的和这几天聊到过的，写日记时告诉她别再列。</summary>
+        public List<string> Known(DateTime now)
+        {
+            lock (_sync)
+            {
+                if (!_state.TryReload()) return new List<string>();
+                return _state.Value.Where(x => !Expired(x, now)).Select(x => x.What).ToList();
+            }
+        }
+
+        /// <summary>
+        /// 一轮说完了：看聊没聊到记着的事，聊到的不再问。刚挂出去的，她那句提到一处就算；别的时候要对上两处（只有一处可对的，对上就算），免得随口一个词就划掉。
+        /// 还没到该问的日子不算：「明天去体检」是预告，结果还没问呢。返回划掉几件。
+        /// </summary>
+        public int Heard(string hers, IEnumerable<string> his, DateTime now)
+        {
+            var she = Terms(hers);
+            var he = Terms(string.Join("\n", his ?? Enumerable.Empty<string>()));
+            if (she.Count + he.Count == 0) return 0;
+            lock (_sync)
+            {
+                if (!_state.TryReload()) return 0;
+                var hit = _state.Value.Where(x => !Done(x) && x.Ask.Date <= now.Date && !Expired(x, now) && Mentioned(x)).ToList();
+                if (hit.Count == 0) return 0;
+                foreach (var x in hit) x.Talked = now;
+                Save();
+                return hit.Count;
+            }
+
+            bool Mentioned(Item x)
+            {
+                var own = Terms(x.What);
+                if (own.Count == 0) return false;
+                int need = Math.Min(2, own.Count);
+                int asked = own.Count(she.Contains);
+                return asked >= (Fresh(x, now) ? 1 : need) || own.Count(he.Contains) >= need;
+            }
+        }
+
+        /// <summary>加几条（同一件事不重复加，换个说法也算）；过期的顺手清掉。</summary>
         public int Add(IEnumerable<Item> items, DateTime now)
         {
             int n = 0;
@@ -58,7 +119,7 @@ namespace LolisChat.Features.Memory
                 foreach (var it in items ?? Enumerable.Empty<Item>())
                 {
                     if (string.IsNullOrWhiteSpace(it?.What) || Expired(it, now)) continue;   // 和清旧条目同一个判断：顺延期内的照收
-                    if (_state.Value.Any(x => x.What == it.What)) continue;
+                    if (_state.Value.Any(x => Same(x.What, it.What))) continue;
                     _state.Value.Add(it); n++;
                 }
                 Save();

@@ -28,6 +28,8 @@ namespace LolisChat.Features.Abilities
         /// <summary>按档案名找价格（models.json）。找到档案就按它的价格（全 0 = 不算钱）；找不到（旧账、删了）flash 模型按牌价估。</summary>
         public Func<string, ModelProfile> ProfileLookup { get; set; }
 
+        private static readonly ModelProfile NoPrice = new ModelProfile { PriceHit = 0, PriceMiss = 0, PriceOut = 0 };
+
         /// <summary>返回 USD。</summary>
         public double Cost(UsageRecord r)
         {
@@ -40,6 +42,8 @@ namespace LolisChat.Features.Abilities
             bool peak = IsPeak(r.Beijing);
             ModelProfile pf = null;
             if (!string.IsNullOrEmpty(r.Profile)) { try { pf = ProfileLookup?.Invoke(r.Profile); } catch { } }
+            // 那份档案已经换成别家、改名或者删了：按当时的价格。还是同一家的照旧按现在填的算，填错了改回来，以前的也跟着对
+            if (r.At != null && (pf == null || !ModelPresets.SameOrigin(pf.BaseUrl, r.At))) pf = r.Then ?? NoPrice;
             if (pf != null)
             {
                 if (!pf.HasPrice) return 0;   // 找到档案、三项价格都是 0：界面上说的「不算钱」

@@ -213,7 +213,7 @@ internal static partial class Program
                 {
                     Name = name, AtComputer = spans, ChatsPerHour = 0.5, ReplyChance = 0.7,
                     PetSleepFrom = 23, PetSleepTo = 8, PetActivities = sc.Enabled, RestMinutes = (sc.RestMinMinutes + sc.RestMaxMinutes) / 2, ActivityMinutes = 40,
-                    QuietAt = pc.InQuietHours,
+                    QuietAt = AtNight,
                 };
                 var r = DaySim.Run(day, script, new ISimPart[] { new CompanionSim(pc, pc.Morale.Start, pc.Drive.WarmStart, day.AddHours(4), seed), new QuestSim(qc, seed + 1) }, seed);
                 talk += r.Count("开口"); mutter += r.Count("嘀咕"); quest += r.Count("委托"); chat += r.Count("他说话");

@@ -10,9 +10,9 @@ using VPet_Simulator.Core;
 namespace LolisChat.Plugin
 {
     /// <summary>
-    /// 躺下之前先揉揉眼睛或者打个哈欠：到点睡、点菜单里的「睡觉」、叫她去睡都算。做哪个看规矩「睡觉前」（<see cref="ActBook.Bed"/>），什么都不选就直接躺下。
+    /// 躺下之前先打个哈欠：到点睡、点菜单里的「睡觉」、叫她去睡都算。做哪个看规矩「睡觉前」（<see cref="ActBook.Bed"/>），什么都不选就直接躺下。
     /// 挂在 VPet 让她睡下的那个方法前面（<see cref="VPetPatches.Bedtime"/>）：先当她睡了（不接活、不玩、摸她也不起身），动作做完才真的躺。
-    /// 刚说着「先去睡了」揉过的，不再揉第二遍。打盹、被放下来接着睡的不管。
+    /// 刚说着「先去睡了」做过的，不再做第二遍。打盹、被放下来接着睡的不管。
     /// </summary>
     internal sealed class BedtimeModule : ILolisModule
     {

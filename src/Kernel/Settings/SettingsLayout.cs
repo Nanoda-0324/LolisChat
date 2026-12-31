@@ -143,7 +143,7 @@ namespace LolisChat.Kernel.Settings
 
     /// <summary>
     /// 把各节的设置说明排成设置页：哪页有哪几张卡、卡里有什么、怎么搜。纯逻辑，界面层照着画。
-    /// 同一页同名的卡合成一张（「作息」= 陪伴一节的安静时段 + 夜间睡眠一节）；卡在页里按节的 Order 排，节里多张卡按声明顺序。
+    /// 同一页同名的卡合成一张（「作息」= 陪伴一节的定点那句 + 夜间睡眠一节）；卡在页里按节的 Order 排，节里多张卡按声明顺序。
     /// </summary>
     public sealed class SettingsLayout
     {

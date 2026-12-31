@@ -82,7 +82,7 @@ namespace LolisChat.Plugin
                     () => _panel.Save(_o, $"「{ActRulesPanel.Title(_o)}」不做「{ActRulesPanel.ActName(tag)}」", acts: rules.ForEdit(_o).Where(t => t != tag).ToList())));
             }
             // 本来就有 VPet 原版可照的才给选：说话、有事时它什么都不做，躺下前也没有
-            var more = _panel.Host.Speech.Catalog.Where(e => e.Addable && (e.Shelf != ActShelf.Stock || !ActBook.WithPack) && !chosen.Contains(e.Name)).OrderBy(e => e.Shelf == ActShelf.Low).ToList();
+            var more = _panel.Host.Speech.Catalog.Where(e => e.Addable && (e.Shelf != ActShelf.Stock || ActBook.Shows(e.Name)) && !chosen.Contains(e.Name)).OrderBy(e => e.Shelf == ActShelf.Low).ToList();
             if ((_o.Own != null || _o.Group is ActBook.Idle or ActBook.Touch && _o.Name != ActBook.Bed) && !chosen.Contains(ActBook.Native))
                 more.Insert(0, new ActEntry(ActPresets.Stock, ActBook.Native, "", ActShelf.Stock, Stock, false, true));
             chips.Children.Add(new ActPicker(more, e =>

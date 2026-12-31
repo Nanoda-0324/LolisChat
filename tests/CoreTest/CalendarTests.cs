@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using LolisChat.Core;
 using LolisChat.Features.Bond;
 using LolisChat.Features.Calendar;
 using LolisChat.Features.Companion;
@@ -63,12 +64,33 @@ internal static partial class Program
         DayBook.Meet(b, xmas, At(9)); DayBook.Say(b, "xmas", At(9), "好");
         Check(DayBook.Due(b, xmas, At(9, 20)) == null && DayBook.Due(b, xmas, At(9, 30))?.Id == SpecialDays.Birthday, "生日等 VPet 先说，晚半小时");
 
+        // 到手的装扮等着并进祝贺：还有祝贺要说就等，说过了、三回没写成就不等了
+        var c = new DaysState();
+        var one = SpecialDays.On(D("2026-12-25"), null);
+        Check(DayBook.Coming(c, one, At(9)) && !DayBook.Coming(c, SpecialDays.On(D("2026-12-27"), null), D("2026-12-27")), "过节那天等祝贺；平常日子不等");
+        var cm = DayBook.Mark(c, DayBook.Key("xmas", At(9)));
+        DayBook.Wrote(cm, "圣诞快乐", null, new[] { "xmas-bubble" });
+        Check(DayBook.Coming(c, one, At(10)) && cm.Gifts!.Single() == "xmas-bubble", "写好了还没说：接着等，提了哪几件记着");
+        DayBook.Say(c, "xmas", At(10), "圣诞快乐");
+        Check(!DayBook.Coming(c, one, At(10)), "说过了：不等了");
+        var f = new DaysState();
+        for (int i = 0; i < DayBook.MaxTries; i++) DayBook.Failed(DayBook.Mark(f, DayBook.Key("xmas", At(9))), tried: true, At(9 + i));
+        Check(!DayBook.Coming(f, one, At(13)), "三回都没写成：不等了");
+        var g = new DaysState();
+        var gm = DayBook.Mark(g, DayBook.Key("xmas", At(9)));
+        DayBook.Wrote(gm, "圣诞快乐，还有新装扮", null, new[] { "xmas-bubble" });
+        for (int i = 0; i < DayBook.MaxTries; i++) DayBook.Failed(gm, tried: true, At(9 + i));
+        Check(!DayBook.Coming(g, one, At(13)) && DayBook.Due(g, one, At(13)) == null && gm.Line == null && gm.Gifts == null, "提到的装扮用不了了、重写也没写成：一样最多三回，不会每半小时问到天黑");
+        DayBook.Wrote(cm, "只有祝贺", null);
+        Check(cm.Gifts == null, "重写的没提装扮：不留着上一句的");
+
         // 时钟往回拨过：记下的「过了这时再说」停在很远的以后，不能傻等
         var back = new DaysState();
         DayBook.Meet(back, xmas, At(20)); DayBook.Failed(DayBook.Mark(back, DayBook.Key("xmas", At(20))), tried: true, At(20));
         Check(DayBook.Due(back, xmas, At(9))?.Id == "xmas" && !DayBook.CardsWait(back, xmas, At(9)), "时间从晚上拨回早上：祝贺照说，卡片不一直等");
 
         NewYearTests();
+        FireworkTests();
     }
 
     private static void NewYearTests()
@@ -78,12 +100,44 @@ internal static partial class Program
         NewYearNight? n = null;
         Check(NewYear.NightOf(T("31 18:59")) == null && NewYear.NightOf(T("31 19:00")) == 2027 && NewYear.NightOf(T("1-1 11:59")) == 2027 && NewYear.NightOf(T("1-1 12:00")) == null, "12-31 19 点到 1-1 中午算这一晚");
         Check(!NewYear.Beat(ref n, T("31 18:00"), true) && n == null && NewYear.Beat(ref n, T("31 19:00"), true) && n!.Began && n.Year == 2027, "到点开始记");
-        Check(NewYear.ShouldInvite(n!, T("31 19:01")) && NewYear.ShouldWrite(n!, T("31 19:01")) && !NewYear.ShouldCount(n!, T("31 23:54")) && !NewYear.ShouldInvite(n!, T("31 23:31")), "先说一声、写好零点那句；23:30 还没碰上就不说了");
+        Check(NewYear.ShouldInvite(n!, T("31 19:01")) && NewYear.ShouldWrite(n!, T("31 19:01")) && !NewYear.ShouldCount(n!, T("31 23:54")) && !NewYear.ShouldInvite(n!, T("31 23:31")), "先说一声、写好小纸条；23:30 还没碰上就不说了");
         n!.Invited = true; n.Line = "新年快乐";
         Check(NewYear.ShouldCount(n, T("31 23:55")) && NewYear.ShouldCall(n, T("31 23:55")) && !NewYear.ShouldCall(n, T("31 23:57")) && !NewYear.ShouldBless(n, T("31 23:56")) && NewYear.ShouldBless(n, T("31 23:57"))
-            && !NewYear.ShouldCount(n, T("1-1 00:00")) && NewYear.ShouldBless(n, T("1-1 00:29")) && !NewYear.ShouldBless(n, T("1-1 00:30")), "23:55 出倒数、叫他一声；23:57 交上零点那句，零点半以后不再说");
+            && !NewYear.ShouldCount(n, T("1-1 00:00")) && NewYear.ShouldBless(n, T("1-1 00:29")) && !NewYear.ShouldBless(n, T("1-1 00:30")), "23:55 出倒数、叫他一声；23:57 占上零点那声，零点半以后不再说");
         var blank = new NewYearNight { Year = 2027, Began = true };
-        Check(!NewYear.ShouldBless(blank, T("31 23:58")) && !NewYear.ShouldBless(blank, T("1-1 00:04")) && NewYear.ShouldBless(blank, T("1-1 00:05")) && NewYear.OnTimeUntil(2027) == T("1-1 00:05"), "提前写的那句只说到零点五分；再晚现写一句，没提前写成也行");
+        Check(!NewYear.ShouldBless(blank, T("31 23:56")) && NewYear.ShouldBless(blank, T("31 23:58")) && NewYear.ShouldBless(blank, T("1-1 00:05")) && NewYear.OnTimeUntil(2027) == T("1-1 00:05"), "小纸条没写成也照样喊；零点五分以后换「刚过零点」那种");
+        int Tries(string from, string to, int had)
+        {
+            var w = new NewYearNight { Year = 2027, Began = true, Tries = had };
+            DateTime next = T(from);
+            for (var t = T(from); t < T(to); t = t.AddSeconds(30)) if (t >= next && NewYear.ShouldWrite(w, t)) { w.Tries++; next = t.AddMinutes(NewYear.WriteAgainMinutes(t)); }
+            return w.Tries - had;
+        }
+        // 委托零点到期：那几分钟先不结，等过了「隔天、又超过 5 分钟」才结，任何一件都不扣心气、不泄气
+        Check(!NewYear.QuestsWait(T("31 23:58:59")) && NewYear.QuestsWait(T("31 23:59")) && NewYear.QuestsWait(T("1-1 00:00")) && NewYear.QuestsWait(T("1-1 00:05:59")) && !NewYear.QuestsWait(T("1-1 00:06"))
+            && !NewYear.QuestsWait(T("1-1 23:59:30")) && !NewYear.QuestsWait(T("31 00:01")) && !NewYear.QuestsWait(T("31 23:59:30").AddDays(-1)), "跨年零点前一分钟到零点过六分，委托先停一停；平常的零点不停");
+        var wait = T("31 23:59");
+        while (NewYear.QuestsWait(wait)) wait = wait.AddSeconds(1);
+        Quest Missed(DateTime until) => new Quest { Kind = QuestKind.Pat, Target = 3, IssuedAt = T("31 23:49"), Deadline = until, Announced = true };
+        Check(Enumerable.Range(0, 60).All(i => QuestBook.ExpiredReward(Missed(T("31 23:59").AddSeconds(i)), wait) == null)
+            && QuestBook.ExpiredReward(Missed(QuestGen.DayEnd(T("31 23:59"))), T("1-1 00:00:20")) is { Morale: -3 }, "停完第一拍再结：最后一分钟到期的一件也不扣；不停的话零点过几秒就扣", wait.ToString("HH:mm:ss"));
+        Check(Tries("31 19:00", "31 23:00", 0) == NewYear.EarlyTries && Tries("31 23:00", "1-1 00:00", NewYear.EarlyTries) == NewYear.MaxTries - NewYear.EarlyTries && Tries("31 23:50", "1-1 00:00", 0) == 2, "线路断一晚上：早的几回用完了，最后一小时还接着试",
+            $"{Tries("31 19:00", "31 23:00", 0)} {Tries("31 23:00", "1-1 00:00", NewYear.EarlyTries)} {Tries("31 23:50", "1-1 00:00", 0)}");
+        Check(!NewYear.ShouldCry(blank, T("31 23:59:45")) && NewYear.ShouldCry(blank, T("31 23:59:46")) && NewYear.ShouldCry(blank, T("1-1 00:04:59")) && !NewYear.ShouldCry(blank, T("1-1 00:05"))
+            && !NewYear.ShouldCry(new NewYearNight { Year = 2027, Began = true, Blessed = true }, T("1-1 00:00:01")), "零点前十几秒准备喊，喊过了不再喊，零点五分以后不喊了");
+        var cried = new NewYearNight { Year = 2027, Began = true, Blessed = true };
+        Check(!NewYear.ShouldNote(cried, T("1-1 00:02:59")) && NewYear.ShouldNote(cried, T("1-1 00:03")) && NewYear.ShouldNote(cried, T("1-1 11:59")) && !NewYear.ShouldNote(cried, T("1-1 12:00")) && !NewYear.ShouldNote(blank, T("1-1 00:03"))
+            && !NewYear.ShouldNote(new NewYearNight { Year = 2027, Began = true, Blessed = true, Noted = true }, T("1-1 00:10")), "喊完三分钟给小纸条，只给一张；没喊成的不给；关了 VPet 的中午之前开了再给");
+        var sets = new[] { NewYearLines.Late, NewYearLines.NextDay };
+        var lines = sets.SelectMany(l => l).ToList();
+        Check(sets.All(l => l.Count >= 3) && lines.Distinct().Count() == lines.Count && lines.All(l => l.Contains("新年快乐") && l.Contains("主人") && l.Length is > 15 and < 70) && NewYearLines.NextDay.All(l => !l.Contains("零点到了")) && lines.All(l => !l.Contains("烟花") && !l.Contains("卡片")),
+            "现成的祝福两套，不重样，每句都把新年快乐说出来", string.Join("｜", lines.Where(l => !l.Contains("新年快乐") || !l.Contains("主人") || l.Length is <= 15 or >= 70)));
+        Check(NewYearLines.Note.Count >= 3 && NewYearLines.Note.Distinct().Count() == NewYearLines.Note.Count && NewYearLines.Note.All(l => l.Length is > 30 and < 120 && l.Split('\n').Length is 3 or 4 && !l.Contains("新年快乐") && !l.Contains("——") && !l.Contains("烟花")),
+            "现成的小纸条：两三行，不重复喊过的「新年快乐」，落款另加", string.Join("｜", NewYearLines.Note.Select(l => l.Length)));
+        Check(new[] { NewYear.NoteInstruction(2027, 100), NewYear.LateInstruction(2027, 8), SpecialDays.Instruction(SpecialDays.Table[0], false) }.All(a => a.Contains("傲娇")) && SpecialDays.Instruction(SpecialDays.Table[0], false).Contains("没碰上") && !SpecialDays.Instruction(SpecialDays.Table[1], false).Contains("傲娇"),
+            "让她写的三种都带上口气；元旦白天补的说清昨晚没碰上，别的节不变");
+        Check(NewYear.NoteInstruction(2027, 100).Contains("100 天") && !NewYear.NoteInstruction(2027, null).Contains("认识"), "认识多少天：知道才提");
+        Check(QuestPrompts.NoteText("[害羞]「虚构的第一行，\n第二行。」") == "虚构的第一行，\n第二行。" && QuestPrompts.NoteText("……") == "" && QuestPrompts.NoteText("好呀") == "", "她写回来的收拾干净；没写出来的不算", QuestPrompts.NoteText("[害羞]「虚构的第一行，\n第二行。」"));
         Check(NewYear.StayUp(null, T("31 23:30")) && NewYear.StayUp(n, T("1-1 00:20")) && !NewYear.StayUp(null, T("1-1 00:40")) && !NewYear.StayUp(null, T("31 18:00")), "零点半之前都不睡；零点半以后才开机的照平常的夜里");
         for (var t = T("31 23:00"); t < T("1-1 02:00"); t = t.AddMinutes(1)) NewYear.Beat(ref n, t, true);
         Check(NewYear.StayUp(n, T("1-1 02:00")), "他一直在：陪着");
@@ -104,11 +158,26 @@ internal static partial class Program
         Check(NewYear.Beat(ref back, T("31 20:00"), true) && !back!.Over && NewYear.StayUp(back, T("31 20:00")), "时钟错跳到零点半以后又校回来：今晚照样陪着");
         NewYearNight? late = new NewYearNight { Year = 2026, Over = true };
         Check(!NewYear.Beat(ref late, T("1-1 01:00"), true) && late!.Year == 2026 && !NewYear.StayUp(late, T("1-1 01:00")) && NewYear.StayUp(late, T("31 20:00")), "去年的账不算今年的");
-        Check(!NewYear.AllEyes(T("31 23:58:29")) && NewYear.AllEyes(T("31 23:58:30")) && NewYear.AllEyes(T("1-1 00:00:59")) && !NewYear.AllEyes(T("1-1 00:01")) && !NewYear.AllEyes(T("31 12:00")), "倒数最后一分半到零点过一分：只看着钟，闲时小动作不做");
-        Check(NewYear.Countdown(T("1-1 00:00"), T("31 23:55:28")) == ("还有 4 分 32 秒", false) && NewYear.Countdown(T("1-1 00:00"), T("31 23:59:20")) == ("还有 40 秒", false)
-            && NewYear.Countdown(T("1-1 00:00"), T("31 23:59:50")) == ("10", true) && NewYear.Countdown(T("1-1 00:00"), T("1-1 00:00")) == ("新年快乐", true), "倒数：几分几秒、最后十秒大数字、新年快乐");
+        Check(!NewYear.AllEyes(T("31 23:59:34")) && NewYear.AllEyes(T("31 23:59:35")) && NewYear.AllEyes(T("1-1 00:00:59")) && !NewYear.AllEyes(T("1-1 00:01")) && !NewYear.AllEyes(T("31 12:00")), "倒数最后二十几秒到零点过一分：闲时小动作不做");
+        Check(NewYear.Countdown(T("1-1 00:00"), T("31 23:55:28"), 2027) == ("4:32", false) && NewYear.Countdown(T("1-1 00:00"), T("31 23:59:49"), 2027) == ("0:11", false)
+            && NewYear.Countdown(T("1-1 00:00"), T("31 23:59:50"), 2027) == ("0:10", true) && NewYear.Countdown(T("1-1 00:00"), T("1-1 00:00"), 2027) == ("2027", true), "倒数的卡片：几分几秒，到点变成新的一年");
+        var whole = Enumerable.Range(0, NewYear.CheerWhole).ToArray();
+        Check(NewYear.CheerPart(whole) is { Length: 18 } part && part[0] == 11 && part[^1] == 28 && NewYear.CheerPart(whole[1..]) == null && NewYear.CheerPart(Array.Empty<int>()) == null, "零点的动作：取官方那段的后 18 张；张数变了就不用");
+        var cries = Enumerable.Range(1, NewYear.CryFrom).Reverse().Select(i => NewYear.Cry(i)!.Value).ToList();
+        Check(string.Join(" ", cries.Select(c => c.text)) == "10! 9! 8! 7! 6! 5! 4! 3!! 2!! 1!!!" && cries.Zip(cries.Skip(1)).All(p => p.First.loud < p.Second.loud) && cries.All(c => c.loud is >= 0 and < 1) && NewYear.Cry(0) == null && NewYear.Cry(11) == null,
+            "从 10 喊到 1，一声比一声使劲；零点那声最响", string.Join(" ", cries));
         var f = new NewYearNight { Year = 2027, Began = true };
         Check(NewYear.Fragment(f, T("31 21:30"))?.Contains("还有 2 小时 30 分钟") == true && NewYear.Fragment(f, T("1-1 00:05"))?.Contains("2027") == true && NewYear.Fragment(null, T("31 21:30")) == null, "聊天时她知道今晚在陪他", NewYear.Fragment(f, T("31 21:30")));
+        string? At(string t) => NewYear.Fragment(f, T(t));
+        Check(!At("1-1 00:30")!.Contains("困") && At("1-1 01:30")!.Contains("有点困") && At("1-1 03:30")!.Contains("困得厉害") && new[] { "1-1 00:30", "1-1 03:30" }.All(t => At(t)!.Contains("熬夜")), "过了零点陪着熬夜：一点以前精神着，越晚越困，都撑着", At("1-1 01:30"));
+        Check(NewYear.Perky(T("31 23:30")) && NewYear.Perky(T("1-1 00:59")) && !NewYear.Perky(T("1-1 01:00")) && !NewYear.Perky(T("31 23:30").AddDays(-1)), "一点以前闲着时不犯困；平常的夜里不算");
+        Check(NewYear.Chatty(T("31 23:30")) && !NewYear.Chatty(T("31 23:45")) && !NewYear.Chatty(T("1-1 00:04")) && NewYear.Chatty(T("1-1 00:05")) && NewYear.Chatty(T("1-1 04:00")) && !NewYear.Chatty(T("31 23:30").AddDays(-1)), "夜里照样来说话，零点前后那二十分钟除外");
+        string Why(bool late)
+        {
+            var loop = new CompanionLoop(new ProactiveScheduler(new ProactiveState(), T("31 20:00"), () => 0), new SpeakDrive(() => 0), new Morale(60, "", T("31 20:00")), () => new ProactiveConfig(), () => 0);
+            return loop.Tick(new CompanionInputs { Now = T("31 23:30"), PetState = "Nomal", InCharge = true, QuietRest = "安静时段：08:00 前不主动开口", ChatsLate = late }).Decision.Reason ?? "";
+        }
+        Check(Why(false).Contains("安静时段") && !Why(true).Contains("安静时段"), "平常 23 点以后不来搭话，跨年夜照样来", Why(false) + "｜" + Why(true));
         Check(Recap.NearNewYear(T("31 23:25")) && !Recap.NearNewYear(T("31 23:24")) && Recap.NearNewYear(T("1-1 07:59")) && !Recap.NearNewYear(T("1-1 08:00")) && Recap.Due(T("31 23:40"), new RecapConfig(), new RecapState()) == null && Recap.Due(T("1-1 07:00"), new RecapConfig(), new RecapState()) == null && Recap.Due(T("1-1 08:00"), new RecapConfig(), new RecapState()) != null, "回顾的卡片不来打岔：23:30 到早上 8 点不写");
 
         // 夜间睡眠让路

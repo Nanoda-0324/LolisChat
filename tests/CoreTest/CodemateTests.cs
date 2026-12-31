@@ -63,7 +63,7 @@ internal static partial class Program
         Check(Codemate.WhyNot(Now()) == null && Codemate.WhyNot(Now(minutes: 15, idle: 20, talk: 30)) == null && Codemate.WhyNot(Now(idle: 180)) == null, "都满足：能说（边界也算）");
         Check(new[] { Now(minutes: 14.9), Now(at: false), Now(idle: 19), Now(idle: 181), Now(talk: 29), Now(full: true), Now(focus: true) }.All(n => Codemate.WhyNot(n) != null), "差一样都不说");
 
-        var cfg = new ProactiveConfig { QuietEnabled = false };
+        var cfg = new ProactiveConfig();
         ProactiveEnv Env(CodingNow c, bool mutter = false) => new ProactiveEnv { IsActiveApi = true, PetState = "Nomal", DriveWants = true, MonologueWants = mutter, Coding = c };
         (ProactiveDecision d, ProactiveState s) Ask(CodingNow c, bool mutter = false, ProactiveConfig with = null)
         {
@@ -76,10 +76,10 @@ internal static partial class Program
         Check(!no.Speak && no.Reason.Contains("手上没停") && state2.TodayCount == 0 && state2.LastProactive == DateTime.MinValue, "掷中、他在打字：不说，也不改说闲聊，不计次");
         Check(Ask(null).d.Kind == ProactiveKind.Idle, "不在写代码：平常的搭话");
         Check(Ask(Now(), mutter: true).d is { Kind: ProactiveKind.Monologue, Coding: not null } && Ask(Now(talk: 5), mutter: true) is var (m, ms) && !m.Speak && ms.TodayMonologue == 0, "自言自语也过这道门");
-        var idleMode = new ProactiveConfig { QuietEnabled = false, JitterMinutes = 0 };
+        var idleMode = new ProactiveConfig { JitterMinutes = 0 };
         idleMode.Drive.Mode = "off";
         Check(Ask(Now(), with: idleMode).d.Kind == ProactiveKind.Coding && !Ask(Now(minutes: 3), with: idleMode).d.Speak, "开口欲关着、按静默时长来：一样");
-        var timed = new ProactiveConfig { QuietEnabled = false, ScheduledTime = "14:00" };
+        var timed = new ProactiveConfig { ScheduledTime = "14:00" };
         Check(Ask(Now(idle: 1), with: timed).d.Kind == ProactiveKind.Scheduled, "定点到了：正在打字也照常说");
 
         // ---- 提示词 ----
@@ -151,7 +151,7 @@ internal static partial class Program
     private static void CodingDay()
     {
         var day = new DateTime(2026, 12, 23);
-        var cfg = new ProactiveConfig { QuietEnabled = false, AllowWhenWorking = true };
+        var cfg = new ProactiveConfig { AllowWhenWorking = true };
         cfg.Monologue.Enabled = false;
         // 14 到 18 点写代码，每 10 分钟停手一分钟；别的时间在做别的
         static (bool, double) Desk(DateTime t) => t.Hour is >= 14 and < 18 ? (true, t.Minute % 10 == 5 ? 30 + t.Second : 2) : (false, 2);

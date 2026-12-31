@@ -248,6 +248,7 @@ internal static partial class Program
         Check(ol.Fragment(new DateTime(2026, 12, 9, 10, 0, 0)).Contains("修自行车") && (ol.Fragment(new DateTime(2026, 12, 9, 12, 0, 0)) ?? "").Contains("修自行车") == false, "刚挂过：三小时内不再挂");
         Check((ol.Fragment(new DateTime(2026, 12, 9, 14, 0, 0)) ?? "").Contains("修自行车") && ol.Fragment(new DateTime(2026, 12, 9, 20, 0, 0)) == null, "每件最多挂 2 轮");
         File.Delete(lp);
+        LoopsTalked();
 
         var bh = new List<Msg> { Msg.User("［实况 12-03］\n帮我看看那个脚本"), Msg.Assistant("哪个呀"), Msg.User("［实况 12-03］\n就是息屏那个，老是不灭屏") };
         string brief = ChatLog.Brief(bh);
@@ -256,6 +257,84 @@ internal static partial class Program
         for (int i = 0; i < 20; i++) { many.Add(Msg.User("［实况］\n第" + i + "句" + new string('长', 60))); }
         string b2 = ChatLog.Brief(many);
         Check(b2.Length <= 480 && b2.Contains("第19句") && !b2.Contains("第0句"), "超长留后面");
+    }
+
+    /// <summary>惦记的事问过一遍就算完：不隔三小时再问，也不从当天日记里换个说法又冒出来。</summary>
+    private static void LoopsTalked()
+    {
+        static OpenLoops.Item It(string what, int from, int ask) => new OpenLoops.Item { What = what, From = new DateTime(2026, 12, from), Ask = new DateTime(2026, 12, ask) };
+        static DateTime T(int d, int h, int m = 0) => new DateTime(2026, 12, d, h, m, 0);
+        string p = Path.Combine(Path.GetTempPath(), "lolis_loops3_" + Guid.NewGuid().ToString("N") + ".json");
+        var none = Array.Empty<string>();
+
+        var ol = new OpenLoops(p);
+        ol.Add(new[] { It("他这周的体检结果", 6, 8), It("说好的布丁什么时候带", 6, 8) }, T(7, 9));
+        Check(ol.Fragment(T(8, 10)).Contains("体检结果") && ol.Heard("……外头好冷，多穿点喵。", none, T(8, 10, 1)) == 0 && ol.Items.All(x => x.Talked == default), "给她看了、她没问：还留着");
+        Check(ol.Fragment(T(8, 14)).Contains("体检结果"), "没问出口的，隔一阵再给一次机会");
+        Check(ol.Heard("对了主人，体检怎么样啦？", none, T(8, 14, 2)) == 1 && ol.Items.Single(x => x.Talked != default).What == "他这周的体检结果", "刚给她看的，提到一处就算问了；没提到的那件不动");
+        OpenLoops locked;
+        using (File.Open(p, FileMode.Open, FileAccess.Read, FileShare.None)) locked = new OpenLoops(p);
+        Check(locked.Known(T(8, 15)).Contains("他这周的体检结果"), "启动时占用，解锁后第一次写日记就能取回已问事项");
+        Check(new OpenLoops(p).Items.Count(x => x.Talked == T(8, 14, 2)) == 1, "划掉的存得住，重启不再问");
+
+        // 她问的那句进了当天日记，日记又把它当成新的惦记
+        Check(ol.Add(new[] { It("说好讲体检的事", 8, 9), It("想把旧相机修好", 8, 9) }, T(9, 0, 30)) == 1 && ol.Items.All(x => x.What != "说好讲体检的事"), "换个说法的同一件事不再记；别的照记");
+        string next = ol.Fragment(T(9, 10));
+        Check(next.Contains("旧相机") && !next.Contains("体检"), "第二天问的是别的事");
+        Check(ol.Known(T(9, 10)).Contains("他这周的体检结果") && !ol.Known(T(16, 10)).Contains("他这周的体检结果"), "聊过的记七天，好告诉写日记的那一步");
+        Check(ol.Add(new[] { It("他的体检结果", 16, 18) }, T(17, 9)) == 1, "过了七天又是新的一回，照记");
+        File.Delete(p);
+
+        var writing = new OpenLoops(null);
+        writing.Add(new[] { It("钢琴考级", 6, 8) }, T(7, 9));
+        writing.Fragment(T(8, 10)); writing.Fragment(T(8, 14));
+        Check(writing.Known(T(8, 14, 1)).Contains("钢琴考级"), "第二次还在等答复，日记仍知道这件事");
+        writing.Add(Array.Empty<OpenLoops.Item>(), T(8, 14, 1));
+        Check(writing.Heard("钢琴考级怎么样", none, T(8, 14, 2)) == 1 &&
+            writing.Add(new[] { It("钢琴考级", 8, 9) }, T(9, 1)) == 0, "补日记与第二轮交错也能记住问过的事");
+
+        var o2 = new OpenLoops(null);
+        o2.Add(new[] { It("去医院体检", 6, 9), It("说好的布丁什么时候带", 6, 9) }, T(7, 9));
+        Check(o2.Heard("加油喵", new[] { "后天去医院体检，有点慌" }, T(7, 20)) == 0, "还没到日子：他说要去，不算聊完");
+        Check(o2.Heard("嗯嗯", new[] { "今天医院好多人" }, T(9, 11)) == 0, "只沾一个词：不算");
+        Check(o2.Heard("那就好喵", new[] { "上午去医院体检完了，没什么事" }, T(9, 12)) == 1 && !(o2.Fragment(T(9, 13)) ?? "").Contains("体检"), "他自己说起了：她不用再问");
+        Check(o2.Add(new[] { It("说好一起看展", 7, 9) }, T(8, 9)) == 1, "都带「说好」两个字的不是同一件事");
+        Check(o2.Heard("…", null, T(9, 14)) == 0 && o2.Heard(null, null, T(9, 14)) == 0, "没出声、没有话：不动");
+
+        var stale = new OpenLoops(null);
+        stale.Add(new[] { It("钢琴考级", 6, 8) }, T(7, 9));
+        Check(stale.Heard("钢琴考级", none, T(11, 9)) == 0 &&
+            stale.Add(new[] { It("钢琴考级", 11, 12) }, T(11, 10)) == 1, "顺延期已过的旧条目不再复活拦七天");
+        var last = new OpenLoops(null);
+        last.Add(new[] { It("钢琴考级", 6, 8) }, T(7, 9));
+        last.Fragment(T(8, 10)); last.Fragment(T(8, 14));
+        Check(last.Heard("钢琴考级", none, T(9, 9)) == 0, "两次都没问的过期项不能隔天复活");
+
+        var small = new OpenLoops(null);
+        Check(small.Add(new[] { It("面试顺利吗", 6, 9), It("搬家顺利吗", 6, 9) }, T(7, 9)) == 2, "两件事都问顺利吗，不能只留一件");
+        small.Fragment(T(9, 10));
+        Check(small.Heard("今天也要顺利呀", none, T(9, 10, 1)) == 0 &&
+            small.Heard("面试怎么样", none, T(9, 10, 2)) == 1, "刚挂出来的两件事，普通祝愿一件也不划");
+        var weekday = new OpenLoops(null);
+        weekday.Add(new[] { It("周五的演出", 6, 9) }, T(7, 9));
+        weekday.Fragment(T(9, 10));
+        Check(weekday.Heard("又是周五啦", none, T(9, 10, 2)) == 0, "闲聊说到星期几不算问过演出");
+
+        var o4 = new OpenLoops(null);
+        Check(o4.Add(new[] { It("体检的结果", 6, 9), It("考试的结果", 6, 9) }, T(7, 9)) == 2, "都在等「结果」的不是同一件事，两件都记");
+        o4.Fragment(T(9, 10));
+        Check(o4.Heard("代码跑出结果没有呀", none, T(9, 10, 1)) == 0 && o4.Heard("考试怎么样啦", none, T(9, 10, 2)) == 1 && o4.Items.Single(x => x.Talked == default).What == "体检的结果", "说到别的「结果」不算；问了一件，另一件还留着");
+
+        // 时钟拨回去：聊过的那笔停在以后，当作早就过了，不把它永远留着
+        var o3 = new OpenLoops(null);
+        o3.Add(new[] { It("体检结果", 6, 8) }, T(7, 9));
+        o3.Fragment(T(8, 10)); o3.Heard("体检怎么样啦", none, T(8, 10, 1));
+        Check(o3.Known(T(5, 10)).Count == 0, "时钟往回拨：聊过的那笔不算数");
+
+        var day = new DateTime(2026, 12, 8);
+        var lines = new List<string> { "09:00 他：早" };
+        string bare = Diary.Material(day, lines), with = Diary.Material(day, lines, new[] { "他这周的体检结果" });
+        Check(Diary.Material(day, lines, new List<string>()) == bare && with.StartsWith(bare) && with.Contains("体检结果") && with.Contains("loops"), "写日记时告诉她哪些已经记着；没有就一个字不多");
     }
 
     private static void Batch1()

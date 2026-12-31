@@ -76,5 +76,8 @@ namespace LolisChat.Core
         public string Model;
         /// <summary>这次实际走的档案（可能是备用线路），记账和算钱按它。</summary>
         public string Profile;
+        /// <summary>这次发给的接口地址；记账时只留协议和域名。</summary>
+        public string BaseUrl;
+        internal UsageLedger.Rate SentRate;
     }
 }

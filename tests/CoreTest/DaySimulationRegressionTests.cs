@@ -34,12 +34,12 @@ internal static partial class Program
             var comp = new CompanionSim(cfg, cfg.Morale.Start, 0, start, seed: 1);
             var events = new List<SimEvent>();
             for (var t = start; t < day.AddHours(19); t += DaySim.Step)
-                comp.Tick(new SimWorld { Now = t, Present = false, Quiet = cfg.InQuietHours(t), PetSleeping = t.Hour < 8 }, events);
+                comp.Tick(new SimWorld { Now = t, Present = false, Quiet = AtNight(t), PetSleeping = t.Hour < 8 }, events);
             // 04:00–08:00 安静时段不扣；08:00–19:00（11 小时）按不在电脑前 5 * 0.3 = 1.5/小时扣 → 60 - 16.5 = 43.5
             Check(Math.Abs(comp.Morale - 43.5) < 0.05 && events.Any(e => e.Kind == "心气" && e.Text.Contains("有点低落")),
                 $"晚上才在的主人：白天不说话心气从 60 降到约 43.5 并换档到有点低落（实际 {comp.Morale:0.0}）");
 
-            var evening = DaySim.Run(day, new DayScript { AtComputer = DayScript.Evenings, ChatsPerHour = 0, ReplyChance = 0, PetSleepFrom = 23, PetSleepTo = 8, QuietAt = cfg.InQuietHours },
+            var evening = DaySim.Run(day, new DayScript { AtComputer = DayScript.Evenings, ChatsPerHour = 0, ReplyChance = 0, PetSleepFrom = 23, PetSleepTo = 8, QuietAt = AtNight },
                 new ISimPart[] { new CompanionSim(cfg, cfg.Morale.Start, 0, start, seed: 1) }, seed: 1);
             Check(evening.Events.Any(e => e.Kind == "心气" && e.At.Hour >= 8 && e.At.Hour < 19 && e.Text.Contains("有点低落")),
                 "DaySim 整天跑晚上才在剧本：白天出现心气掉进有点低落的事件");
@@ -79,7 +79,8 @@ internal static partial class Program
 
             var qQuick = new QuestConfig { Daily = false, Quick = true, QuickMinGapMinutes = 1, QuickChancePerHour = 1, QuickMaxPerDay = 1, Disabled = onlyChatDisabled };
             var compExp = new CompanionSim(pc, 60, 0, start, seed: 1);
-            var resExp = DaySim.Run(day, new DayScript { AtComputer = DayScript.AllDay, ChatsPerHour = 0, ReplyChance = 0, PetSleepFrom = 0, PetSleepTo = 0 },
+            // 零点前就关电脑：委托按自然日算，过了零点是新一天的份
+            var resExp = DaySim.Run(day, new DayScript { AtComputer = new[] { (9.5, 23.5) }, ChatsPerHour = 0, ReplyChance = 0, PetSleepFrom = 0, PetSleepTo = 0 },
                 new ISimPart[] { compExp, new QuestSim(qQuick, seed: 1) }, seed: 1);
             Check(resExp.Count("委托") == 1 && resExp.Count("过期") == 1 && resExp.Count("报喜") == 0 && Math.Abs(compExp.Morale - 57) < 1e-6,
                 "陪聊随口委托：主人不说话不会随机做到，到点过期并扣心气 -3");

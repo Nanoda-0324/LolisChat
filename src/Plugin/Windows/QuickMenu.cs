@@ -24,14 +24,14 @@ namespace LolisChat.Plugin
         public const string Commands = "快捷指令", Tools = "小功能", Main = "LolisChat", Switches = "快捷设置";
 
         /// <summary>菜单栏上的一个开关：设置里某一节（Section，比如 companion）的某个键。名字最多四个字，长了菜单栏放不下。
-        /// 二选一的写上 (On, Off)：勾上是哪一个、不勾是哪一个。</summary>
+        /// 二选一的写上 (On, Off)：勾上是哪一个、不勾是哪一个。Key 是 null：安静时段那份档案的开关（<see cref="QuietSwitch"/>）。</summary>
         private sealed record Toggle(string Label, string Section, string Key, (object On, object Off)? Choice = null);
 
         /// <summary>一组一组的，中间隔一条线：她来找你、她自己的日子、替你办事。</summary>
         private static readonly Toggle[][] Toggles =
         {
             new[] { new Toggle("被动应答", "companion", "talk", (TalkStyle.Asked, TalkStyle.Both)), new Toggle("主动搭话", "companion", "enabled"), new Toggle("气泡补看", "expression", "enabled"), new Toggle("小委托", "quests", "enabled") },
-            new[] { new Toggle("自己找活", "selfcare", "enabled"), new Toggle("安静时段", "companion", "quietEnabled"), new Toggle("夜间睡眠", "night", "enabled"), new Toggle("低落动作", "companion", "morale.lowActions") },
+            new[] { new Toggle("自己找活", "selfcare", "enabled"), new Toggle(QuietSwitch.Name, QuietSwitch.Section, null), new Toggle("夜间睡眠", "night", "enabled"), new Toggle("低落动作", "companion", "morale.lowActions") },
             new[] { new Toggle("小助手", "errand", "enabled"), new Toggle("陪写代码", "codemate", "enabled") },
         };
 
@@ -119,6 +119,7 @@ namespace LolisChat.Plugin
             var resume = Act(host, hush, "恢复", () => host.Kernel?.Hush.Stop());
             foreach (var m in new[] { play, focus, hush }) root.Items.Add(m);
             var weather = Act(host, root, "天气", () => host.Weather?.ShowCard());
+            Act(host, root, "发个表情", () => host.DeskPics?.FromMenu()).ToolTip = "在她头边显示一张表情图";
 
             root.SubmenuOpened += (_, __) =>
             {
@@ -210,6 +211,16 @@ namespace LolisChat.Plugin
                 {
                     try
                     {
+                        ToolTipService.SetShowOnDisabled(item, true);
+                        if (t.Key == null)
+                        {
+                            string idle = QuietSwitch.Moot(host);
+                            item.IsChecked = QuietSwitch.On(host);
+                            item.Header = idle == null ? t.Label : t.Label + " · " + Limits.Idle;
+                            item.IsEnabled = idle == null;
+                            item.ToolTip = idle ?? QuietSwitch.When(host);
+                            continue;
+                        }
                         var src = host.Settings.Store.Find(t.Section);
                         var setting = src?.Descriptor.Find(t.Key);
                         item.IsChecked = setting != null && (t.Choice is { } c ? setting.Same(setting.GetValue(src.Current), c.On) : Convert.ToBoolean(setting.GetValue(src.Current)));
@@ -219,7 +230,6 @@ namespace LolisChat.Plugin
                         string mark = moot != null ? Limits.Stopped : limit?.Mark;
                         item.Header = mark == null ? t.Label : t.Label + " · " + mark;
                         item.IsEnabled = moot == null && limit?.Locks != true;
-                        ToolTipService.SetShowOnDisabled(item, true);
                         if ((moot ?? limit?.Why ?? setting?.HintFor(setting.GetValue(src.Current))) is string hint) item.ToolTip = new TextBlock { Text = hint, TextWrapping = TextWrapping.Wrap, MaxWidth = 260 };
                     }
                     catch { }
@@ -272,6 +282,13 @@ namespace LolisChat.Plugin
                 {
                     bool on = item.IsChecked;
                     var src = host.Settings.Store.Find(t.Section) ?? throw new InvalidOperationException("这一节没打开");
+                    if (t.Key == null)
+                    {
+                        src.Write(QuietSwitch.To(host, on));
+                        Log.Write($"菜单栏：{t.Label} → {(on ? "开" : "关")}");
+                        changed();
+                        return;
+                    }
                     var setting = src.Descriptor.Find(t.Key) ?? throw new InvalidOperationException("没有「" + t.Key + "」这一项");
                     src.Write(new Dictionary<string, System.Text.Json.Nodes.JsonNode> { [setting.Path] = SettingsHistory.ToJson(setting, t.Choice is { } c ? on ? c.On : c.Off : on) });
                     Log.Write($"菜单栏：{t.Label} → {(on ? "开" : "关")}");

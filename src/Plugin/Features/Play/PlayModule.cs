@@ -100,7 +100,7 @@ namespace LolisChat.Plugin
             if (_card.Open && _match is { Over: false } m && m.Game == g) return;   // 正玩着这个
             bool asked = _asking != null;   // 她正问着，他自己从菜单开了：也算答应
             if (asked) Answered(true);
-            _host.Pose?.Rise(null);   // 正蹲着画圈：先站起来再玩
+            _host.Pose?.Rise(null);   // 正蹲着：先站起来再玩
             PetPlace.ComeOut(_host.MW.Main);
             Begin(g, asked, talking);
         }

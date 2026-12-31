@@ -11,6 +11,7 @@ using System.Windows.Media;
 using LolisChat.Core;
 using LolisChat.Features.Life;
 using LolisChat.Kernel;
+using LolisChat.Kernel.Budget;
 using LolisChat.Kernel.Journal;
 using LolisChat.Kernel.Muse;
 
@@ -86,9 +87,9 @@ namespace LolisChat.Plugin
         private async Task WriteWaitingAsync()
         {
             var trip = _waiting;
-            if (trip == null || _k.Muse.Resting != null) return;
+            if (trip == null || _k.Muse.RestingFor(Matter.Write) != null) return;
             _waiting = null;
-            if (_k.Clock.Now - trip.End > TimeSpan.FromHours(3)) { Log.Write($"游记：{TravelNote.Where(trip)}那趟等太久了，不写了"); return; }
+            if (_k.Clock.Now - trip.End > TimeSpan.FromHours(8)) { Log.Write($"游记：{TravelNote.Where(trip)}那趟等太久了，不写了"); return; }
             await NoteAsync(trip).ConfigureAwait(false);
         }
 
@@ -101,7 +102,7 @@ namespace LolisChat.Plugin
                 lock (_sync) skip = _state.TryReload() ? TravelNote.WhyNot(Cfg, trip, _state.Value, _k.Clock.Now) : "上次的游记记录暂时读不到";
                 if (skip != null) { Log.Write($"游记：{TravelNote.Where(trip)}回来了，不写（{skip}）"); return; }
                 var (ok, title, text, why, later) = await WriteAsync(trip).ConfigureAwait(false);
-                if (later) { _waiting = trip; Log.Write($"游记：{TravelNote.Where(trip)}那趟先记着（{why}），线路通了再写"); return; }
+                if (later) { _waiting = trip; Log.Write($"游记：{TravelNote.Where(trip)}那趟先记着（{why}），过会儿再写"); return; }
                 if (!ok) { Log.Write($"游记：{TravelNote.Where(trip)}那趟没写成（{why}）"); return; }
                 var cfg = Cfg;
                 string dir = LolisChatPlugin.TravelNotes(_host.Settings.Outputs.Value).Home;
@@ -142,7 +143,7 @@ namespace LolisChat.Plugin
         /// <summary>请灵感服务写一篇：成没成、标题、正文、没成的原因、是不是没发出去（等会儿可以再来）。</summary>
         private async Task<(bool ok, string title, string text, string why, bool later)> WriteAsync(TravelTrip trip)
         {
-            var r = await _k.Muse.AskAsync(new MuseRequest("travel", TravelNote.Instruction(trip)) { Shape = MuseShape.Formatted, AllowMood = false, RecentChat = 0, MaxTokens = 500 }).ConfigureAwait(false);
+            var r = await _k.Muse.AskAsync(new MuseRequest("travel", TravelNote.Instruction(trip)) { Shape = MuseShape.Formatted, AllowMood = false, RecentChat = 0, MaxTokens = 500, Matter = Matter.Write }).ConfigureAwait(false);
             if (!r.Ok || r.Silent || string.IsNullOrWhiteSpace(r.Text)) return (false, null, null, r.OverBudget ? "今天的预算用完了" : r.Error ?? "没出声", r.Skipped);
             var (title, text) = TravelNote.Parse(r.Text, trip);
             return string.IsNullOrWhiteSpace(text) ? (false, null, null, "只写了个标题", false) : (true, title, text, null, false);

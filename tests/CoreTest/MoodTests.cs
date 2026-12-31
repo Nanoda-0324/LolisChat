@@ -180,7 +180,7 @@ internal static partial class Program
             for (var now = At(19, 16, 17); now < At(20, 19, 5); now += LolisChat.Features.Companion.CompanionLoop.Every)
             {
                 bool night = now.Hour >= 23 || now.Hour < 8;
-                loop.Tick(new LolisChat.Features.Companion.CompanionInputs { Now = now, Away = now >= gone && now < back, Quiet = night, PetState = night ? "Sleep" : "Nomal", Feeling = 0.9 });
+                loop.Tick(new LolisChat.Features.Companion.CompanionInputs { Now = now, Away = now >= gone && now < back, Quiet = night, QuietRest = night ? "安静时段" : null, PetState = night ? "Sleep" : "Nomal", Feeling = 0.9 });
                 if (now == At(19, 19, 47) || now == At(19, 21, 1)) m.Ignored(c);
                 if (now == At(20, 8, 0)) morning = m.Value;
             }
@@ -255,7 +255,7 @@ internal static partial class Program
         for (int i = 1; i <= 25; i++) uns.Step(t0.AddMinutes(i), dc);
         Check(uns.ColdUntil == DateTime.MinValue && Math.Abs(uns.Value - 25) < 1e-9 && uns.AwaitingSince == DateTime.MinValue, "没看见：开口欲不冷、不清零");
 
-        var pcfg = new LolisChat.Features.Companion.ProactiveConfig { DailyCap = 1, QuietEnabled = false, AllowWhenWorking = true, ProactiveMinGapMinutes = 15 };
+        var pcfg = new LolisChat.Features.Companion.ProactiveConfig { DailyCap = 1, AllowWhenWorking = true, ProactiveMinGapMinutes = 15 };
         pcfg.Drive.Mode = "on";
         var sch = new LolisChat.Features.Companion.ProactiveScheduler(new LolisChat.Features.Companion.ProactiveState { TodayKey = "2026-12-02", TodayCount = 1 }, t0);
         var env = new LolisChat.Features.Companion.ProactiveEnv { IsActiveApi = true, DriveWants = true, MonologueWants = true, PetState = "Nomal" };
@@ -269,7 +269,7 @@ internal static partial class Program
         Check(sch.Check(pcfg, t0.AddMinutes(70), env).Kind == LolisChat.Features.Companion.ProactiveKind.None, "对他说话照旧受每日上限管");
         env.MonologueWants = true; env.PetState = "Sleep";
         Check(sch.Check(pcfg, t0.AddMinutes(90), env).Kind == LolisChat.Features.Companion.ProactiveKind.None, "睡着不嘀咕");
-        pcfg.QuietEnabled = true; pcfg.QuietFrom = 15; pcfg.QuietTo = 18; env.PetState = "Nomal";
+        env.QuietRest = "安静时段"; env.PetState = "Nomal";
         Check(sch.Check(pcfg, t0.AddMinutes(100), env).Kind == LolisChat.Features.Companion.ProactiveKind.None, "安静时段不嘀咕");
 
         string pp = Path.Combine(Path.GetTempPath(), "lolis_mono_prompt.txt");
@@ -296,6 +296,24 @@ internal static partial class Program
         Check(vis[0].DisplayText == "（进度条怎么还没走完）" && vis[1].DisplayText == "主人在干嘛" && vis[2].DisplayText == "（伸懒腰）", "嘀咕套括号，已带括号的不重复套");
         var letters = ChatLog.Visible(new List<Msg> { Msg.User("［实况 12-02］\n" + LolisChat.Features.Bond.QuestPrompts.NoteStub("第一次")), Msg.Assistant("今天很开心。\n——她"), Msg.User("看到了"), Msg.Assistant("哼") });
         Check(letters.Count == 3 && letters[0] is { IsLetter: true, IsSpoken: false } && letters[2] is { IsLetter: false, IsSpoken: true }, "聊天记录认出小纸条，下一句又是平常的话");
+        var five = LolisChat.Features.Bond.Looks.All.Take(2).ToList();
+        var xmas = LolisChat.Features.Calendar.SpecialDays.Table.First(d => d.Id == "xmas");
+        string S(string gifts) => "［实况 12-25］\n" + LolisChat.Features.Calendar.SpecialDays.Stub(xmas, gifts);
+        var notice = Msg.User(S(LolisChat.Features.Bond.QuestPrompts.GiftsSaid(five)));
+        var thinking = Msg.Assistant("准备中"); thinking.ToolCalls = new List<ToolCall> { new ToolCall { Id = "1" } };
+        var final = ChatLog.Visible(new[] { notice, thinking, Msg.Tool("1", "完成"), Msg.Assistant("结果") });
+        Check(final.Count == 2 && !final[0].ToLooks && final[1].ToLooks, "工具轮有文字时只在最终回复下挂装扮链接");
+        var changed = ChatLog.Visible(new[] { notice, thinking, Msg.User("换个问题"), Msg.Assistant("答复") });
+        Check(changed.All(l => !l.ToLooks), "中途换话题不把装扮链接挂到别的回复");
+        var links = ChatLog.Visible(new List<Msg>
+        {
+            Msg.User(S(LolisChat.Features.Bond.QuestPrompts.GiftsSaid(five))), Msg.Assistant("圣诞快乐，装扮给你放好了"), Msg.User("好看"), Msg.Assistant("嘿嘿"),
+            Msg.User(S(null)), Msg.Assistant("圣诞快乐"),
+            Msg.User("［实况 12-26］\n" + LolisChat.Features.Bond.QuestPrompts.GiftsStub("圣诞节", five)), Msg.Assistant("专属到手啦"),
+            Msg.User("［实况 12-26］\n" + LolisChat.Features.Bond.QuestPrompts.LooksStub(five)), Msg.Assistant("攒贴纸换来的"),
+            Msg.User("你告诉他专属装扮到手了：什么意思"), Msg.Assistant("没什么"),
+        });
+        Check(five.Count == 2 && string.Join("", links.Select(l => l.IsUser ? "他" : l.ToLooks ? "链" : "她")) == "链他她她链链他她", "并进祝贺的、单独说的、攒贴纸解锁的三种带链接；平常的祝贺、后面的话、他自己打的不带", string.Join("", links.Select(l => l.IsUser ? "他" : l.ToLooks ? "链" : "她")));
         var tr = Diary.Transcript(new List<Msg>
         {
             new Msg { Role = "user", Content = LolisChat.Features.Companion.ProactivePrompts.MonologueStub, At = t0 },

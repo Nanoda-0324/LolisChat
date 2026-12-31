@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using LolisChat.Core;
 using LolisChat.Features.Life;
 using LolisChat.Kernel;
+using LolisChat.Kernel.Budget;
 using LolisChat.Kernel.Muse;
 using LolisChat.Kernel.World;
 using VPet_Simulator.Core;
@@ -32,7 +33,7 @@ namespace LolisChat.Plugin
         public const string TurnTag = "selfcare";
 
         private LolisChatPlugin _host;
-        private SelfCareConfig _cfg => _host.Settings.SelfCare.Value;
+        private SelfCareConfig _cfg => _host.Settings.SelfCare.Value.During(_k?.Hours.Here);
         private DateTime _lastYieldCheck = DateTime.MinValue;
         private string _yielding;
         private readonly SelfCareLogic _logic = new SelfCareLogic();
@@ -61,6 +62,7 @@ namespace LolisChat.Plugin
             host.Events.UserSpoke += _ => _logic.NoteUserSpoke(_k.Clock.Now);
             host.OwnActivityRunning = () => _logic.OwnActivity;
             host.OwnActivityStarting = () => _logic.OwnStart;
+            host.AloneActivityStarting = () => _logic.AloneStart;
             // 小计划只定她去得成的：自己能去的，加上能来问他的
             host.ActivityOptions = () => (Mine(_cfg.AskToWork), MW.Core.Save.Level);
             host.AllActivities = () => (Options(), MW.Core.Save.Level);
@@ -98,12 +100,13 @@ namespace LolisChat.Plugin
                 CheckYield(now);
                 var w = _k.World.Current;
                 WatchAsking(now, w);
-                if (_host.Pose?.Staying != null) return;   // 正蹲着画圈：等她起来再说，别从地上直接拽去干活
+                if (_host.Pose?.Staying != null) return;   // 正蹲着：等她起来再说，别从地上直接拽去干活
                 bool schedule = await MW.Dispatcher.InvokeAsync(() => { SyncCharge(); return MW.ScheduleTask?.IsOn == true; }).Task.ConfigureAwait(false);
                 var env = new SelfCareEnv
                 {
                     YieldingTo = _yielding,
                     ScheduleOn = schedule,
+                    HoursOff = _k.Hours.Here?.Activity == false,
                     Night = _host.Settings.Night.Value.InWindow(now),
                     PetState = w.Activity switch { PetActivity.Idle => "Nomal", PetActivity.Sleeping => "Sleep", PetActivity.Traveling => "Travel", PetActivity.Other => "Other", _ => "Work" },
                     Mode = w.Mode ?? "Nomal",
@@ -131,7 +134,8 @@ namespace LolisChat.Plugin
             {
                 if (Busy() != null) return false;
                 SchedulePass.Renew(MW);
-                opts = SelfCareLogic.Before(Mine(mayAsk), _host.NextPlanned?.Invoke());   // 日程上的下一件快到了：来不及干完的不挑
+                opts = SelfCareLogic.Before(Mine(mayAsk), _host.NextPlanned?.Invoke())   // 日程上的下一件快到了：来不及干完的不挑
+                    .Where(o => _host.Crafts?.Held(o.Name) == null).ToList();   // 时段内停用了画画、研究：去了也什么都没有，不挑
                 level = MW.Core.Save.Level; feel = FeelingRatio();
                 return true;
             }).Task.ConfigureAwait(false);
@@ -184,7 +188,7 @@ namespace LolisChat.Plugin
                     string prompt = SelfCareLogic.ModelPrompt(_k.Clock.Now, feel);
                     try { if (_host.PlanHint?.Invoke() is string plan) prompt += "；" + plan; } catch { }
                     if (MusicOn() && _cfg.CheerWithMusic && SelfCareLogic.Find(opts, SelfCareLogic.CheerWork) != null) prompt += $"；他在放歌，想跟着跳的话可以去「{SelfCareLogic.CheerWork}」";
-                    var r = await _k.Muse.AskAsync(MuseRequest.Errand(TurnTag, SelfCareLogic.SilentSystem(opts, level), prompt, 200)).ConfigureAwait(false);
+                    var r = await _k.Muse.AskAsync(MuseRequest.Errand(TurnTag, SelfCareLogic.SilentSystem(opts, level), prompt, 200, matter: Matter.Always)).ConfigureAwait(false);
                     if (!r.Ok)
                     {
                         if (r.OverBudget || r.Skipped) { Log.Write("自理：" + r.Error + "，这次本地挑"); await PickLocalAsync(_k.Clock.Now, opts, level, feel, askedAt).ConfigureAwait(false); }

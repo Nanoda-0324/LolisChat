@@ -6,6 +6,7 @@ using System.Windows;
 using LolisChat.Core;
 using LolisChat.Features.Companion;
 using LolisChat.Features.Life;
+using LolisChat.Kernel.Budget;
 using LolisChat.Kernel.Journal;
 using LolisChat.Kernel.Muse;
 using LolisChat.Kernel.Voice;
@@ -59,7 +60,7 @@ namespace LolisChat.Plugin
         }
 
         /// <summary>这会儿能不能来问他：开着、次数和间隔够、他看得见也腾得出空、她身边没有别的卡片。</summary>
-        private bool MayAsk(DateTime now) => _cfg.AskToWork && _ask.CanAsk(now, _cfg.AskToWorkDailyCap) && Askable();
+        private bool MayAsk(DateTime now) => _cfg.AskToWork && _ask.CanAsk(now, _cfg.AskToWorkDailyCap) && _k.Hours.Wait(Matter.Work) == null && Askable();
 
         /// <summary>他看得见、腾得出空，她也说得出话。</summary>
         private bool Askable()
@@ -91,7 +92,7 @@ namespace LolisChat.Plugin
             if (!_ask.Open(o, now)) return false;
             _k.Voice.Offer(new Utterance("想去干活", async ct =>
             {
-                var r = await _k.Muse.AskAsync(new MuseRequest(AskTag, WorkAsk.Instruction(o, planned)) { Shape = MuseShape.Line, RecentChat = 4, MaxTokens = 300 }, ct).ConfigureAwait(false);
+                var r = await _k.Muse.AskAsync(new MuseRequest(AskTag, WorkAsk.Instruction(o, planned)) { Shape = MuseShape.Line, RecentChat = 4, MaxTokens = 300, Matter = planned ? Matter.Always : Matter.Work }, ct).ConfigureAwait(false);
                 if (!r.Ok || r.Silent) { SpeakLog.Write("想去干活：" + (r.Ok ? "她没出声" : "没说成 " + r.Error)); return null; }
                 SpeakLog.Write($"想去干活：「{Txt.Brief(r.Text, 40)}」");
                 return new SpokenLine(r.Text)

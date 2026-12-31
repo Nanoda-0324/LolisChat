@@ -53,6 +53,8 @@ namespace LolisChat.Plugin
 
         /// <summary>刚说过话（他说的、她说出口的都算）。</summary>
         internal void Talked() => System.Threading.Interlocked.Exchange(ref _lastTalk, _k.Clock.Now.Ticks);
+        internal bool JustTalked(TimeSpan gap) => Kernel.Time.Later.Within(
+            new DateTime(System.Threading.Interlocked.Read(ref _lastTalk)), _k.Clock.Now, gap);
 
         private static CodingSight Sight(string? kind) => kind switch
         {

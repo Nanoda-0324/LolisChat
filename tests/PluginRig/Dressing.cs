@@ -84,6 +84,11 @@ internal static partial class Program
             await Pass(); await Pass();
             Ok(Journal() == 1 && Count() == 1, "不报第二遍");
             await Shot(() => (FrameworkElement)Card().Content, "装扮_解锁卡片");
+            Window Main() => Application.Current.Windows.OfType<Window>().Last(w => w.Title.StartsWith("LolisChat · ") && w.IsVisible);
+            await Ui(() => T("LolisChat.Plugin.MainPanel").GetMethod("Open", Any).Invoke(null, new object[] { mod, "聊天" }));
+            Ok(await Soon(() => Inside(Main()).OfType<Button>().Count(b => b.Content as string == "去小铺看看 ›") == 1, 5), "聊天里她那句下面有一个「去小铺看看 ›」");
+            await Shot(() => (FrameworkElement)Main().Content, "聊天_攒贴纸");
+            await Ui(() => Main().Close());
 
             await Ui(() => Inside(Card()).OfType<Button>().Where(b => b.Content as string == "换上").Last().RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)));
             Ok(await Soon(() => Back() == cream) && Saved().Contains("\"cream\"") && await Ui(() => Inside(Card()).OfType<Button>().Any(b => b.Content as string == "换上了")), "点「换上」：VPet 的气泡变成奶油色", (await Ui(Back)).ToString());

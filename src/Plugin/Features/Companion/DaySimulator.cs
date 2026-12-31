@@ -12,6 +12,7 @@ using LolisChat.Features.Expression;
 using LolisChat.Features.Play;
 using LolisChat.Kernel.Budget;
 using LolisChat.Kernel.Diagnostics;
+using LolisChat.Kernel.Time;
 
 namespace LolisChat.Plugin
 {
@@ -48,18 +49,21 @@ namespace LolisChat.Plugin
             bool hasFrom = Hours(night.From, out double from), hasTo = Hours(night.To, out double to);
             bool sleeps = night.Enabled && hasFrom && hasTo;
             var day = DayTimeline.DayOf(host.Now);
+            var clock = new ManualClock(day.AddHours(4));
+            var hours = new SpendHours(clock, () => host.Settings.Hours.Value, host.Kernel == null ? null : host.Kernel.DayOff);
             var script = new DayScript
             {
                 Name = preset, AtComputer = spans, ChatsPerHour = chatsPerHour, ReplyChance = 0.7,
                 PetSleepFrom = sleeps ? from : 0, PetSleepTo = sleeps ? to : 0,
                 PetActivities = sc.Enabled, RestMinutes = (sc.RestMinMinutes + sc.RestMaxMinutes) / 2, ActivityMinutes = 40,
-                QuietAt = t => pc.OnlyAsked || pc.InQuietHours(t),
+                QuietAt = t => pc.OnlyAsked || hours.QuietAt(t),
             };
-            var her = new CompanionSim(pc, host.Morale?.Value ?? pc.Morale.Start, host.SpeakDrive?.Value ?? pc.Drive.WarmStart, day.AddHours(4), seed, hurt: host.Morale?.HurtState);
+            var her = new CompanionSim(pc, host.Morale?.Value ?? pc.Morale.Start, host.SpeakDrive?.Value ?? pc.Drive.WarmStart, day.AddHours(4), seed, hurt: host.Morale?.HurtState, hours: hours);
             var parts = new ISimPart[]
             {
+                new SimClock(clock),
                 her,
-                new QuestSim(host.Settings.Quests.Value, seed + 1),
+                new QuestSim(host.Settings.Quests.Value, seed + 1, hours),
                 new PlaySim(host.Settings.Play.Value, pc.Enabled, host.Play?.Played == true, () => her.Morale >= MoraleBand.NormalFrom, seed + 2),
             };
             var r = DaySim.Run(day, script, parts, seed);
@@ -93,6 +97,7 @@ namespace LolisChat.Plugin
             catch { }
             if (pc.Drive.Mode != "on") o.Notes.Add($"开口欲现在是「{pc.Drive.Mode}」：模拟按设置走，开口欲只记不说时，她平常找你说话的次数会少");
             if (pc.OnlyAsked) o.Notes.Add("对话模式是「被动应答」：她不起头");
+            if (host.Settings.Hours.Value.Enabled) o.Notes.Add("「分时段设置」已开启：主动搭话、自言自语与小委托在时段内按单独的设置模拟");
             if (!pc.Enabled) o.Notes.Add("主动找你说话关着");
             return o;
         }

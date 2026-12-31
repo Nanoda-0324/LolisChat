@@ -16,7 +16,7 @@ namespace LolisChat.Features.Companion
     /// <param name="Every">平时做哪几样（<see cref="LolisChat.Core.MoodActions"/> 里的标签），我们的和 VPet 自带的都写上；真用哪些见 <see cref="Acts"/>。</param>
     public sealed record ActOccasion(string Group, string Name, string When, params string[] Every)
     {
-        /// <summary>默认做哪几样：装着动作 mod 就只有我们的（加上「VPet 原版」），没装的才用 VPet 自带的那几个。</summary>
+        /// <summary>默认做哪几样：装着动作 mod 就只有我们的和挑出来的（<see cref="ActBook.Shows"/>，加上「VPet 原版」），没装的才用 VPet 自带的那几个。</summary>
         public IReadOnlyList<string> Acts => Fit(Every);
         /// <summary>这一条的「VPet 原版」是它自带的哪一个动作；null 就是它自己那时候本来放什么就放什么。</summary>
         public string? Own { get; init; }
@@ -27,7 +27,7 @@ namespace LolisChat.Features.Companion
         internal IReadOnlyList<string> Fit(IEnumerable<string> acts)
         {
             var all = acts.Select(t => t == Own ? ActBook.Native : t);
-            return (ActBook.WithPack ? all.Where(t => t == ActBook.Native || !ActCatalog.IsStock(t)) : all).Distinct().ToArray();
+            return all.Where(ActBook.Shows).Distinct().ToArray();
         }
 
         public string Key => Group + "/" + Name;
@@ -75,6 +75,9 @@ namespace LolisChat.Features.Companion
         /// <summary>装着动作 mod（插件认过形象以后设）。</summary>
         public static bool WithPack { get; set; } = true;
 
+        /// <summary>规矩里单列不单列：装着动作 mod 时，VPet 自带的合成一个「VPet 原版」，只有我们挑出来的那几个（<see cref="MoodAction.Kept"/>）另列。</summary>
+        public static bool Shows(string act) => !WithPack || act == Native || !ActCatalog.IsStock(act) || MoodActions.Find(act) is { Kept: true };
+
         public static readonly IReadOnlyList<ActOccasion> All = new[]
         {
             new ActOccasion(Touch, "摸头", "点她的头，或者在头上来回摸", "偷笑", "捂脸", "喵", "贴贴", "双手比心", "感兴趣", "眼巴巴"),
@@ -89,23 +92,23 @@ namespace LolisChat.Features.Companion
             // 闲着时先看深夜、饿渴，再看心气；心气不低时，心情那几条和场合那几条各占一半
             new ActOccasion(Idle, "很开心", "心气 85 以上", "转圈", "吹泡泡", "玩球", "偷笑", "双手比心", "抱抱", "骄傲", "喵", "眼巴巴", "欢呼", "调侃") { Part = "心情" },
             new ActOccasion(Idle, "开心", "心气 65 以上", "吹泡泡", "乐", "盯着看", "玩球", "偷笑", "探头", "双手比心", "感兴趣", "眼巴巴", "调侃") { Part = "心情" },
-            new ActOccasion(Idle, "平常", "心气 50 以上", "吹泡泡", "玩球", "伸懒腰", "记笔记", "查资料", "灵机一动", "喵", "偷笑", "眼巴巴") { Part = "心情" },
+            new ActOccasion(Idle, "平常", "心气 50 以上", "吹泡泡", "玩球", "记笔记", "查资料", "灵机一动", "喵", "偷笑", "眼巴巴", "探头") { Part = "心情" },
             new ActOccasion(Idle, "你在忙", "看得出你在做什么时", "探头", "盯着看", "感兴趣", "加油", "祈祷") { Part = "场合" },
-            new ActOccasion(Idle, "早上", "5 点到 10 点", "揉眼睛", "打哈欠", "伸懒腰", "加油") { Part = "场合" },
-            new ActOccasion(Idle, "中午", "10 点到 14 点", "吃零食", "喝茶", "无聊") { Part = "场合" },
-            new ActOccasion(Idle, "下午", "14 点到 18 点", "喝茶", "吃零食", "伸懒腰") { Part = "场合" },
+            new ActOccasion(Idle, "早上", "5 点到 10 点", "打哈欠", "加油") { Part = "场合" },
+            new ActOccasion(Idle, "中午", "10 点到 14 点", "吃零食", "喝茶", "无聊", "打哈欠") { Part = "场合" },
+            new ActOccasion(Idle, "下午", "14 点到 18 点", "喝茶", "吃零食", "打哈欠") { Part = "场合" },
             new ActOccasion(Idle, "晚上", "18 点以后", "喝茶", "吃零食", "无聊", "记笔记") { Part = "场合" },
-            new ActOccasion(Idle, "深夜", "23 点到 6 点，一半的时候", "揉眼睛", "打哈欠") { Part = "场合", Own = "打哈欠" },
+            new ActOccasion(Idle, "深夜", "23 点到 6 点，一半的时候", "打哈欠") { Part = "场合", Own = "打哈欠" },
             new ActOccasion(Idle, "饿了", "饱食偏低", "饿了", "眼巴巴") { Part = "场合", Own = "饿了" },
             new ActOccasion(Idle, "渴了", "口渴偏低", "渴了", "眼巴巴") { Part = "场合", Own = "渴了" },
-            new ActOccasion(Idle, "干活歇一下", "白天工作、学习时", "伸懒腰", "喝茶", "打哈欠", "吃零食", "灵机一动", "加油") { Part = "干活和睡觉" },
-            new ActOccasion(Idle, "晚上干活歇一下", "21 点以后工作、学习时", "打哈欠", "揉眼睛", "伸懒腰", "喝茶") { Part = "干活和睡觉" },
-            new ActOccasion(Idle, Bed, "每次躺下之前，随机挑一个", "揉眼睛", "打哈欠") { Part = "干活和睡觉", Own = "打哈欠" },
+            new ActOccasion(Idle, "干活歇一下", "白天工作、学习时", "打哈欠", "喝茶", "吃零食", "灵机一动", "加油") { Part = "干活和睡觉" },
+            new ActOccasion(Idle, "晚上干活歇一下", "21 点以后工作、学习时", "打哈欠", "喝茶") { Part = "干活和睡觉" },
+            new ActOccasion(Idle, Bed, "每次躺下之前", "打哈欠") { Part = "干活和睡觉", Own = "打哈欠" },
             new ActOccasion(Idle, "心气低，撒娇", "「心气低时的样子」选了撒娇", "喵", "盯着看", "揪衣角", "委屈", "抱抱", "眼巴巴") { Part = Low },
-            new ActOccasion(Idle, "心气低，生气", "「心气低时的样子」选了生气", "鼓脸", "跺脚", "背过身去", "撇头", "无语", "摇头") { Part = Low },
-            new ActOccasion(Idle, "心气低，毒舌", "「心气低时的样子」选了毒舌", "撇头", "鼓脸", "叹气", "背过身去", "无语", "摊手") { Part = Low },
-            new ActOccasion(Idle, "心气低，失落", "「心气低时的样子」选了失落或照人设", "无聊", "委屈", "叹气", "揪衣角", "抱着抱枕", "蹲着画圈", Native, "蹲下") { Part = Low },
-            new ActOccasion(Idle, "心气很低，失落", "同上，心气不到 30", Native, "抹眼泪", "叹气", "抱着抱枕", "蹲着画圈", "蹲下", "委屈") { Part = Low },
+            new ActOccasion(Idle, "心气低，生气", "「心气低时的样子」选了生气", "鼓脸", "背过身去", "撇头", "无语", "摇头") { Part = Low },
+            new ActOccasion(Idle, "心气低，毒舌", "「心气低时的样子」选了毒舌", "撇头", "鼓脸", "泄气", "背过身去", "无语", "摊手") { Part = Low },
+            new ActOccasion(Idle, "心气低，失落", "「心气低时的样子」选了失落或照人设", "无聊", "委屈", "泄气", "揪衣角", "抱着抱枕", "蹲下", Native) { Part = Low },
+            new ActOccasion(Idle, "心气很低，失落", "同上，心气不到 30", Native, "抹眼泪", "泄气", "抱着抱枕", "蹲下", "委屈") { Part = Low },
         }.Concat(HeardCues.Kinds.Select(k => new ActOccasion(Heard, k.Name, "「" + k.Like + "」", k.Acts)))
          .Concat(BodyCues.All.Select(c => new ActOccasion(Cue, c.Name, c.When, c.Acts) { GapMinutes = c.GapMinutes > 0 ? c.GapMinutes : null })).ToArray();
 

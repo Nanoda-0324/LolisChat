@@ -15,6 +15,7 @@ using LolisChat.Features.Calendar;
 using LolisChat.Features.Play;
 using LolisChat.Features.Senses;
 using LolisChat.Kernel;
+using LolisChat.Kernel.Budget;
 using LolisChat.Kernel.Settings;
 
 namespace LolisChat.Plugin
@@ -65,6 +66,7 @@ namespace LolisChat.Plugin
         public Setting<BookshelfConfig> Bookshelf { get; }
         public Setting<NetworkConfig> Network { get; }
         public Setting<AddressConfig> Address { get; }
+        public Setting<HoursSettings> Hours { get; }
         public SettingsStore Store { get; }
         private readonly List<string> _legacySections = new List<string>();
         private readonly HashSet<string> _left = new HashSet<string>();   // 旧配置文件在、却没收进来的节
@@ -125,6 +127,8 @@ namespace LolisChat.Plugin
             Bookshelf = new Setting<BookshelfConfig>(store, store.Section<BookshelfConfig>(), null);
             Network = new Setting<NetworkConfig>(store, store.Section<NetworkConfig>(), null);
             NetProxy.Config = () => Network.Value;   // 所有出网请求的代理按这一节现查现用
+            MoveQuietHours();
+            Hours = new Setting<HoursSettings>(store, store.Section<HoursSettings>(), HoursSettings.Normalize);
             Address = new Setting<AddressConfig>(store, store.Section<AddressConfig>(), null);
             Who.Pronoun = () => Address.Value.Pronoun;   // 提示词里怎么称呼他，见 Who
         }
@@ -141,6 +145,42 @@ namespace LolisChat.Plugin
                 if (moved.Count > 0) Log.Write($"设置：「{from}」里的 {string.Join("、", moved)} 挪到「{to}」节");
             }
             catch (Exception ex) { Log.Write($"设置：「{from}」→「{to}」没挪成（{ex.Message}），先用默认值"); }
+        }
+
+        /// <summary>
+        /// 安静时段以前是陪伴那一节的三项（开关、从几点、到几点），现在是分时段设置里的一份档案：他改过的照搬过去（只搬一次，旧键删掉）。
+        /// 上次没搬成、他又动过别的档案时，那份还是预设的样子就照旧键补上；他自己改过的听新的。
+        /// </summary>
+        private void MoveQuietHours()
+        {
+            const string from = "companion", to = "hours", list = "profiles";
+            try
+            {
+                var old = Store.ReadSection(from);
+                JsonNode Old(string key) => old.FirstOrDefault(kv => string.Equals(kv.Key, key, StringComparison.OrdinalIgnoreCase)).Value;
+                var keys = new[] { "quietEnabled", "quietFrom", "quietTo" }.Where(k => old.Any(kv => string.Equals(kv.Key, k, StringComparison.OrdinalIgnoreCase))).ToList();
+                if (keys.Count == 0) return;
+                // 文件坏了：手上的是备份，不趁这时把它重写了。旧键还在，等文件好了再搬
+                if (!Store.Sure) { Log.Write("设置：settings.json 读不懂，安静时段等下次启动再挪"); return; }
+                var parts = new List<(string, IReadOnlyDictionary<string, JsonNode>)> { (from, keys.ToDictionary(k => k, _ => (JsonNode)null)) };
+                int Hour(string key, int usual) => int.TryParse(Old(key)?.ToString(), out int h) ? (h % 24 + 24) % 24 : usual;
+                int start = Hour("quietFrom", 23), end = Hour("quietTo", 8);
+                var hours = Store.ReadSection(to).Deserialize<HoursSettings>(KernelJson.Settings) ?? new HoursSettings();
+                HoursSettings.Normalize(hours);
+                var quiet = hours.Find(HourProfile.QuietId);
+                bool Usual() => quiet.Enabled && quiet.Same(HourProfile.QuietHours());
+                bool moved = Usual();
+                if (moved)
+                {
+                    quiet.Enabled = Old("quietEnabled")?.ToString() != "false" && start != end;   // 起止一样：以前就等于没开
+                    if (start != end) quiet.Spans = new List<HourSpan> { new HourSpan { Days = HourDays.Daily, From = HourSpan.Word(start * 60), To = HourSpan.Word(end * 60) } };
+                    moved = !Usual();   // 和预设一样就不用写
+                }
+                if (moved) parts.Add((to, new Dictionary<string, JsonNode> { [list] = JsonSerializer.SerializeToNode(hours.Profiles, KernelJson.Settings) }));
+                Store.PatchSections(parts);
+                Log.Write("设置：安静时段挪到「分时段设置」" + (moved ? $"（{(quiet.Enabled ? quiet.When() : "关")}）" : ""));
+            }
+            catch (Exception ex) { Log.Write($"设置：安静时段没挪成（{ex.Message}），先用默认的 23 点到 8 点"); }
         }
 
         /// <summary>学画画早先另有总开关，现在并进「她的画」：关着的就是不产出（只并一次，旧键删掉）。</summary>
@@ -188,6 +228,7 @@ namespace LolisChat.Plugin
                 foreach (var section in root) next[section.Key] = section.Value?.DeepClone();
             Store.ReplaceAll(next);
             FoldPaintSwitch();
+            MoveQuietHours();   // 导入的可能是旧版导出的
         }
 
         private static readonly JsonDocumentOptions Lenient = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };

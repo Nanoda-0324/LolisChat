@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using LolisChat.Core;
 using LolisChat.Features.Companion;
 using LolisChat.Kernel;
+using LolisChat.Kernel.Budget;
 using LolisChat.Kernel.Journal;
 using LolisChat.Kernel.Muse;
 
@@ -180,7 +181,7 @@ namespace LolisChat.Plugin
             if (e.Kind == FocusEventKind.Expired || !Cfg.HerLines || !_host.ModelReady || !_k.World.Current.InCharge) return null;
             return async ct =>
             {
-                var r = await _k.Muse.AskAsync(new MuseRequest(Tag, FocusTimer.Instruction(e)) { Shape = MuseShape.Line, RecentChat = 4, MaxTokens = 300 }, ct).ConfigureAwait(false);
+                var r = await _k.Muse.AskAsync(new MuseRequest(Tag, FocusTimer.Instruction(e)) { Shape = MuseShape.Line, RecentChat = 4, MaxTokens = 300, Matter = Matter.Always }, ct).ConfigureAwait(false);
                 if (r.Ok && !r.Silent && !string.IsNullOrWhiteSpace(r.Text)) return (r.Text, r.Mood);
                 Log.Write("专心计时：她那句没写成（" + (r.Error ?? "没出声") + "）");
                 return null;

@@ -45,9 +45,6 @@ namespace LolisChat.Plugin
             P("quests", "notes", Stopped, "先攒着，换回来再写"),
             P("quests", "unlocks", Stopped, "先攒着，换回来再想"),
             P("quests", "thanksPainting", Stopped, "先攒着，换回来再画"),
-            P("companion", "quietEnabled", Idle, "她本来就不来找你"),
-            new Limit(Setback.Passive, "companion", "quietFrom", Idle, ""),   // 上面那个开关说过了，这两行只变灰
-            new Limit(Setback.Passive, "companion", "quietTo", Idle, ""),
             P("companion", "morale.neglect", Idle, "不理她也不掉心气"),
             P("companion", "morale.neglectDays", Idle, "不理她也不会低落"),
             P("codemate", "enabled", Partial, "她不插话，打开项目照常"),
@@ -60,6 +57,7 @@ namespace LolisChat.Plugin
             P("days", "newYear", Stopped, "不陪跨年，换回来才有"),
             P("morning", "herLine", Stopped, "不写这句，小报照弹"),
             P("night", "lines", Stopped, "不说这句，到点照样睡"),
+            P("expression", "deskPics", Partial, "不会主动出现，聊天时照常发送"),
             P("paint", "source", Partial, "画好了不来叫你，在相册里"),
             P("research", "enabled", Partial, "写好了不来叫你，在回忆册里"),
 
@@ -69,11 +67,13 @@ namespace LolisChat.Plugin
             N("errand", "enabled", Stopped, "没法叫她做事"),
             N("codemate", "enabled", Partial, "只能打开项目"),
             N("expression", "enabled", Partial, "卡片照弹，回不了话"),
+            N("expression", "deskPics", Partial, "只会定时出现，不会随聊天发送"),
 
             // 归别的聊天 mod 管
             O("companion", "enabled", Stopped, "LolisChat 不出声"),
             O("quests", "enabled", Stopped, "不出新委托"),
             O("expression", "enabled", Stopped, "不记没看到的话"),
+            O("expression", "deskPics", Partial, "不会主动出现，在主面板聊天时照常发送"),
             O("night", "enabled", Stopped, "不管她睡觉"),
             O("codemate", "enabled", Partial, "她不插话，打开项目照常"),
         };

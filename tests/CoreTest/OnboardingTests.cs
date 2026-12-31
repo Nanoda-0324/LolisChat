@@ -21,10 +21,10 @@ internal static partial class Program
             Check(kept.TryScheduled(out int kh, out int km) && kh == 23 && km == 0, "用户已设成 23:00 时 Normalize 不改动");
 
             DateTime T(int h, int m) => new DateTime(2026, 12, 20, h, m, 0);
-            var cfg = new ProactiveConfig { ScheduledTime = "23:00", QuietEnabled = true, QuietFrom = 23, QuietTo = 8, Drive = { Mode = "on" } };
-            var sleep = new ProactiveEnv { IsActiveApi = true, PetState = "Sleep" };
+            var cfg = new ProactiveConfig { ScheduledTime = "23:00", Drive = { Mode = "on" } };
+            var sleep = new ProactiveEnv { IsActiveApi = true, PetState = "Sleep", QuietRest = "安静时段" };
             var sched = new ProactiveScheduler(new ProactiveState(), T(20, 0), () => 0.5);
-            Check(sched.Check(cfg, T(23, 0), sleep).Kind == ProactiveKind.Scheduled, "睡着时定点照说（时间是他定的）");
+            Check(sched.Check(cfg, T(23, 0), sleep).Kind == ProactiveKind.Scheduled, "安静时段里、睡着时定点照说（时间是他定的）");
 
             // 睡着 / 安静时段开口：不进入 AwaitingSince，不扣心气、不冷
             var dc = new DriveConfig();
@@ -86,7 +86,7 @@ internal static partial class Program
             finally { try { Directory.Delete(dir, true); } catch { } }
         }
 
-        Console.WriteLine("[修复乙-3] 服务商预设直接填表、保护已有密钥档案、地址一致校验");
+        Console.WriteLine("[修复乙-3] 服务商预设直接填表、不带旧密钥、地址一致校验");
         {
             var dsPreset = ModelPresets.All.First(p => p.Name == "DeepSeek 官方");
             var qwenPreset = ModelPresets.All.First(p => p.Name == "阿里云百炼");
@@ -94,20 +94,22 @@ internal static partial class Program
 
             var emptyDs = dsPreset.ToProfile("DeepSeek 官方");
             var r1 = ModelPresets.ApplyPreset(qwenPreset, emptyDs, new[] { "DeepSeek 官方" });
-            Check(!r1.CreateNew && r1.Profile.Name == "阿里云百炼" && r1.Profile.BaseUrl == qwenPreset.BaseUrl
-                && r1.Profile.Model == "qwen-plus" && r1.Profile.ApiKey == "" && r1.Profile.PriceMiss == 0
-                && r1.Profile.OffPeakFactor == 1 && !r1.Profile.ThinkingParam, "空密钥默认档案选预设：直接填好地址/模型/参数/价格");
+            Check(r1.Name == "阿里云百炼" && r1.BaseUrl == qwenPreset.BaseUrl
+                && r1.Model == "qwen-plus" && r1.ApiKey == "" && r1.PriceMiss == 0
+                && r1.OffPeakFactor == 1 && !r1.ThinkingParam, "空密钥默认档案选预设：直接填好地址/模型/参数/价格");
 
             var keyedDs = dsPreset.ToProfile("DeepSeek 官方");
             keyedDs.ApiKey = "sk-real-ds";
             var r2 = ModelPresets.ApplyPreset(qwenPreset, keyedDs, new[] { "DeepSeek 官方" });
-            Check(r2.CreateNew && r2.Profile.BaseUrl == qwenPreset.BaseUrl && r2.Profile.ApiKey == "", "已有密钥的档案选预设：改为新建，绝不复制旧密钥");
+            Check(r2.Name == "阿里云百炼" && r2.BaseUrl == qwenPreset.BaseUrl && r2.ApiKey == "" && keyedDs.ApiKey == "sk-real-ds", "已有密钥的档案选预设：就改这一份，旧密钥绝不带过去");
+            Check(ModelPresets.ApplyPreset(qwenPreset, new ModelProfile { Name = "我的线路", ApiKey = "k" }, new[] { "我的线路" }).Name == "我的线路", "他自己起的名字不动");
+            Check(ModelPresets.SameOrigin("https://API.deepseek.com/v1", dsPreset.BaseUrl) && !ModelPresets.SameOrigin(qwenPreset.BaseUrl, dsPreset.BaseUrl) && !ModelPresets.SameOrigin("", "") && !ModelPresets.SameOrigin("http://api.deepseek.com", dsPreset.BaseUrl), "存着的密钥只算原来那个地址的：换了协议、域名都不算");
 
             var r3 = ModelPresets.ApplyPreset(qwenPreset, new ModelProfile { Name = "新档案", ApiKey = "" }, new[] { "新档案", "阿里云百炼" });
-            Check(!r3.CreateNew && r3.Profile.Name == "阿里云百炼 2", "重名时自动避开");
+            Check(r3.Name == "阿里云百炼 2", "重名时自动避开");
 
             var r4 = ModelPresets.ApplyPreset(dsPreset, emptyDs, new[] { "DeepSeek 官方" });
-            Check(!r4.CreateNew && r4.Profile.Name == "DeepSeek 官方" && r4.Profile.PriceMiss > 0, "空密钥同名档案重选自己不加序号 2");
+            Check(r4.Name == "DeepSeek 官方" && r4.PriceMiss > 0, "空密钥同名档案重选自己不加序号 2");
 
             Check(ModelPresets.HostMatchesPreset(qwenPreset, "https://dashscope.aliyuncs.com/compatible-mode/v1")
                 && !ModelPresets.HostMatchesPreset(qwenPreset, "https://api.deepseek.com")

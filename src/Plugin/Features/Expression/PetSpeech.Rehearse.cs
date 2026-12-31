@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using LolisChat.Core;
 using LolisChat.Features.Companion;
+using LolisChat.Features.Expression;
 using VPet_Simulator.Core;
 using Mode = VPet_Simulator.Core.IGameSave.ModeType;
 using Part = VPet_Simulator.Core.GraphInfo.AnimatType;
@@ -34,7 +35,9 @@ namespace LolisChat.Plugin
                 {
                     if (!parts.Keys.Any(p => p is Part.Single or Part.B_Loop)) continue;   // 只有起手或收尾的半截，不成一个动作
                     var all = parts.Values.SelectMany(x => x).Select(g => g.GraphInfo).ToList();
-                    arts.Add(new ActArt(name, all[0].Type.ToString(), all.All(i => i.ModeType == Mode.PoorCondition), jobs.GetValueOrDefault(name), LowArt.Has(MW.Core.Graph, name)));
+                    if (all.Count == 0) continue;   // 图坏了、没载成的，VPet 会把它从表里拿掉，只剩个空名字
+                    arts.Add(new ActArt(name, all[0].Type.ToString(), all.All(i => i.ModeType == Mode.PoorCondition), jobs.GetValueOrDefault(name), LowArt.Has(MW.Core.Graph, name),
+                        _cuts.Contains(name) ? OfficialCuts.From.GetValueOrDefault(name.ToLowerInvariant()) : null, OfficialCuts.Blends(name.ToLowerInvariant())));
                 }
                 _catalog = ActCatalog.List(arts);
                 ActBook.WithPack = _catalog.Any(e => e.Ours);
@@ -64,7 +67,12 @@ namespace LolisChat.Plugin
         /// 返回 null = 在做了，不然是为什么做不了。UI 线程。
         /// </summary>
         /// <param name="low">看低落时的样子；低落专用的只有这一种。</param>
-        public string? Rehearse(string tag, bool low)
+        public string? Rehearse(string tag, bool low) => Show(tag, low, null);
+
+        /// <summary>同上，放高兴时的那一份：只有高兴时才用官方画面的，照她现在的心情放就看不到。</summary>
+        public string? RehearseHappy(string tag) => Show(tag, false, Mode.Happy);
+
+        private string? Show(string tag, bool low, Mode? mood)
         {
             if (Catalog.Count == 0 || GraphOf(tag) is not string graph) return $"现在的形象里没有「{tag}」";
             low |= _catalog.FirstOrDefault(e => e.Name == tag)?.Shelf == ActShelf.Low && HasLow(tag);   // 「被哄好」归在低落那一排，画的是缓过来的样子
@@ -72,7 +80,7 @@ namespace LolisChat.Plugin
             if (FoodShow.On(MW.Main)) return "她正吃着、看着手里的东西，等她收好";
             if (!CanDrop || Opening) return "她这会儿腾不出来（在睡觉、出门、被拎着，或者正要开口）";
             var now = MW.Core.Save!.Mode;
-            var mode = low ? Mode.PoorCondition : now is Mode.PoorCondition or Mode.Ill ? Mode.Nomal : now;
+            var mode = low ? Mode.PoorCondition : mood ?? (now is Mode.PoorCondition or Mode.Ill ? Mode.Nomal : now);
             // 没画她现在这种心情的（VPet 的 touch_body 只有生病时的）：放有的那一份
             if (!Plays(graph, mode)) mode = new[] { Mode.Nomal, Mode.Happy, Mode.PoorCondition, Mode.Ill }.FirstOrDefault(m => Plays(graph, m), mode);
             IGraph? Find(Part part) => (low && part == Part.Single ? LowArt.Shelved(MW.Core.Graph, graph) : null)

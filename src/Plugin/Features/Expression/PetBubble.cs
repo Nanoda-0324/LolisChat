@@ -59,6 +59,7 @@ namespace LolisChat.Plugin
             _shown = Math.Min(2, _full.Length);   // 头两个字跟着窗口一起出来：弹出来就算说过，不能先亮一个空的（马上又被下一句换掉，就成了没说却记账）
             _hold = Math.Max(3, holdSeconds);
             _text.Text = "";
+            (_text.FontSize, _text.LineHeight, _text.FontWeight) = (14, 21, FontWeights.Normal);
             _extra.Content = extra;
             _extra.Visibility = extra == null ? Visibility.Collapsed : Visibility.Visible;
             // 先按全文量好尺寸再定位置（打字过程中窗口不跳）
@@ -73,6 +74,34 @@ namespace LolisChat.Plugin
             _holder.Stop();
             _typer.Start();
             return true;
+        }
+
+        /// <summary>她在喊（0~1，多使劲）：字放大，整个气泡猛地变大再弹回去，尾巴尖不动。窗口就这么大，四周的留白撑开一点才不会切掉。</summary>
+        public void Bounce(double loud)
+        {
+            if (!IsOpen) return;
+            double times = 1.2 + 0.3 * loud, size = 26 + 10 * loud;
+            _typer.Stop();
+            (_text.FontSize, _text.LineHeight, _text.FontWeight, _text.Text, _shown) = (size, size * 1.3, FontWeights.Bold, _full, _full.Length);
+            _deadline = DateTime.Now.AddSeconds(_hold);
+            _holder.Start();
+            _card.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            _root.Margin = new Thickness(Math.Max(_card.DesiredSize.Width, _card.DesiredSize.Height) * (times - 1) + 8);
+            Place();
+            var scale = new ScaleTransform(1, 1);
+            var tip = _tail.Points.Count > 1 ? _tail.Points[1] : new Point();
+            (scale.CenterX, scale.CenterY) = (tip.X, tip.Y);
+            _root.RenderTransform = scale;
+            var move = PetSpeech.Spring(times);
+            move.Completed += (_, _) =>
+            {
+                if (!ReferenceEquals(_root.RenderTransform, scale)) return;
+                _root.RenderTransform = Transform.Identity;
+                _root.Margin = new Thickness(8);
+                if (IsOpen) Place();
+            };
+            scale.BeginAnimation(ScaleTransform.ScaleXProperty, move);
+            scale.BeginAnimation(ScaleTransform.ScaleYProperty, move);
         }
 
         private void Build()

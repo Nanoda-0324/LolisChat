@@ -37,12 +37,15 @@ namespace LolisChat.Features.Bond
         public List<StarBuy> Bought { get; set; } = new List<StarBuy>();
         /// <summary>过节送的，卡片还没弹过的那几件（他那天在全屏、不在）。</summary>
         public List<string> Untold { get; set; } = new List<string>();
+        /// <summary>过节送的，她还没跟他提过的那几件。</summary>
+        public List<string> Unsaid { get; set; } = new List<string>();
 
         public static void Fix(StarState s)
         {
             (s.Got ??= new List<StarGain>()).RemoveAll(g => g == null || string.IsNullOrEmpty(g.Key));
             (s.Bought ??= new List<StarBuy>()).RemoveAll(b => b == null || string.IsNullOrEmpty(b.Id));
             (s.Untold ??= new List<string>()).RemoveAll(string.IsNullOrEmpty);
+            (s.Unsaid ??= new List<string>()).RemoveAll(string.IsNullOrEmpty);
         }
     }
 
@@ -216,6 +219,10 @@ namespace LolisChat.Features.Bond
             var owned = Owned(s);
             return all.Where(l => l.Days.Length > 0 && !owned.Contains(l.Id) && Stage(l, now, on) == FestiveStage.Here).ToList();
         }
+
+        /// <summary>送到手一周以内、她还没提过的：只有已经是他的，没到的节日不会在里面。</summary>
+        public static IReadOnlyList<LookItem> Unsaid(StarState s, IEnumerable<LookItem> all, DateTime now) =>
+            all.Where(l => s.Unsaid.Contains(l.Id) && s.Bought.Any(b => b.Id == l.Id && (now.Date - b.At.Date).Days is >= 0 and <= GraceDays)).ToList();
 
         // ---------------- 换 ----------------
 

@@ -45,7 +45,7 @@ namespace LolisChat.Features.Companion
             new BodyCue("他好久才回来", LateMinutes, 25, "抱抱", "贴贴", "招手", "背过身去", "揪衣角") { When = "离开三小时以上" },
             new BodyCue("他回来了", 30, 25, "招手", "探头") { When = "离开二十分钟以上" },
             new BodyCue("他从全屏里出来", 60, 25, "探头", "招手") { When = "全屏二十分钟以上" },
-            new BodyCue("干完活", 60, 25, "骄傲", "伸懒腰") { When = "工作、学习做满了时间" },
+            new BodyCue("干完活", 60, 25, "骄傲", "打哈欠") { When = "工作、学习做满了时间" },
             new BodyCue("委托过期", 60, 25, "泄气", "委屈", "摊手") { When = "小委托没赶上" },
             new BodyCue("查东西", 0, 0, "查资料") { WhileThinking = true, When = "帮你上网、翻文件时" },
             new BodyCue("记下来", 0, 0, "记笔记") { WhileThinking = true, When = "把你说的记进记忆时" },

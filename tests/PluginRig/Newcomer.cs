@@ -102,11 +102,15 @@ internal static partial class Program
 
         // ---- 接上模型 ----
         ComboBox Presets() => Inside(Guide()).OfType<ComboBox>().First(c => c.Items.OfType<ComboBoxItem>().Any(i => (i.Content as string)?.StartsWith(Vendor) == true));
-        void Pick() { var box = Presets(); box.SelectedIndex = 0; box.SelectedItem = box.Items.OfType<ComboBoxItem>().First(i => (i.Content as string)?.StartsWith(Vendor) == true); }
+        void Pick() { var box = Presets(); box.SelectedIndex = box.Items.Count - 1; box.SelectedItem = box.Items.OfType<ComboBoxItem>().First(i => (i.Content as string)?.StartsWith(Vendor) == true); }
         ComboBox Model() => Inside(Guide()).OfType<ComboBox>().First(c => c.IsEditable);
         await Ui(Pick);
-        Ok(await Soon(() => Page().Contains("填好免费的那个") && Inside(Guide()).OfType<Button>().Any(b => b.Content as string == "去拿密钥" && b.IsVisible)), $"挑「{Vendor}」：写着有免费的，有「去拿密钥」");
-        Ok(await Ui(() => Model().Text) == "glm-4.7-flash", "模型名已经填好免费的那个", await Ui(() => Model().Text));
+        Ok(await Soon(() => Page().Contains("已预填 glm-4.7-flash") && Inside(Guide()).OfType<Button>().Any(b => b.Content as string == "获取密钥" && b.IsVisible)), $"挑「{Vendor}」：写着怎么收费，有「获取密钥」");
+        Ok(await Ui(() => Model().Text) == "glm-4.7-flash", "模型名已经填好", await Ui(() => Model().Text));
+        Ok(await Ui(() => (Presets().SelectedItem as ComboBoxItem)?.Content as string is string on && on.StartsWith(Vendor)), $"下拉里显示的就是「{Vendor}」");
+        TextBlock Label(string text) => Inside(Guide()).OfType<TextBlock>().First(t => t.Text == text);
+        Ok(await Ui(() => Label("API 密钥").IsVisible && Label("模型").IsVisible && !new[] { "档案", "接口地址", "名称", "价格/百万token", "闲时折扣" }.Any(x => Label(x).IsVisible)), "只摆着服务商、密钥、模型，别的收在「更多」里");
+        Ok(await Ui(() => Inside(Guide()).OfType<Button>().Any(b => (b.Content as string)?.StartsWith("最近的免费 API（") == true && b.IsVisible) && Page().Contains("仅当日验证有效，模型 ")), "下面摆着最近的免费 API，注明仅当日验证有效、哪个模型");
         await Shot("guide-2");
         // 真的地址台架不许出网：换成本机的假接口再挑一次，后面的就和真的一样
         var preset = ((System.Collections.IEnumerable)T("LolisChat.Core.ModelPresets").GetProperty("All", Any)?.GetValue(null) ?? (System.Collections.IEnumerable)T("LolisChat.Core.ModelPresets").GetField("All", Any).GetValue(null)).Cast<object>().First(p => (string)Get(p, "Name") == Vendor);
@@ -114,13 +118,17 @@ internal static partial class Program
         _models = new[] { "glm-4.7", "glm-4.7-flash", "glm-5" };
         await Ui(Pick);
         await Ui(() => Inside(Guide()).OfType<PasswordBox>().First().Password = "test-only");
-        Ok(await Soon(() => Page().Contains("3 个模型"), 10) && await Ui(() => Model().Text) == "glm-4.7-flash", "填好密钥：自己抓模型列表，免费的那个没被换掉", await Ui(Page));
+        Ok(await Soon(() => Page().Contains("3 个模型"), 10) && await Ui(() => Model().Text) == "glm-4.7-flash", "填好密钥：自己抓模型列表，预填的那个没被换掉", await Ui(Page));
+        await Ui(() => Press("保存并使用", Guide()));
+        Ok(await Soon(() => Page().Contains("已保存并启用") && Page().Contains("测试通过："), 10), "只点「保存并使用」：存下，自己接着试一句，通了", await Ui(Page));
         await Ui(() => Press("连通测试", Guide()));
-        Ok(await Soon(() => Page().Contains("通了"), 10), "连通测试：通", await Ui(Page));
-        await Ui(() => Press("保存并设为当前", Guide()));
-        await Task.Delay(300);
-        await Ui(() => Press("刷新上面那行", Guide()));
-        Ok(await Ui(() => Page().Contains("现在用的是")), "存下，设为当前", await Ui(Page));
+        Ok(await Soon(() => !Page().Contains("已保存") && Page().Contains("测试通过："), 10), "想再测就点「连通测试」", await Ui(Page));
+        int asked; lock (Bodies) asked = Bodies.Count;
+        await Ui(() => Press("保存并使用", Guide()));
+        Ok(await Soon(() => Page().Contains("✓ 当前使用"), 3), "存下，她就用这份，上面那行自己跟着变", await Ui(Page));
+        await Task.Delay(1200);
+        Ok(await Ui(() => Page().Contains("已保存并启用")), "「已保存」留得住，没被随后抓到的模型列表冲掉", await Ui(Page));
+        lock (Bodies) Ok(Bodies.Count == asked, "刚测通过的再存一次：不重复试，不多花");
         await Next();
 
         // 原版的选项对话（或者关着）也行；别的聊天 mod 摆着时她不出声；换成我们的认得出来

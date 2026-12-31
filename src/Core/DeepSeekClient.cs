@@ -20,6 +20,7 @@ namespace LolisChat.Core
     {
         private readonly HttpClient _http;
         private readonly Func<LolisConfig> _cfg;
+        internal UsageLedger Ledger { get; set; }
 
         public DeepSeekClient(Func<LolisConfig> cfg, HttpMessageHandler handler = null)
         {
@@ -44,13 +45,14 @@ namespace LolisChat.Core
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(Timeout(cfg));
             using var req = Request(cfg, messages, tools, stream: false);
+            var rate = Ledger?.AtSend(cfg);
             using var resp = await PostAsync(req, HttpCompletionOption.ResponseContentRead, timeout.Token, onSent).ConfigureAwait(false);
             string text = await resp.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
             if (!resp.IsSuccessStatusCode) throw ApiError(resp, text);
             ChatResult r;
             try { r = ParseResponse(text); }
             catch (JsonException ex) { throw new HttpRequestException("返回的不是接口数据：" + Txt.Cut(text, 60), ex); }   // 维护页、被劫持的网页
-            r.Profile = cfg.Profile;
+            r.Profile = cfg.Profile; r.BaseUrl = cfg.ApiBaseUrl; r.SentRate = rate;
             return r;
         }
 
@@ -122,6 +124,7 @@ namespace LolisChat.Core
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(Timeout(cfg));
             using var req = Request(cfg, messages, tools, stream: true);
+            var rate = Ledger?.AtSend(cfg);
             using var resp = await PostAsync(req, HttpCompletionOption.ResponseHeadersRead, timeout.Token, onSent).ConfigureAwait(false);
             if (!resp.IsSuccessStatusCode) throw ApiError(resp, await resp.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false));
             using var stream = await resp.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
@@ -139,7 +142,7 @@ namespace LolisChat.Core
             var r = acc.Result();
             // 连接正常关了，但既没有结束标志也没有结束原因：是中途断了，不能当成一句完整的回答存进历史（已经显示出来的那半截照样看得见）
             if (!ended && string.IsNullOrEmpty(r.FinishReason)) throw new System.IO.IOException("回复中途断了（接口没给结束标志）");
-            r.Profile = cfg.Profile;
+            r.Profile = cfg.Profile; r.BaseUrl = cfg.ApiBaseUrl; r.SentRate = rate;
             return r;
         }
 
@@ -155,9 +158,7 @@ namespace LolisChat.Core
                 ["max_tokens"] = cfg.MaxTokens,
             };
             string level = cfg.EffectiveThinkingLevel;
-            if (cfg.ThinkingParam) body["thinking"] = new JsonObject { ["type"] = level != "off" ? "enabled" : "disabled" };
-            string effort = LolisConfig.EffortValue(cfg.EffortStyle, level);
-            if (effort != null) body["reasoning_effort"] = effort;
+            new ThinkingSwitch(cfg.ThinkingParam, cfg.EffortStyle).Write(body, level);
             if (tools != null && tools.Count > 0)
                 body["tools"] = tools.DeepClone();
             return body;

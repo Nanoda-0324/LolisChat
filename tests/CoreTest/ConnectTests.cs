@@ -17,6 +17,7 @@ internal static partial class Program
         PickAfterFetch();
         Troubles();
         await SlowFetch();
+        await ThinkingSwitchTests();
     }
 
     private static void PresetTable()
@@ -35,8 +36,11 @@ internal static partial class Program
         Check(DateTime.TryParseExact(ModelPresets.Checked, "yyyy-MM-dd", null, 0, out _) && all.All(p => p.CostNote.Length is > 0 and < 70), "要不要钱：每家一句话，有查的日期");
         Check(all.All(p => !Regex.IsMatch(p.CostNote, @"\d+\s*(万|元|块|次|天|token|%|％)")), "…不写送多少、多少钱：各家随时会改");
         var zhipu = all[0];
-        Check(zhipu.Cost == ModelPresets.Cost.Free && zhipu.CostNote.Contains("免费") && zhipu.Model.Length > 0 && zhipu.ToProfile("智谱").ThinkingParam, "智谱：免费的模型名预填好，带上能关思考的参数（它默认先想再答，短句会被想光字数）");
-        Check(all.First(p => p.Name == "阿里云百炼").CostNote.Contains("自动按量收费"), "百炼：试用完会自动扣钱，说清楚");
+        Check(zhipu.Model.Length > 0 && zhipu.CostNote.Contains(zhipu.Model) && zhipu.ToProfile("智谱").ThinkingParam, "智谱：模型名预填好，带上能关思考的参数（它默认先想再答，短句会被想光字数）");
+        Check(all.First(p => p.Name == "阿里云百炼").CostNote.Contains("自动按量计费"), "百炼：试用完会自动扣钱，说清楚");
+        Check(all.All(p => !(p.CostNote + p.Tip + p.Name).Contains("免费")), "预置的几家不写「免费」（12-31 用户定的：各家随时会变，写了又用不了更糟）");
+        Check(Uri.TryCreate(ModelPresets.FreeNow.Url, UriKind.Absolute, out var free) && free.Scheme == "https" && free.Host.EndsWith("." + ModelPresets.FreeNow.Name.ToLowerInvariant() + ".cn") && free.Query == "" && free.Fragment == ""
+            && DateTime.TryParseExact(ModelPresets.FreeNow.Date, "yyyy-MM-dd", null, 0, out _) && ModelPresets.FreeNow.Model.Length > 0, "最近的免费 API：那一家自己的 https 网页，写着哪天验证的、哪个模型");
         Check(ModelPresets.ByAddress("https://api.deepseek.com/v1")?.Name == "DeepSeek 官方" && ModelPresets.ByAddress("https://relay.example/v1") == null && ModelPresets.ByAddress("") == null
             && ModelPresets.ByAddress("http://localhost:1234/v1")?.Name == "本地 LM Studio", "按地址认是哪一家；不认识的不猜");
         Check(!ModelPresets.MayAutoSend(zhipu.BaseUrl, typing: false, typedKey: true, picked: null, savedAddress: "https://x.example"), "认得出是哪家、可他没亲手选：刚填的密钥照旧不自动发");
@@ -49,17 +53,17 @@ internal static partial class Program
         var flow = ModelPresets.All.First(p => p.Name == "硅基流动");
         var deep = ModelPresets.All.First(p => p.Name == "DeepSeek 官方");
         var r = ModelApi.AfterFetch(new[] { "deepseek-v4-flash", "deepseek-v4-pro" }, "", deep);
-        Check(r == ("deepseek-v4-flash", "已抓到 2 个模型，先选了 deepseek-v4-flash", false), "空着：替他挑一个：" + r.say);
+        Check(r == ("deepseek-v4-flash", "已获取 2 个模型，已预选 deepseek-v4-flash", false), "空着：替他挑一个：" + r.say);
         r = ModelApi.AfterFetch(new[] { "deepseek-v4-flash", "deepseek-v4-pro" }, "deepseek-v4-pro", deep);
-        Check(r == ("deepseek-v4-pro", "已抓到 2 个模型", false) && !r.say.Contains("密钥"), "他挑过的在列表里：留着；只说抓到几个，不说密钥没问题");
+        Check(r == ("deepseek-v4-pro", "已获取 2 个模型", false) && !r.say.Contains("密钥"), "他挑过的在列表里：留着；只说抓到几个，不说密钥没问题");
         r = ModelApi.AfterFetch(new[] { "gpt-x", "gpt-chat" }, "nope", null);
         Check(r.model == "nope" && r.bad && r.say.Contains("没有「nope」"), "他手打的不在列表里：不换，说一声：" + r.say);
         r = ModelApi.AfterFetch(new[] { "glm-5", "glm-4.7-flash" }, zhipu.Model, zhipu);
-        Check(r == (zhipu.Model, "已抓到 2 个模型", false), "免费的那个还在：就用它");
+        Check(r == (zhipu.Model, "已获取 2 个模型", false), "预填的那个在列表里：就用它");
         r = ModelApi.AfterFetch(new[] { "glm-5-flash", "glm-5" }, zhipu.Model, zhipu);
-        Check(r.model == zhipu.Model && r.bad && r.say.Contains("没有免费的「glm-4.7-flash」") && r.say.Contains("可能要收费"), "免费的那个没了：不替他换成别的 flash，说清楚：" + r.say);
+        Check(r.model == zhipu.Model && !r.bad && r.say.Contains("没有预填的「glm-4.7-flash」") && r.say.Contains("不代表不可用") && r.say.Contains("连通测试"), "预填的不在列表里（智谱就这样，照样能用）：不替他换，也不说成没有了：" + r.say);
         r = ModelApi.AfterFetch(new[] { "Qwen/chat", "b-flash" }, "", flow);
-        Check(r.model == "" && !r.bad && r.say.Contains("自己挑一个"), "有免费也有收费的那几家：空着也不替他挑：" + r.say);
+        Check(r.model == "" && !r.bad && r.say.Contains("请选择一个"), "有免费也有收费的那几家：空着也不替他挑：" + r.say);
         r = ModelApi.AfterFetch(Array.Empty<string>(), "手打的", flow);
         Check(r.model == "手打的" && r.bad, "没给列表：留着他填的，叫他手打");
     }

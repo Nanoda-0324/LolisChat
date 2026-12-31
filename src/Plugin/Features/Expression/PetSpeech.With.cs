@@ -4,7 +4,7 @@ using LolisChat.Core;
 
 namespace LolisChat.Plugin
 {
-    /// <summary>说话时气泡里带东西：画、研究笔记的卡片。表情图不进气泡，只在聊天页里（<see cref="ChatPicModule"/>）。</summary>
+    /// <summary>说话时气泡里带东西：画、研究笔记的卡片。表情图不进气泡：在聊天页里（<see cref="ChatPicModule"/>），或者在她头边另冒一张（<see cref="DeskPicModule"/>）。</summary>
     internal sealed partial class PetSpeech
     {
         /// <summary>
@@ -14,7 +14,6 @@ namespace LolisChat.Plugin
         public void SayWithImage(string text, string imagePath, string mood = null)
         {
             mood = Narration.Show(text, mood).mood;
-            BubbleHoldModule.Mark(text);
             try
             {
                 MW.Dispatcher.Invoke(() =>
@@ -48,7 +47,6 @@ namespace LolisChat.Plugin
         public void SayWithCard(string text, string title, string preview, string filePath, string mood = null)
         {
             mood = Narration.Show(text, mood).mood;
-            BubbleHoldModule.Mark(text);
             try
             {
                 MW.Dispatcher.Invoke(() =>

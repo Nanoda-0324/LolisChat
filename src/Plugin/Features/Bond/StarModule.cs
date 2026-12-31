@@ -9,7 +9,10 @@ using LolisChat.Core;
 using LolisChat.Features.Bond;
 using LolisChat.Features.Calendar;
 using LolisChat.Kernel;
+using LolisChat.Kernel.Budget;
 using LolisChat.Kernel.Journal;
+using LolisChat.Kernel.Muse;
+using LolisChat.Kernel.Voice;
 using LolisChat.Kernel.World;
 
 namespace LolisChat.Plugin
@@ -20,7 +23,7 @@ namespace LolisChat.Plugin
     /// <summary>
     /// 星糖（规矩在 <see cref="Stars"/>）：从事件簿里认做完的委托、实现的心愿、到了的里程碑，记账；在小铺里换；过节那一周把专属的几件留给他。
     /// 新来的事件当场记，启动时再回头把最近两周的事件簿对一遍：中途退出、没存上、存档退回上一版的都补得回来，记过的不会再记。
-    /// 开关在设置「我们之间 · 小委托」；关着什么都不做，换到过的照用。她不知道有这回事，一个字都不进请求。状态 state\stars.json。
+    /// 开关在设置「我们之间 · 小委托」；关着什么都不做，换到过的照用。星糖有几颗、换了什么不进请求；过节送到手的装扮，她会跟他提一句。状态 state\stars.json。
     /// </summary>
     internal sealed class StarModule : ILolisModule
     {
@@ -56,7 +59,7 @@ namespace LolisChat.Plugin
             host.Settings.Quests.Changed += Switched;
             _k.Journal.Added += Noted;
             _k.Heartbeat.Every("星糖", TimeSpan.FromSeconds(30), _ => Tick(), TimeSpan.FromSeconds(40));
-            _k.Console.Register("星糖", "星糖：有几颗、怎么来的、换过什么、节日专属到哪一步", _ => Describe());
+            _k.Console.Register("星糖", "星糖 [提]：有几颗、怎么来的、换过什么、节日专属到哪一步；提 = 让她把已经到手的节日专属说一遍（用一次对话模型）", a => a.Length > 0 && a[0] == "提" ? SayAgain() : Describe());
             Log.Write($"星糖就绪：小铺{(On ? "开着" : "关着")}，{Stars.Balance(_state.Value)} 颗，到手 {_owned.Count} 件");
         }
 
@@ -209,13 +212,22 @@ namespace LolisChat.Plugin
         /// <summary>还没到日子、到了还没送到手的节日专属：是什么、叫什么都不说。UI 线程和后台都行，别拿着锁调。</summary>
         public bool Secret(LookItem look) => look.Days.Length > 0 && !_owned.Contains(look.Id) && Stars.Stage(look, _k.Clock.Now, Calendar()) != FestiveStage.Past;
 
-        /// <summary>正当时的专属：VPet 开着就先记到他名下（他在全屏、不在也不会漏），等他看得见再弹卡，她高兴一下。她自己会来祝贺，这里不说话。</summary>
+        /// <summary>正当时的专属：先记到他名下，等他看得见再弹卡，她高兴一下。话并在当天的祝贺里说（<see cref="SpecialDaysModule"/>），不会再祝贺了的才在这里单说一句。</summary>
         private void Festive(WorldSnapshot w)
         {
             if (_host.Looks is not { } looks) return;
+            Arrive(looks);
+            lock (_sync) if (_state.Value is { Untold.Count: 0, Unsaid.Count: 0 }) return;
+            if (_k.Clock.Now.Hour < DayBook.FromHour || !looks.MayTell(w)) return;
+            ShowCard(looks);
+            Mention(w);
+        }
+
+        /// <summary>该送的记到他名下：VPet 开着就送，他在全屏、不在也不会漏。</summary>
+        private void Arrive(LooksModule looks)
+        {
             var now = _k.Clock.Now;
             var on = Calendar();
-            List<LookItem> untold;
             var taken = new List<StarBuy>();
             lock (_sync)
             {
@@ -223,41 +235,126 @@ namespace LolisChat.Plugin
                 {
                     taken = gifts.Select(l => Stars.Take(_state.Value, l, 0, now)).ToList();
                     _state.Value.Untold.AddRange(taken.Select(b => b.Id));
+                    _state.Value.Unsaid.AddRange(taken.Select(b => b.Id));
                     if (!_state.Save())
                     {
                         _state.Value.Bought.RemoveAll(taken.Contains);
-                        _state.Value.Untold.RemoveAll(id => taken.Any(b => b.Id == id));
+                        foreach (var ids in new[] { _state.Value.Untold, _state.Value.Unsaid }) ids.RemoveAll(id => taken.Any(b => b.Id == id));
                         return;
                     }
                     _owned = Stars.Owned(_state.Value);
                 }
-                untold = Looks.All.Where(l => _state.Value.Untold.Contains(l.Id)).ToList();
             }
-            if (taken.Count > 0)
-            {
-                foreach (var b in taken) _k.Journal.Add(JournalKinds.Shop, Stars.Line(b), Stars.Data(b));
-                Log.Write("星糖：过节到手 " + string.Join("、", taken.Select(b => b.Name)));
-                looks.Refresh();
-                Changed?.Invoke();
-            }
-            if (untold.Count == 0 || now.Hour < DayBook.FromHour || !looks.MayTell(w)) return;
+            if (taken.Count == 0) return;
+            foreach (var b in taken) _k.Journal.Add(JournalKinds.Shop, Stars.Line(b), Stars.Data(b));
+            Log.Write("星糖：过节到手 " + string.Join("、", taken.Select(b => b.Name)));
+            looks.Refresh();
+            Changed?.Invoke();
+        }
+
+        /// <summary>到手的弹一张卡，一回只弹一次。</summary>
+        private void ShowCard(LooksModule looks)
+        {
+            List<LookItem> untold;
             lock (_sync)
             {
-                if (!untold.Any(l => _state.Value.Untold.Contains(l.Id))) return;   // 另一个线程刚弹过
+                untold = Looks.All.Where(l => _state.Value.Untold.Contains(l.Id)).ToList();
+                if (untold.Count == 0) return;
                 _state.Value.Untold.Clear();
                 if (!_state.Save()) { _state.Value.Untold.AddRange(untold.Select(l => l.Id)); return; }   // 记不下来就先不弹，免得每半分钟弹一遍
             }
-            string days = string.Join("、", SpecialDays.All(_host.Days?.Born).Where(d => untold.Any(l => l.Days.Contains(d.Id))).Select(d => d.Name).Distinct());
             var card = new CornerCard
             {
                 Key = "gift:" + string.Join(",", untold.Select(l => l.Id)),
-                Head = $"{days}的专属，给你留着了",
+                Head = $"{DaysOf(untold)}的专属，给你留着了",
                 Body = () => LooksCard.News(untold, looks),
                 LinkText = "去小铺看看",
                 Link = () => MainPanel.OpenLooks(_host),
             };
             _host.MW.Dispatcher.BeginInvoke(new Action(() => CornerCards.Show(card)));
             Cheer();
+        }
+
+        /// <summary>这几件是哪几个节日的：「平安夜、圣诞节」。forHer：写在给她的话里，「你的生日」要说成「他的生日」。别拿着锁调。</summary>
+        public string DaysOf(IReadOnlyList<LookItem> news, bool forHer = false)
+        {
+            // 同一件可能对应多个日子。只写已经到过且仍在送的日期，不能顺带预告下一次。
+            var today = _k.Clock.Now.Date;
+            bool Here(SpecialDay d) => news.Any(l => l.Days.Contains(d.Id)
+                && Stars.Stage(l, today, (id, y) => id == d.Id ? d.On(y) : null) == FestiveStage.Here);
+            var names = SpecialDays.All(_host.Days?.Born).Where(Here)
+                .Select(d => forHer && d.Id == SpecialDays.Birthday ? "他的生日" : d.Name).Distinct();
+            return string.Join("、", names.DefaultIfEmpty("节日"));
+        }
+
+        // ---------------- 她提一句 ----------------
+
+        /// <summary>过节送到手、她还没提过的；这会儿该送的先送到。写祝贺时来要，任意线程，别拿着锁调。</summary>
+        public IReadOnlyList<LookItem> Unsaid()
+        {
+            try
+            {
+                if (!On || _host.Looks is not { } looks || !Settle()) return Array.Empty<LookItem>();
+                Arrive(looks);
+                lock (_sync) return Stars.Unsaid(_state.Value, Looks.All, _k.Clock.Now);
+            }
+            catch (Exception ex) { Log.Write("星糖出错：" + ex.Message); return Array.Empty<LookItem>(); }
+        }
+
+        /// <summary>她提过这几件了。</summary>
+        public void Mentioned(IReadOnlyList<LookItem> news)
+        {
+            lock (_sync)
+                if (Loaded() && _state.Value.Unsaid.RemoveAll(id => news.Any(l => l.Id == id)) > 0 && !_state.Save()) Log.Write("星糖：装扮她提过了，但没存上，重启后可能再提一遍");
+        }
+
+        /// <summary>今天不会再有祝贺了（说过了、过了那天才开的、写了三回没写成）：单独说一句。先划掉再说，没说成就算了：卡片已经弹了。</summary>
+        private void Mention(WorldSnapshot w)
+        {
+            if (_host.Days is not { } days || days.GreetComing) return;
+            IReadOnlyList<LookItem> news;
+            lock (_sync)
+            {
+                if (_state.Value.Unsaid.Count == 0) return;
+                news = Stars.Unsaid(_state.Value, Looks.All, _k.Clock.Now);
+                var was = _state.Value.Unsaid.ToList();
+                var today = _k.Clock.Now.Date;
+                _state.Value.Unsaid.RemoveAll(id => !_state.Value.Bought.Any(b => b.Id == id && b.At.Date > today));
+                if (_state.Value.Unsaid.Count == was.Count) return;
+                if (!_state.Save()) { _state.Value.Unsaid.Clear(); _state.Value.Unsaid.AddRange(was); return; }   // 记不下来就先不说，免得每半分钟说一遍
+            }
+            if (news.Count > 0 && days.Greets && w.InCharge && _host.ModelReady && _k.Muse.Resting == null) Tell(news, () => On && days.Greets && _k.World.Current is { InCharge: true, CanSee: true, HushUntil: null } current
+                && current.Activity != PetActivity.Sleeping);
+        }
+
+        private void Tell(IReadOnlyList<LookItem> news, Func<bool> still)
+        {
+            string of = DaysOf(news, forHer: true);
+            _k.Voice.Offer(new Utterance("节日装扮", async ct =>
+            {
+                var r = await _k.Muse.AskAsync(new MuseRequest(SpecialDaysModule.Tag, QuestPrompts.GiftsAsk(of, news)) { RecentChat = 2, MaxTokens = 300, Matter = Matter.Always }, ct).ConfigureAwait(false);
+                if (!r.Ok || r.Silent) { Log.Write("星糖：过节的装扮她没说出来 " + (r.Ok ? "没出声" : r.Error)); return null; }
+                return new SpokenLine(r.Text) { Mood = r.Mood ?? "闪亮", HistoryStub = QuestPrompts.GiftsStub(of, news), HistoryState = r.StateLine, Tag = SpecialDaysModule.Tag };
+            })
+            {
+                Key = "gifts",
+                NeedsAwake = true,
+                Priority = VoicePriority.Normal,
+                Expires = _k.Clock.Now.AddMinutes(10),
+                NeedsPresence = true,
+                AllowInQuiet = true,
+                StillValid = still,
+            });
+        }
+
+        /// <summary>调试：把已经到手的节日专属再说一遍，不动账。</summary>
+        private string SayAgain()
+        {
+            var mine = Looks.All.Where(l => l.Days.Length > 0 && _owned.Contains(l.Id)).ToList();
+            if (mine.Count == 0) return "还没有到手的节日专属";
+            if (!_host.ModelReady) return "没接模型，她说不了";
+            Tell(mine, () => true);
+            return "她想一想就说，说完去主面板的聊天里看";
         }
 
         private void Cheer() => _host.PlayMood(MoodTag.Can("欢呼") ? "欢呼" : "乐");

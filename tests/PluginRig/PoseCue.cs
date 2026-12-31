@@ -74,7 +74,7 @@ internal static partial class Program
         await Later(70); Add("bond.milestone");
         ok(await Nothing(), "装上新版时补齐的里程碑：不欢呼", Played());
 
-        await Later(5); await Ui(() => _main.DisplaySleep(true)); await Soon(() => _main.DisplayType.Type == GraphInfo.GraphType.Sleep); lock (_played) _played.Clear();   // 先揉揉眼睛才躺下
+        await Later(5); await Ui(() => _main.DisplaySleep(true)); await Soon(() => _main.DisplayType.Type == GraphInfo.GraphType.Sleep); lock (_played) _played.Clear();   // 先打个哈欠才躺下
         Finished(); await Task.Delay(2600);
         ok(!Played().Contains("proud"), "她睡着：不做", Played());
         await Ui(() => _main.State = PetMain.WorkingState.Nomal);
@@ -176,6 +176,7 @@ internal static partial class Program
         await SayAs(mod, "怎么蔫了");
         await match("正泄着气他发来话：收掉，照样想着再说", "switch_down think.A", 6);
         await Again(); await Task.Run(() => Call(mod, "Say", "这一句说得长一点，好让她张着嘴。")); await Soon(() => _main.DisplayType is { Type: GraphInfo.GraphType.Say, Animat: GraphInfo.AnimatType.B_Loop });
+        await Task.Delay(200);   // 张嘴的动画刚换上一毫秒就关气泡，VPet 会两段动画来回跳（旧版也这样）：等它换完
         bool cut = await Ui(() => (bool)Call(speech, "TryNative", 0.5, (Func<bool>)_main.DisplayIdel) || (bool)Call(speech, "TryAct", "骄傲", true, true));
         ok(!cut && _main.DisplayType.Type == GraphInfo.GraphType.Say, "嘴还张着：不插闲时小动作", Played());
 

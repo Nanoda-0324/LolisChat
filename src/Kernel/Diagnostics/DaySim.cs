@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using LolisChat.Kernel.Journal;
+using LolisChat.Kernel.Time;
 
 namespace LolisChat.Kernel.Diagnostics
 {
@@ -59,6 +60,15 @@ namespace LolisChat.Kernel.Diagnostics
 
         /// <summary>这一拍产生了事件（别的部件发出的奖励走这里，跟真运行的事件簿一样）。</summary>
         void OnEvent(SimEvent e) { }
+    }
+
+    /// <summary>排在最前面，每拍把一只假时钟拨到剧本的时间：给那些自己看钟的真规则用（分时段设置）。</summary>
+    public sealed class SimClock : ISimPart
+    {
+        private readonly ManualClock _clock;
+        public SimClock(ManualClock clock) { _clock = clock; }
+        public void Tick(SimWorld w, IList<SimEvent> events) => _clock.Set(w.Now);
+        public void UserSpoke(SimWorld w) { }
     }
 
     /// <summary>剧本：他一天里什么时候在电脑前、多爱找她说话、她说话他回不回；她几点睡、自己找不找事做。</summary>

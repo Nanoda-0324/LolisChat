@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using LolisChat.Core;
 using LolisChat.Features.Companion;
 using LolisChat.Features.Life;
+using LolisChat.Kernel.Budget;
 using LolisChat.Kernel.Journal;
 using LolisChat.Kernel.Muse;
 using LolisChat.Kernel.Voice;
@@ -27,10 +28,12 @@ namespace LolisChat.Plugin
         private LolisChatPlugin _host = null!;
         private KernelHost _k = null!;
         private readonly Needs _needs = new Needs();
+        /// <summary>刚说过话（他说的、她说的）这么久以内不来：回他的那句可能还在往外打字。正聊着的时候，实况里本来就写着她缺什么。</summary>
+        private const double JustTalkedMinutes = 2;
 
         public string Name => "吃喝和心情";
 
-        private NeedsConfig Cfg => _host.Settings.Needs.Value;
+        private NeedsConfig Cfg => _host.Settings.Needs.Value.During(_k?.Hours.Here);
 
         public void Start(LolisChatPlugin host)
         {
@@ -60,14 +63,16 @@ namespace LolisChat.Plugin
         private void OnTouched(string kind) => _needs.Company(_k.Clock.Now);
         private void OnSpoke(string text) => _needs.Company(_k.Clock.Now);
 
+        private bool Talking => _host.Codemate?.JustTalked(TimeSpan.FromMinutes(JustTalkedMinutes)) == true;
+
         private void Tick()
         {
             try
             {
                 var w = _k.World.Current;
-                if (!w.InCharge || !_host.ModelReady || _k.Muse.Resting != null) return;   // 线路歇着：先不占今天的次数，通了再说
+                if (!w.InCharge || !_host.ModelReady || _k.Muse.RestingFor(Matter.Needs) != null) return;   // 线路歇着、时段内停用：先不占今天的次数，过后再说
                 var v = ShopGate.Levels(_host);
-                if (_needs.ShouldAsk(Moment(w), v, Cfg) is { } ask) Offer(ask, v, w.Now, real: true);
+                if (!Talking && _needs.ShouldAsk(Moment(w), v, Cfg) is { } ask) Offer(ask, v, w.Now, real: true);
             }
             catch (Exception ex) { Log.Write("吃喝和心情出错：" + ex.Message); }
         }
@@ -81,7 +86,7 @@ namespace LolisChat.Plugin
         }
 
         private MuseRequest Request(NeedAsk ask, NeedLevels v) =>
-            new MuseRequest(AskTag, Needs.AskInstruction(ask, v, ask.Want == Needs.Lonely ? null : _host.Rapport?.Usual(drink: ask.Want == Needs.Thirsty))) { Shape = MuseShape.Line, RecentChat = 4, MaxTokens = 300 };
+            new MuseRequest(AskTag, Needs.AskInstruction(ask, v, ask.Want == Needs.Lonely ? null : _host.Rapport?.Usual(drink: ask.Want == Needs.Thirsty))) { Shape = MuseShape.Line, RecentChat = 4, MaxTokens = 300, Matter = Matter.Needs };
 
         /// <summary>来找他：对他说的一句，留在对话历史里（他回「给你买」时她知道在说什么）。</summary>
         /// <param name="real">真的缺了才来的；false = 调试命令叫的，不记次数，说之前也不再看缺不缺。</param>
@@ -110,10 +115,11 @@ namespace LolisChat.Plugin
             {
                 Key = real ? "needs:ask" : "needs:try",
                 Priority = VoicePriority.Normal,
-                Expires = now.AddMinutes(Math.Min(10, Cfg.AskGapMinutes)),   // 下一次来之前先作废：同一个键后来的会顶掉它，那样就没人还次数了
+                Expires = now.AddMinutes(Math.Clamp(Cfg.AskGapMinutes, 1, 10)),   // 下一次来之前先作废：同一个键后来的会顶掉它，那样就没人还次数了
                 NeedsPresence = true,
                 NeedsAwake = true,
-                StillValid = () => !real || _needs.Still(ask, Moment(_k.World.Current), ShopGate.Levels(_host), Cfg),
+                DropWhenUserSpeaks = true,   // 他先开口了：不说了，不然会盖掉她正回他的那句；还缺的话过十分钟再来
+                StillValid = () => !real || !Talking && _needs.Still(ask, Moment(_k.World.Current), ShopGate.Levels(_host), Cfg),
                 Dropped = why =>
                 {
                     if (real && !silent) _needs.Missed(_k.Clock.Now);

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Windows;
@@ -91,7 +92,9 @@ namespace LolisChat.Plugin
                 if (last != null) art = $"{last.At:MM-dd HH:mm} · {(last.Kind == AlbumKind.Painting ? (last.Light ? "涂鸦" : "画") : last.Light ? "小记" : "研究笔记")}「{Txt.Brief(last.Title, 24)}」";
             }
             catch { }
-            return Pairs(("花费", spent), ("预算", budget), ("线路", line), ("最近的作品", art));
+            var rows = new List<(string, string)> { ("花费", spent), ("预算", budget), ("线路", line), ("最近的作品", art) };
+            if (h.Kernel?.Hours.Status() is { } hours) rows.Insert(2, ("分时段设置", hours));
+            return Pairs(rows.ToArray());
         }
 
         /// <summary>关于：版本、许可证、读到的内容包、导出诊断报告。</summary>
@@ -136,10 +139,32 @@ namespace LolisChat.Plugin
             panel.Children.Add(v.RowFor("companion", "talk"));
             panel.Children.Add(HushRow(v));
             panel.Children.Add(v.RowFor("companion", "enabled"));
-            panel.Children.Add(v.RowFor("companion", "quietEnabled"));
+            panel.Children.Add(QuietRow(v));
             panel.Children.Add(v.RowFor("budget", "level"));
             panel.Children.Add(Buttons(("打开她的作品文件夹", () => OpenFolder(v.Host.WorksFolder())), ("打开数据目录", () => OpenFolder(LolisChatPlugin.DataDir)), ("新手引导", () => WelcomeWindow.Open(v.Host))));
             return panel;
+        }
+
+        /// <summary>安静时段那份档案的开关（时间在「分时段设置」里改）。</summary>
+        private static FrameworkElement QuietRow(SettingsView v)
+        {
+            var sw = SettingsTheme.Switch(false);
+            sw.Click += (_, _) =>
+            {
+                bool on = sw.IsChecked == true;
+                if (HoursEditor.Blocked(v.Host) is not string why) { v.Write(QuietSwitch.Section, $"{QuietSwitch.Name}：{(on ? "开启" : "关闭")}", QuietSwitch.To(v.Host, on)); return; }
+                sw.IsChecked = !on;
+                v.Toast(why, undo: false, error: true);
+            };
+            return v.RowOf(QuietSwitch.Name, sw, () => QuietSwitch.When(v.Host) + "，不主动发起互动", () => QuietSwitch.Moot(v.Host), () => sw.IsChecked = QuietSwitch.On(v.Host), QuietSwitch.Section, "companion");
+        }
+
+        /// <summary>「作息」卡里指一下路：安静时段搬到「分时段设置」去了。</summary>
+        private static FrameworkElement QuietLink(SettingsView v)
+        {
+            var go = SettingsTheme.GoLink("分时段设置 ›");
+            go.Click += (_, _) => v.Open(SettingsPages.Connection, HoursEditor.Card);
+            return v.RowOf(QuietSwitch.Name, go, () => QuietSwitch.On(v.Host) ? QuietSwitch.When(v.Host) : "已关闭", () => null, null, QuietSwitch.Section);
         }
 
         /// <summary>

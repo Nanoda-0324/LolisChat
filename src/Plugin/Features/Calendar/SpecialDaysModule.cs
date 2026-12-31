@@ -5,10 +5,12 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using LolisChat.Core;
+using LolisChat.Features.Bond;
 using LolisChat.Features.Calendar;
 using LolisChat.Features.Companion;
 using LolisChat.Features.Life;
 using LolisChat.Kernel;
+using LolisChat.Kernel.Budget;
 using LolisChat.Kernel.Journal;
 using LolisChat.Kernel.Muse;
 using LolisChat.Kernel.Time;
@@ -27,7 +29,7 @@ namespace LolisChat.Plugin
     /// </summary>
     internal sealed class SpecialDaysModule : ILolisModule
     {
-        private const string Tag = "days";
+        internal const string Tag = "days";
         private const double AgainMinutes = 5;
         private readonly object _sync = new object();
         private LolisChatPlugin _host = null!;
@@ -118,6 +120,23 @@ namespace LolisChat.Plugin
             }
         }
 
+        /// <summary>今天的祝贺还没说、也还会来说：过节到手的装扮并进那句里，先别另说。状态读不到时也等着，免得说成两回。</summary>
+        public bool GreetComing
+        {
+            get
+            {
+                if (!Greets) return false;
+                var now = _k.Clock.Now;
+                var today = Today(now);   // 要问界面线程，不能拿着锁问
+                bool coming = today.Count > 0;
+                Read(s => coming = DayBook.Coming(s, today, now));
+                return coming;
+            }
+        }
+
+        /// <summary>过节会不会自己来说话：开关开着，也不是「被动应答」。</summary>
+        public bool Greets => Cfg.Greet && !_k.World.Current.OnlyAsked;
+
         private void Tick()
         {
             try
@@ -141,7 +160,7 @@ namespace LolisChat.Plugin
                     due = DayBook.Due(s, today, now);
                     return met;
                 });
-                if (due != null && !_offered && !w.OnlyAsked && Later.Due(_again, now, AgainMinutes) && w.InCharge && _host.ModelReady) Offer(due, now.Date);
+                if (due != null && !_offered && !w.OnlyAsked && Later.Due(_again, now, AgainMinutes) && w.InCharge && (_host.ModelReady || due.Id == SpecialDays.NewYear)) Offer(due, now.Date);
             }
             catch (Exception ex) { Log.Write("特殊日子出错：" + ex.Message); }
         }
@@ -173,31 +192,56 @@ namespace LolisChat.Plugin
             string key = DayBook.Key(day.Id, date);
             string? text = null, mood = null, state = null;
             bool missed = false;
+            int savedCount = 0;
+            IReadOnlyList<LookItem> gifts = Array.Empty<LookItem>();   // 这句里一起提的、刚到手的装扮
             Read(s =>
             {
-                (text, mood) = (DayBook.Mark(s, key).Line, DayBook.Mark(s, key).Mood);
+                var m = DayBook.Mark(s, key);
+                (text, mood) = (m.Line, m.Mood);
+                if (text != null && m.Gifts is { } ids)
+                {
+                    savedCount = ids.Count;
+                    gifts = ids.Select(Looks.Find).OfType<LookItem>().ToList();
+                }
                 missed = day.Id == SpecialDays.NewYear && s.Night is { Invited: true, Blessed: false } n && n.Year == date.Year;
             });
+            bool Available() => gifts.Count == 0 || _host.Stars is { On: true } shop && gifts.All(l => shop.Owned.Contains(l.Id));
+            // 装扮和祝贺分开存。旧稿所说的装扮已不可用，就不能原样重放。
+            if (savedCount != gifts.Count || !Available()) { text = null; gifts = Array.Empty<LookItem>(); }
             if (text == null)
             {
-                bool photos = Cfg.Banner && Photos(date).Count > 0;
-                var r = await _k.Muse.AskAsync(new MuseRequest(Tag, SpecialDays.Instruction(day, photos, missed)) { RecentChat = 2, MaxTokens = 300 }, ct).ConfigureAwait(false);
-                bool ok = r.Ok && !r.Silent && !string.IsNullOrWhiteSpace(r.Text);
+                bool photos = Cfg.Banner && Photos(date).Count > 0, ok = false;
+                MuseReply r = new MuseReply { Skipped = true, Error = "没接模型" };
+                if (_host.ModelReady)
+                {
+                    gifts = _host.Stars?.Unsaid() ?? gifts;   // 该送的先送到再写：不然祝贺说完了才到手，又得说一回
+                    string also = gifts.Count > 0 ? QuestPrompts.GiftsInGreeting(_host.Stars!.DaysOf(gifts, forHer: true), gifts) : "";
+                    r = await _k.Muse.AskAsync(new MuseRequest(Tag, SpecialDays.Instruction(day, photos, missed, also)) { RecentChat = 2, MaxTokens = 300, Matter = Matter.Always }, ct).ConfigureAwait(false);
+                    ok = r.Ok && !r.Silent && !string.IsNullOrWhiteSpace(r.Text);
+                }
+                string? ready = null;
                 Write(s =>
                 {
                     var m = DayBook.Mark(s, key);
-                    if (ok) DayBook.Wrote(m, r.Text.Trim(), r.Mood);
+                    if (ok) DayBook.Wrote(m, r.Text.Trim(), r.Mood, gifts.Select(l => l.Id).ToList());
                     else DayBook.Failed(m, r.Tried, _k.Clock.Now);
+                    // 元旦这句是补昨晚的，不能就这么算了：没接模型、线路歇着，或者试了两回都没写成，说现成的
+                    if (!ok && day.Id == SpecialDays.NewYear && !ct.IsCancellationRequested && (!r.Tried || m.Tries >= 2)) DayBook.Wrote(m, ready = NewYearLines.Pick(NewYearLines.NextDay), "撇头");
                     return true;
                 });
+                if (ready != null) (r, ok, gifts) = (new MuseReply { Ok = true, Text = ready, Mood = "撇头" }, true, Array.Empty<LookItem>());   // 现成的没提装扮
                 if (!ok) { SpeakLog.Write($"{Name}：「{day.Name}」的祝贺没写成（{r.Error ?? "没出声"}），过半小时再看"); return null; }
                 (text, mood, state) = (r.Text.Trim(), r.Mood, r.StateLine);
             }
             string line = text;
             return new SpokenLine(line)
             {
-                Mood = mood, Tag = Tag, HistoryStub = SpecialDays.Stub(day), HistoryState = state,
-                Receipt = new QuietReceipt(_host, Name, line, _ => WhyNot(date), () => Said(day, date, line)),
+                Mood = mood, Tag = Tag, HistoryStub = SpecialDays.Stub(day, gifts.Count > 0 ? QuestPrompts.GiftsSaid(gifts) : null), HistoryState = state,
+                Receipt = new QuietReceipt(_host, Name, line, _ => WhyNot(date) ?? (Available() ? null : "装扮已不可用"), () =>
+                {
+                    if (gifts.Count > 0) _host.Stars?.Mentioned(gifts);   // 先划掉再记祝贺：倒过来的话，中间那一下会被当成「不会再祝贺了」另说一回
+                    Said(day, date, line);
+                }),
             };
         }
 

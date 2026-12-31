@@ -194,7 +194,7 @@ internal static partial class Program
     {
         Console.WriteLine("[主动搭话·线路歇着] 先不挑话头，定点那句欠着");
         var t = new DateTime(2026, 12, 23, 23, 0, 0);
-        var cfg = new ProactiveConfig { ScheduledTime = "23:00", ProactiveMinGapMinutes = 0, QuietFrom = 0, QuietTo = 0, JitterMinutes = 0, IdleMinutes = 30, Drive = { Mode = "off" } };
+        var cfg = new ProactiveConfig { ScheduledTime = "23:00", ProactiveMinGapMinutes = 0, JitterMinutes = 0, IdleMinutes = 30, Drive = { Mode = "off" } };
         var s = new ProactiveScheduler(new ProactiveState(), t.AddHours(-3));
         var rest = new ProactiveEnv { IsActiveApi = true, PetState = "Nomal", LineResting = "线路不通，23:05 再试" };
         var d = s.Check(cfg, t, rest);

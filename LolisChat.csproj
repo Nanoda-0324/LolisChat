@@ -13,7 +13,7 @@
       版本号只在这里改：dll 的版本、设置「关于 LolisChat」、启动日志、诊断报告都从这里读。
       mod/info.lps 的 ver 要跟着改（2.0.0 写成 20000），CHANGELOG.md 最上面一节也是这个版本——测试会对这三处。
     -->
-    <Version>2.0.0</Version>
+    <Version>2.1.0</Version>
     <Product>LolisChat</Product>
     <Company>Nanoda</Company>
     <Authors>Nanoda</Authors>

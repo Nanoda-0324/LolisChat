@@ -19,7 +19,7 @@ namespace LolisChat.Plugin
             }
             if (line.ImagePath != null) _host.SayWithImage(line.Text, line.ImagePath, line.Mood);
             else if (line.Card is var (title, preview, file)) _host.SayWithCard(line.Text, title, preview, file, line.Mood);
-            else _host.Speech.Say(line.Text, line.Mood, line.Receipt == null ? null : new Kept(_host, line, state), line.Murmur, line.Again);
+            else _host.Speech.Say(line.Text, line.Mood, line.Receipt == null ? _host.DeskPics?.Follow(line.Pic) : new Kept(_host, line, state), line.Murmur, line.Again);
             return SpeakResult.Ok;
         }
 

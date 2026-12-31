@@ -53,6 +53,9 @@ namespace LolisChat.Kernel.Muse
         /// <summary>他点了、正等着结果的（设置页「她帮你写」这类）：线路歇着时也照发一次。默认是她自己发起的，歇着就不发。</summary>
         public bool ByUser { get; init; }
 
+        /// <summary>这是哪一类事：分时段设置按类停用（见 <see cref="SpendHours"/>）。没写就当成找他说话。</summary>
+        public Matter Matter { get; init; } = Matter.Talk;
+
         /// <summary>
         /// 办事用：自己写好的整段规矩（system）。设了它就不加「交回什么样子」和表情的规矩，指令原样放、回复原样给
         /// （不拆表情、不去引号、不认「不出声」）。WithPersona 时接在人设后面。见 <see cref="Errand"/>。
@@ -63,8 +66,8 @@ namespace LolisChat.Kernel.Muse
         /// 她替自己办一件事（挑活、构思、给研究做功课）：这类请求的提示词各有写法，交给模型的样子由调用方定。
         /// 照样走灵感服务（记账、过预算、不开思考），默认不带人设、实况、聊天。
         /// </summary>
-        public static MuseRequest Errand(string purpose, string system, string instruction, int maxTokens, bool withPersona = false, bool byUser = false) =>
-            new MuseRequest(purpose, instruction) { System = system, WithPersona = withPersona, WithState = false, AllowMood = false, MaxTokens = maxTokens, ByUser = byUser };
+        public static MuseRequest Errand(string purpose, string system, string instruction, int maxTokens, bool withPersona = false, bool byUser = false, Matter matter = Matter.Talk) =>
+            new MuseRequest(purpose, instruction) { System = system, WithPersona = withPersona, WithState = false, AllowMood = false, MaxTokens = maxTokens, ByUser = byUser, Matter = matter };
     }
 
     /// <summary>旁路请求的结果。</summary>
@@ -80,7 +83,7 @@ namespace LolisChat.Kernel.Muse
         /// <summary>没成的原因（预算到了、接口出错）。</summary>
         public string? Error { get; init; }
         public bool OverBudget { get; init; }
-        /// <summary>没真的试成，不算失败：线路在歇、没连上、被取消。数失败次数的地方别把它算进去，过一会儿再来。</summary>
+        /// <summary>没真的试成，不算失败：线路在歇、时段内停用、没连上、被取消。数失败次数的地方别把它算进去，过一会儿再来。</summary>
         public bool Skipped { get; init; }
         // 退出仍退本地预算，但已经发走的请求不能据此认定可以重发。
         internal bool CancelledAfterSend { get; init; }
@@ -131,9 +134,11 @@ namespace LolisChat.Kernel.Muse
         private readonly Func<MuseRequest, MuseContext> _context;
         private readonly MuseVoiceRules _voice;
         private readonly ILog _log;
+        private readonly SpendHours? _hours;
 
-        public MuseService(IChatModel model, BudgetBook budget, Func<MuseRequest, MuseContext> context, MuseVoiceRules? voice = null, ILog? log = null)
+        public MuseService(IChatModel model, BudgetBook budget, Func<MuseRequest, MuseContext> context, MuseVoiceRules? voice = null, ILog? log = null, SpendHours? hours = null)
         {
+            _hours = hours;
             _model = model;
             _budget = budget;
             _context = context;
@@ -146,6 +151,9 @@ namespace LolisChat.Kernel.Muse
         /// <summary>线路都不通、正在歇着：一句「几点再试」；能问是 null。一天只做一次的事（做梦、写日记）先看它，别把今天那次白用了。</summary>
         public string? Resting => _model.Resting;
 
+        /// <summary>这一类事现在能不能问：线路在歇、或者分时段设置里停用着，是一句为什么；能问是 null。占名额、记「今天做过了」之前先看它。</summary>
+        public string? RestingFor(Matter matter) => _model.Resting ?? _hours?.Wait(matter);
+
         /// <summary>收尾：正在等的请求马上取消（不扣预算），之后再问一律不发。</summary>
         public void Stop()
         {
@@ -157,7 +165,7 @@ namespace LolisChat.Kernel.Muse
         {
             if (_stop.IsCancellationRequested) return new MuseReply { Ok = false, Skipped = true, Error = "在收尾，不问了" };
             // 放在占次数、拼实况前面：歇着就什么都别动
-            if (!req.ByUser && _model.Resting is string rest) return new MuseReply { Ok = false, Skipped = true, Error = rest };
+            if (!req.ByUser && RestingFor(req.Matter) is string rest) return new MuseReply { Ok = false, Skipped = true, Error = rest };
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, _stop.Token);
             ct = linked.Token;
             if (!_budget.TryUse(req.Cost, req.Purpose, out string? why, out string day))

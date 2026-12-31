@@ -94,10 +94,11 @@ namespace LolisChat.Plugin
             _page.Children.Clear();
             if (shelf.Count == 0)
             {
-                var none = SettingsTheme.Small(_host.Pics?.Ready == false ? "表情没读出来，过一会儿再打开。" : "还没有。去 VPet 的图库里解锁几张就有了。");
+                var none = SettingsTheme.Small(_host.Pics?.Ready == false ? "表情读取失败，请稍后重新打开。" : "暂无图片。可在 VPet 图库中解锁，或自行添加。");
                 none.TextWrapping = TextWrapping.Wrap;
                 none.Margin = new Thickness(0, 0, 8, 8);
                 _page.Children.Add(none);
+                _page.Children.Add(AddMine());
                 return;
             }
             var fresh = new List<(Border, ShelfPhoto)>();
@@ -115,9 +116,25 @@ namespace LolisChat.Plugin
             if (faves.Count > 0) Section("收藏", faves.Select(Again));
             if (used.Count > 0) Section("最近发过", used.Select(p => Again(p!)));
             Section(_unsaved ? "全部（刚才没收藏上，再试一次）" : faves.Count > 0 ? "全部" : "全部（右键可以收藏）", shelf.Select(s => _tiles[s.pic.Name]));
+            _page.Children.Add(AddMine());
             if (fresh.Count == 0) return;
             _loading ??= new CancellationTokenSource();
             PhotoThumbs.Load(fresh, (int)(Tile * 2), _loading.Token);
+        }
+
+        /// <summary>打开他自己加图的文件夹；放好了再打开这里就有。</summary>
+        private Button AddMine()
+        {
+            var add = SettingsTheme.LinkButton("＋ 添加图片");
+            add.HorizontalAlignment = HorizontalAlignment.Left;
+            add.Margin = new Thickness(0, 0, 0, 8);
+            add.Click += (_, _) =>
+            {
+                Hide();
+                try { ChatPicModule.OpenMine(); }
+                catch (Exception ex) { Log.Write("表情：文件夹没打开 " + ex.Message); }
+            };
+            return add;
         }
 
         /// <summary>同一张再摆一格：图解出来了一起贴上。</summary>

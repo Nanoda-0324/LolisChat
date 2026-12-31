@@ -22,12 +22,19 @@ namespace LolisChat.Features.Companion
         public bool Busy { get; init; }
         /// <summary>VPet 选的聊天接口是 LolisChat。</summary>
         public bool InCharge { get; init; } = true;
-        /// <summary>安静时段（或者他让她安静一会儿）：心气不算被冷落。</summary>
+        /// <summary>安静时段（或者他让她安静一会儿、分时段设置停用了主动搭话）：心气不算被冷落。</summary>
         public bool Quiet { get; init; }
+        /// <summary>在安静时段里（一句为什么）；不在是 null。和上面那个分开：他让她安静一会儿不算这个。</summary>
+        public string? QuietRest { get; init; }
+        /// <summary>跨年夜陪他熬着：安静时段照样来说话，深夜话也不变少。</summary>
+        public bool ChatsLate { get; init; }
         /// <summary>他让她安静一会儿，到几点；没有是 null。</summary>
         public DateTime? HushUntil { get; init; }
         /// <summary>线路都不通、正在歇着：一句「几点再试」（先不主动开口）；能发请求是 null。</summary>
         public string? LineResting { get; init; }
+        /// <summary>分时段设置里这会儿停用主动搭话、停用自言自语：一句为什么；能说是 null。</summary>
+        public string? TalkRest { get; init; }
+        public string? MutterRest { get; init; }
         /// <summary>别的模块挂的开口欲倍率乘起来（放歌之类；1 = 不影响）。</summary>
         public double ExtraRate { get; init; } = 1;
         /// <summary>他正在写代码、「陪写代码」开着；不然是 null。</summary>
@@ -80,7 +87,7 @@ namespace LolisChat.Features.Companion
         private string? _lastWord;
         private bool _driveWasOff;
         private volatile bool _unseen;
-        private volatile bool _quiet;
+        private volatile bool _quiet, _late;
         private volatile bool _sleeping;
 
         public CompanionLoop(ProactiveScheduler scheduler, SpeakDrive drive, Morale morale, Func<ProactiveConfig> config, Func<double>? rand = null)
@@ -127,6 +134,7 @@ namespace LolisChat.Features.Companion
             _now = i.Now;
             _extraRate = i.ExtraRate;
             _quiet = i.Quiet;
+            _late = i.ChatsLate;
             _sleeping = i.PetState == "Sleep";
             bool wasAway = _away;
             _away = i.Away;
@@ -136,7 +144,7 @@ namespace LolisChat.Features.Companion
 
             // 心气跟开口欲开不开无关，每拍都走（他好几个小时不说话就往下掉；安静时段、安静一会儿不算冷落；夜里睡着时慢慢缓回来）
             Morale.Style = MoraleStyle.Normalize(cfg.Morale.LowStyle);
-            if (cfg.Morale.Enabled) Morale.Step(i.Now, cfg.Morale, i.Quiet, _away, _feel, nightSleep: _sleeping && cfg.InQuietHours(i.Now),
+            if (cfg.Morale.Enabled) Morale.Step(i.Now, cfg.Morale, i.Quiet, _away, _feel, nightSleep: _sleeping && i.QuietRest != null,
                 reachable: i.InCharge && !i.Fullscreen && !_sleeping && i.PetState != "Travel", asleep: _sleeping, minds: cfg.Minds);   // 「安静一会儿」不算夜里，所以不看 i.Quiet
             string word = Morale.Word(cfg.Morale) ?? "平常";
             if (word != _lastWord)
@@ -171,7 +179,7 @@ namespace LolisChat.Features.Companion
                 }
             }
 
-            var env = new ProactiveEnv { Busy = i.Busy, IsActiveApi = i.InCharge, PetState = i.PetState, LineResting = i.LineResting, DriveWants = wants, Coding = i.Coding };
+            var env = new ProactiveEnv { Busy = i.Busy, IsActiveApi = i.InCharge, PetState = i.PetState, LineResting = i.LineResting, TalkRest = i.TalkRest, MutterRest = i.MutterRest, DriveWants = wants, Coding = i.Coding, QuietRest = i.ChatsLate ? null : i.QuietRest };
             if (wants)
             {
                 r.MonologueChance = Monologue.Chance(Morale.Value, cfg.Monologue, _away);
@@ -270,7 +278,7 @@ namespace LolisChat.Features.Companion
             var c = _cfg().Drive;
             double r = 1;
             int h = _now.Hour;
-            if (h >= 22 || h < 7) r *= c.NightRate;
+            if ((h >= 22 || h < 7) && !_late) r *= c.NightRate;
             if (_away) r *= c.AwayRate;
             if (_feel >= 0.8) r *= c.HighMoodRate;
             else if (_feel >= 0 && _feel < 0.4) r *= c.LowMoodRate;

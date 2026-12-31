@@ -56,8 +56,8 @@ namespace LolisChat.Plugin
             _k.Voice.Offer(new Utterance("主动搭话", async ct =>
             {
                 _host.ReloadConfig();
-                // 线路都不通、还在歇着：什么都别动（次数、只给一次的实况），等通了再说
-                if (_k.Muse.Resting is string rest) { SpeakLog.Write("主动搭话：" + rest); return null; }
+                // 线路都不通、还在歇着，或者正好进了停用主动搭话的时段：什么都别动（次数、只给一次的实况），过后再说。定点那句是他定的，不看时段
+                if (_k.Muse.RestingFor(scheduled != null ? Matter.Always : Matter.Talk) is string rest) { SpeakLog.Write("主动搭话：" + rest); return null; }
                 // 她自己开口要过花费账房的「主动开口」次数（他找她聊不算）。先占额度再拼实况：拼实况会用掉一次性的片段（刚写的游记这类），被拦下就白用了
                 if (!_k.Budget.TryUse(CostKind.Proactive, "主动搭话", out string? over, out string day)) { SpeakLog.Write("主动搭话：" + over); return null; }
                 string reply;
@@ -82,7 +82,7 @@ namespace LolisChat.Plugin
                 string text = reply.Trim();
                 return new SpokenLine(text)
                 {
-                    Mood = _host.Agent.LastMood, Tag = tag, Murmur = dreaming,
+                    Mood = _host.Agent.LastMood, Pic = _host.Agent.LastPic, Tag = tag, Murmur = dreaming,
                     Settle = said =>
                     {
                         _host.Agent.Settle(receipt, said);

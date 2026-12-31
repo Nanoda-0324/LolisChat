@@ -109,9 +109,9 @@ internal static partial class Program
         Check(b.DailyDue(start.AddDays(3), cfg), "快一年再校正，不锁住未做过的那天");
         Done(start.AddDays(3));
         Check(b.State.Streak == 4, "校正后接上已有的连续天数");
-        var leap = new DateTime(2028, 2, 29, 4, 0, 0);
+        var leap = new DateTime(2028, 2, 29, 0, 0, 0);
         Done(leap.AddDays(-1));
-        Check(!b.DailyDue(leap.AddMinutes(-1), cfg) && b.DailyDue(leap, cfg), "闰日凌晨四点换日");
+        Check(!b.DailyDue(leap.AddMinutes(-1), cfg) && b.DailyDue(leap, cfg), "闰日零点换日");
     }
 
     private static void FixShowcaseRetry()

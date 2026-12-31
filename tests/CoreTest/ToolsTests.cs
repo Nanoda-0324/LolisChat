@@ -191,12 +191,17 @@ internal static partial class Program
                 Content = new StringContent("{\"choices\":[{\"message\":{\"content\":\"一张红色报错弹窗\"}}],\"usage\":{\"prompt_tokens\":900,\"completion_tokens\":12}}"),
             });
             var cfg = new LolisConfig { ApiKey = "sk-test", ApiBaseUrl = "https://api.example" };
+            cfg.Profile = "聊天";
             string ledgerDir = Path.Combine(dir, "usage");
-            var see = new LolisChat.Features.Abilities.SeeImageTool(new HttpClient(hv), () => cfg, () => new LolisChat.Features.Abilities.VisionConfig(), () => dir, new UsageLedger(ledgerDir));
+            var see = new LolisChat.Features.Abilities.SeeImageTool(new HttpClient(hv), () => cfg, () => new LolisChat.Features.Abilities.VisionConfig(), () => dir, new UsageLedger(ledgerDir)
+            {
+                Prices = _ => new ModelProfile { BaseUrl = cfg.ApiBaseUrl, PriceMiss = 3, Currency = "USD" }
+            });
             r = await see.ExecuteAsync(Args("{\"path\":\"a.png\",\"question\":\"写了啥\"}"), CancellationToken.None);
             var sent = JsonNode.Parse(hv.Bodies[0]);
             Check(r.Contains("一张红色报错弹窗") && r.StartsWith("图片：a.png"), "看图返回描述");
             var book = new LolisChat.Features.Abilities.UsageBook(new[] { ledgerDir }, new LolisChat.Features.Abilities.Pricing(null, 7));
+            Check(book.Load(DateTime.Now).Single() is { At: "https://api.example", Then.PriceMiss: 3 }, "跟档案走的看图请求保留来源和当时价格");
             Check(book.Report("today", DateTime.Now).Contains("看图 1 次"), "看图也记账，来源标「看图」");
             Check(hv.Seen[0].RequestUri.ToString() == "https://api.example/chat/completions" && sent["model"].GetValue<string>() == "deepseek-flash"
                 && sent["messages"][0]["content"][1]["image_url"]["url"].GetValue<string>().StartsWith("data:image/png;base64,iVBORw")

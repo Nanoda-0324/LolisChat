@@ -121,6 +121,8 @@ namespace LolisChat.Plugin
         internal PackModule Packs { get; set; }
         /// <summary>聊天里的表情图（没起来是 null）。</summary>
         internal ChatPicModule Pics { get; set; }
+        /// <summary>桌面上的表情（没起来是 null）。</summary>
+        internal DeskPicModule DeskPics { get; set; }
         /// <summary>星糖的账、换一件、节日专属（星糖模块；没起来是 null）。</summary>
         internal StarModule Stars { get; set; }
         /// <summary>摸头时冒哪种小图案（<see cref="LolisChat.Features.Bond.Looks"/> 的 Id）；null = 原来的爱心。</summary>
@@ -145,8 +147,12 @@ namespace LolisChat.Plugin
         }
         /// <summary>设置页里那行小委托状态（委托模块挂）。</summary>
         internal Func<string> QuestStatus { get; set; }
+        /// <summary>给他一张写好了的小纸条（委托模块挂）：由来、内容；小纸条关着、没给出去返回 false。任意线程。</summary>
+        internal Func<string, string, bool> GiveNote { get; set; }
         /// <summary>在她头顶冒一团爱心（表现模块挂）：参数是颗数。任意线程。</summary>
         internal Action<int> Celebrate { get; set; }
+        /// <summary>在她身边放一场烟花，十五秒上下（表现模块挂；和 <see cref="Celebrate"/> 一个开关，全屏时不放）。任意线程。</summary>
+        internal Action Fireworks { get; set; }
         /// <summary>在她身边飘一行字（表现模块挂，飘字关了就不飘）：文字、是不是往上（好事）。任意线程。</summary>
         internal Action<string, bool> Float { get; set; }
         /// <summary>
@@ -189,7 +195,7 @@ namespace LolisChat.Plugin
         internal List<string> StartedModules => _started.ConvertAll(m => m.Name);
         private string ConfigPath => DataFile("config.json");
 
-        public LolisChatPlugin(IMainWindow mainwin) : base(mainwin) { }
+        public LolisChatPlugin(IMainWindow mainwin) : base(mainwin) => OwnHarmony.Ready();
 
         /// <summary>模块清单。顺序 = 启动顺序 = 实况片段的排列顺序；退出时逆序释放。</summary>
         private static List<ILolisModule> CreateModules() => new List<ILolisModule>
@@ -249,12 +255,13 @@ namespace LolisChat.Plugin
             new CodemateModule(),   // 陪写代码（默认关；要在场景感知后面：用它采的前台）
             new PlayModule(),       // 小游戏：她来叫他玩时要看「上次说话」和「在不在写代码」（在陪写代码后面）
             new WeatherModule(),
-            new BedtimeModule(),    // 睡觉前：躺下之前揉揉眼睛
+            new BedtimeModule(),    // 睡觉前：躺下之前打个哈欠
             new AsleepModule(),     // 睡着时：叫她玩、派活、用玩具都回绝
             new BodyLanguageModule(),   // 身体语言：闲着时按心气做动作、摸她送礼时的反应
             new BodyCueModule(),   // 有事时做个动作：他回来了、干完活、查东西……
             new ValueFloatModule(),   // 数值飘字：画在表现模块那一层上
             new ChatPicModule(),       // 表情图：聊天时偶尔带一张
+            new DeskPicModule(),       // 桌面表情：在她头边冒一张（默认关；要在表情图后面：图从它那里拿）
             new ShowModule(),   // 最后：等心气、开活这些都挂好了再订
         };
 
@@ -313,6 +320,7 @@ namespace LolisChat.Plugin
                 }
                 catch (Exception ex) { Log.Write("模型档案初始化失败：" + ex.Message); }
                 _ledger.Profile = () => Config?.Profile;
+                _ledger.Prices = name => Models().Find(name);
                 Memory = new MemoryStore(DataFile("memory.json"));
                 Memory.Load();
                 ApplyMemoryPatch();
@@ -362,7 +370,7 @@ namespace LolisChat.Plugin
                 ModuleNames = modules.ConvertAll(m => m.Name);
                 modules.RemoveAll(m => !TryStep(m, "登记工具", () => { m.RegisterTools(tools); m.RegisterWorkTools(workTools); }));
 
-                _client = new DeepSeekClient(() => Config);
+                _client = new DeepSeekClient(() => Config) { Ledger = _ledger };
                 _promptAsm = new PromptAssembler(BuildSystemPrompt);
                 Agent = new AgentLoop(_client, tools, History, _promptAsm, _ledger, () => Config, Events) { ToolGate = new ToolGate(), ToolGuard = OwnTurnToolBudget };
                 ChatTools = tools;
@@ -372,7 +380,7 @@ namespace LolisChat.Plugin
                 WorkHistory.LoadOrEmpty();
                 var workArchive = new ChatArchive(ArchiveDir, "work");
                 WorkHistory.Trimmed = ms => ArchiveSafe(workArchive, ms, "工作台裁剪");
-                _workClient = new DeepSeekClient(() => Config.ForWork());
+                _workClient = new DeepSeekClient(() => Config.ForWork()) { Ledger = _ledger };
                 _workPromptAsm = new PromptAssembler(BuildWorkSystemPrompt);
                 WorkAgent = new AgentLoop(_workClient, workTools, WorkHistory, _workPromptAsm, _ledger, () => Config.ForWork(), WorkEvents) { KeepPartialOnCancel = true, Stream = true };
                 WorkToolCount = workTools.Tools.Count;

@@ -12,7 +12,7 @@ using LolisChat.Kernel.Settings;
 namespace LolisChat.Plugin
 {
     /// <summary>
-    /// 「关于 LolisChat」里的数从哪来：{节.项} 是他现在的设置，{=名字} 是写在程序里的规矩，登记在这里。
+    /// 「关于 LolisChat」里的数从哪来：{节.项} 是他现在的设置（{安静时段} 是那份档案现在的时间），{=名字} 是写在程序里的规矩，登记在这里。
     /// 新加一条规矩想写进说明：这里加一行，about.md 里用它的名字。
     /// </summary>
     internal static class AboutFacts
@@ -46,6 +46,12 @@ namespace LolisChat.Plugin
         public static string? Value(string hole, IEnumerable<(SectionDescriptor section, SettingDescriptor setting)> settings, Func<SectionDescriptor, object?> current)
         {
             if (hole.StartsWith('=')) return Fixed.GetValueOrDefault(hole.Substring(1));
+            if (hole == QuietHours)
+            {
+                var hours = settings.Select(x => x.section).FirstOrDefault(s => s.Type == typeof(HoursSettings));
+                if (hours == null || current(hours) is not HoursSettings h) return null;
+                return h.Enabled && h.Find(HourProfile.QuietId) is { Enabled: true } quiet ? quiet.When() : "已关闭";
+            }
             bool percent = hole.EndsWith('%');
             string path = percent ? hole[..^1] : hole;
             var (section, setting) = settings.FirstOrDefault(x => string.Equals(x.section.Key + "." + x.setting.Path, path, StringComparison.OrdinalIgnoreCase));
@@ -54,6 +60,9 @@ namespace LolisChat.Plugin
             if (percent) return Num(Convert.ToDouble(value, CultureInfo.InvariantCulture) * 100) + "%";
             return setting.Display(value).Split('（')[0];   // 选项的显示名后面跟着括号解释的，只要前面那截
         }
+
+        /// <summary>安静时段那份档案现在是几点到几点。</summary>
+        private const string QuietHours = "安静时段";
 
         private static string Num(double x) => Core.Num.Format($"{x:0.##}");
 

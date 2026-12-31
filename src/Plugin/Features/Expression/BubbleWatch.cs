@@ -97,9 +97,17 @@ namespace LolisChat.Plugin
             }));
         }
 
-        /// <summary>VPet 的气泡给现在这句打了几个字；认不出来（VPet 改了字段）是 null。</summary>
-        private static int? Typed(MessageBar bar) => (Sample?.GetValue(bar) as System.Text.StringBuilder)?.Length;
-        private static readonly System.Reflection.FieldInfo Sample = typeof(MessageBar).GetField("outputtextsample", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        /// <summary>
+        /// VPet 的气泡给现在这句打了几个字；认不出来（VPet 改了字段）是 null。
+        /// 别的 mod 换掉了打字的计时器（交流优化 2）时，它不记「打了几个字」，只从「还没打的字」里往外拿：看少了几个。
+        /// </summary>
+        private static int? Typed(MessageBar bar)
+        {
+            if (Sample?.GetValue(bar) is not System.Text.StringBuilder typed) return null;
+            return typed.Length == 0 && _opened != null && Left?.GetValue(bar) is List<char> left ? Math.Max(0, _opened.Say.Text.Length - left.Count) : typed.Length;
+        }
+        private static readonly System.Reflection.FieldInfo Sample = Field("outputtextsample"), Left = Field("outputtext");
+        private static System.Reflection.FieldInfo Field(string name) => typeof(MessageBar).GetField(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
 
         private static void Finish(Waiting w, bool shown)
         {
@@ -122,12 +130,12 @@ namespace LolisChat.Plugin
         {
             if (string.IsNullOrEmpty(text)) return false;
             if (BubbleHoldModule.OwnTyping?.Invoke(text) is bool own) return own;
-            return host.MW.Main.MsgBar is MessageBar { IsVisible: true } bar && bar.TText.Text.Length > 0 && text.StartsWith(bar.TText.Text, StringComparison.Ordinal)
+            return host.MW.Main.MsgBar is MessageBar { IsVisible: true } bar && !BubbleHoldModule.Covered(bar) && bar.TText.Text.Length > 0 && text.StartsWith(bar.TText.Text, StringComparison.Ordinal)
                 ? bar.TText.Text.Length < text.Length : null;
         }
 
         /// <summary>她身边有气泡（不管哪一句）。</summary>
-        public static bool Open(LolisChatPlugin host) => BubbleHoldModule.OwnOpen?.Invoke() == true || host.MW.Main.MsgBar is MessageBar { IsVisible: true };
+        public static bool Open(LolisChatPlugin host) => BubbleHoldModule.OwnOpen?.Invoke() == true || host.MW.Main.MsgBar is MessageBar { IsVisible: true } bar && !BubbleHoldModule.Covered(bar);
     }
 
     /// <summary>

@@ -36,7 +36,7 @@ namespace LolisChat.Plugin
                 Main.WorkingState.Sleep => "她在睡觉",
                 Main.WorkingState.Travel => "她在旅行",
                 Main.WorkingState.Work => $"她在忙「{DisplayName(MW.Main.NowWork)}」",
-                Main.WorkingState.Nomal => _host.Pose?.Staying != null ? "她正蹲着画圈" : null,   // 等她起来，别从地上直接拽去干活
+                Main.WorkingState.Nomal => _host.Pose?.Staying != null ? "她正蹲着" : null,   // 等她起来，别从地上直接拽去干活
                 _ => "她在忙别的",
             };
         }

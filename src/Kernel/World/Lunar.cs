@@ -27,6 +27,14 @@ namespace LolisChat.Kernel.World
         /// <summary>除夕：春节的前一天（腊月有时没有三十）。</summary>
         public static DateTime? NewYearsEve(int year) => SpringFestival(year)?.AddDays(-1);
 
+        /// <summary>清明（寿星公式）。</summary>
+        public static DateTime? Qingming(int year)
+        {
+            if (year < 2000 || year > 2099) return null;
+            int y = year % 100;
+            return new DateTime(year, 4, (int)(y * 0.2422 + 4.81) - y / 4);
+        }
+
         /// <summary>冬至（寿星公式，2021 年要减一天）。</summary>
         public static DateTime? Solstice(int year)
         {

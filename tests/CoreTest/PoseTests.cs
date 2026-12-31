@@ -11,10 +11,18 @@ internal static partial class Program
 {
     private static void StayTests()
     {
-        Console.WriteLine("[待着] 蹲着画圈：待多久、什么时候抬头、什么时候起来");
+        Console.WriteLine("[官方画面] 从 VPet 自带的画里挑出来的几段");
+        var cuts = OfficialCuts.Always.Concat(OfficialCuts.WithPack).ToList();
+        Check(cuts.All(c => c.Parts.Length > 0 && c.Parts.All(p => p.Order.All(i => i >= 0 && i < p.Whole)) && c.Parts.Sum(p => p.Order.Length == 0 ? p.Whole : p.Order.Length) is > 0 and <= 60), "取的张数都在原来那段里，一段不超过 60 张（再多 VPet 会缩小）");
+        Check(new CutPart("x", 3, 2, 0).Pick(new[] { "a", "b", "c" })!.SequenceEqual(new[] { "c", "a" }) && new CutPart("x", 3).Pick(new[] { "a", "b", "c" })!.Length == 3 && new CutPart("x", 4, 0).Pick(new[] { "a", "b", "c" }) == null, "照写的先后取；张数对不上（VPet 改过画）就不取");
+        var known = LolisChat.Core.MoodActions.All.Select(a => a.Graphs[0]).Concat(Stays.All.Select(x => x.Pose)).Concat(new[] { Poses.Sit, Poses.Hold(Poses.Sit) }).ToHashSet();
+        Check(cuts.All(c => known.Contains(c.Graph)), "每一段都有动作在用，而且排在后备的前面", string.Join("、", cuts.Select(c => c.Graph).Where(g => !known.Contains(g))));
+        Check(cuts.Where(c => c.Step != "Single").GroupBy(c => (c.Graph, c.Mood)).Where(g => !g.Key.Graph.EndsWith("hold")).All(g => g.Select(c => c.Step).Distinct().Count() == 3), "分段的，起手、循环、收尾都有");
+
+        Console.WriteLine("[待着] 低落时蹲着：待多久、什么时候抬头、什么时候起来");
         var t0 = new DateTime(2026, 12, 25, 15, 0, 0);
-        var stay = Stays.Of("drawcircle")!;
-        Check(Stays.Posing(stay.Pose) == stay && Stays.Of(stay.Pose) == null && Stays.Of("squat") == null && Stays.Of(null) == null, "名字对得上：整段的、待着的各认各的");
+        var stay = Stays.Of("squat")!;
+        Check(Stays.Posing(stay.Pose) == stay && Stays.Of(stay.Pose) == null && Stays.Of("yawning") == null && Stays.Of(null) == null, "名字对得上：整段的、待着的各认各的");
         Check(Stays.Minutes(true, 0) == 3 && Stays.Minutes(true, 1) == 8 && Stays.Minutes(false, 1) == 2, "自己闲着时待三到八分钟，说着话做的一两分钟");
         StayRun Down(double minutes = 5) { var r = new StayRun(stay, t0, minutes); r.Next(t0, false, false); return r; }
 

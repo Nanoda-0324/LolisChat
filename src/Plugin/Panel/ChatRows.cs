@@ -90,15 +90,26 @@ namespace LolisChat.Plugin
             return row;
         }
 
-        /// <summary>一句话，时刻写在旁边；她那会儿在做什么跟在时刻后面。above、below：上下多让几像素（话框上坐着、吊着东西）。pic：跟在话下面的表情图。</summary>
-        public static FrameworkElement Said(ChatLine line, Border bubble, double above = 0, double below = 0, FrameworkElement? pic = null)
+        /// <summary>一句话，时刻写在旁边；她那会儿在做什么跟在时刻后面。above、below：上下多让几像素（话框上坐着、吊着东西）。link、pic：跟在话下面的链接、表情图。</summary>
+        public static FrameworkElement Said(ChatLine line, Border bubble, double above = 0, double below = 0, FrameworkElement? pic = null, FrameworkElement? link = null)
         {
-            if (pic != null)
+            if (pic != null || link != null)
             {
-                pic.Margin = new Thickness(4, 0, 0, 10);
                 var said = Said(line, bubble, above, below);
-                said.Margin = new Thickness(0, above, 0, 6 + below);
-                return new StackPanel { HorizontalAlignment = HorizontalAlignment.Left, Children = { said, pic } };
+                said.Margin = new Thickness(0, above, 0, (link != null ? 3 : 6) + below);
+                var all = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left, Children = { said } };
+                if (link != null)
+                {
+                    link.HorizontalAlignment = HorizontalAlignment.Left;
+                    link.Margin = new Thickness(6, 0, 0, pic != null ? 6 : 12);
+                    all.Children.Add(link);
+                }
+                if (pic != null)
+                {
+                    pic.Margin = new Thickness(4, 0, 0, 10);
+                    all.Children.Add(pic);
+                }
+                return all;
             }
             bubble.Margin = new Thickness(0);
             var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = line.IsUser ? HorizontalAlignment.Right : HorizontalAlignment.Left, Margin = new Thickness(0, above, 0, 10 + below) };

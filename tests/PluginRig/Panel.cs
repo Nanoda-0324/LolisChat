@@ -150,7 +150,7 @@ internal static partial class Program
         // ---- 模型档案 ----
         TakeDid();
         await Ui(() => { GoPage("连接与花费"); Beside<TextBox>("价格/百万token").Text = "一块钱"; GoPage("陪伴"); });
-        Ok(await Ui(() => Asking && PageNow == "连接与花费" && Question.Contains("价格要填数字")), "模型档案存不成：不悄悄丢，问，带着原因");
+        Ok(await Ui(() => Asking && PageNow == "连接与花费" && Question.Contains("价格须填写数字")), "模型档案存不成：不悄悄丢，问，带着原因");
         await Ui(() => { Beside<TextBox>("价格/百万token").Text = "2"; Press("保存", (DependencyObject)Bar()); });
         Ok(await Ui(() => !Asking && PageNow == "陪伴") && File_("models.json").Contains("\"priceHit\": 2"), "…改好了点保存：存上，换页");
         await Ui(() => { GoPage("连接与花费"); Beside<TextBox>("价格/百万token").Text = "3"; GoPage("陪伴"); });
@@ -176,6 +176,7 @@ internal static partial class Program
         await Ui(() => { Beside<TextBox>("接口地址").Text = "不是网址"; GoPage("陪伴"); });
         await Ui(() => Press("不要了"));
         Ok(await Ui(() => PageNow == "陪伴"), "模型档案也能不要了");
+        await PanelHours(mod, Ok, File_);
         await PanelEasy(mod, Ok, File_);
         await Ui(() => _panel.Close());
         Console.WriteLine(_wrong == 0 ? "全部通过" : $"有 {_wrong} 条不对");

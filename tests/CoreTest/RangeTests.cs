@@ -41,7 +41,7 @@ internal static partial class Program
         var parts = new ISimPart[] { her, new QuestSim(new QuestConfig { Enabled = h.Ordinary }, seed + 1), new PlaySim(new PlayConfig(), h.Ordinary, true, () => her.Morale >= MoraleBand.NormalFrom, seed + 2), meter };
         for (int d = 0; d < 14; d++)
             if (h.On?.Invoke(d) != false)
-                DaySim.Run(first.AddDays(d), new DayScript { AtComputer = h.At, ChatsPerHour = h.Chats, ReplyChance = h.Reply, PraiseChance = h.Praise, TouchesPerHour = h.Touches, RestMinutes = 90, QuietAt = cfg.InQuietHours }, parts, seed * 100 + d);
+                DaySim.Run(first.AddDays(d), new DayScript { AtComputer = h.At, ChatsPerHour = h.Chats, ReplyChance = h.Reply, PraiseChance = h.Praise, TouchesPerHour = h.Touches, RestMinutes = 90, QuietAt = AtNight }, parts, seed * 100 + d);
         var days = book.Days.Select(x => MoraleHistory.Range(book, DateTime.Parse(x.Day))).ToList();
         double all = book.Days.Sum(x => x.Minutes.Values.Sum());
         double Part(Func<int, bool> at) => book.Days.Sum(x => x.Minutes.Where(m => at(m.Key)).Sum(m => m.Value)) / all;

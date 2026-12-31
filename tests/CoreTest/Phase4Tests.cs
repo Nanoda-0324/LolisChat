@@ -134,11 +134,11 @@ internal static partial class Program
         ProactiveConfig.Normalize(cfg);
         cfg.ScheduledTime = "";
         cfg.Drive.Mode = "on";
-        var quietScript = new DayScript { AtComputer = DayScript.AllDay, ChatsPerHour = 0.5, ReplyChance = 0.7, PetSleepFrom = 23, PetSleepTo = 8, QuietAt = cfg.InQuietHours };
+        var quietScript = new DayScript { AtComputer = DayScript.AllDay, ChatsPerHour = 0.5, ReplyChance = 0.7, PetSleepFrom = 23, PetSleepTo = 8, QuietAt = AtNight };
         var comp = DaySim.Run(day, quietScript, new ISimPart[] { new CompanionSim(cfg, 60, 15, day.AddHours(4), seed: 5) }, seed: 5);
         var talks = comp.Events.Where(e => e.Kind == "开口" || e.Kind == "嘀咕").ToList();
         Check(talks.Count > 0 && talks.Count < 80, $"开口欲打开、整天在电脑前：一天开口和嘀咕 {talks.Count} 次（有，但不离谱）");
-        Check(talks.All(e => !cfg.InQuietHours(e.At)), "安静时段里一句都不说");
+        Check(talks.All(e => !AtNight(e.At)), "安静时段里一句都不说");
         Check(comp.Count("他说话") > 0 && comp.Count("他回了") > 0, "他在电脑前也会自己找她说话、回她");
         var off = new ProactiveConfig();
         ProactiveConfig.Normalize(off);
@@ -149,7 +149,7 @@ internal static partial class Program
 
         // 小委托：今日委托 10 点后、他在才出；随口一句不超过每天上限
         var qcfg = new QuestConfig();
-        var quests = DaySim.Run(day, new DayScript { AtComputer = DayScript.Office, ChatsPerHour = 0, PetSleepFrom = 23, PetSleepTo = 8, QuietAt = cfg.InQuietHours }, new ISimPart[] { new QuestSim(qcfg, seed: 7) }, seed: 7);
+        var quests = DaySim.Run(day, new DayScript { AtComputer = DayScript.Office, ChatsPerHour = 0, PetSleepFrom = 23, PetSleepTo = 8, QuietAt = AtNight }, new ISimPart[] { new QuestSim(qcfg, seed: 7) }, seed: 7);
         var issued = quests.Events.Where(e => e.Kind == "委托").ToList();
         Check(issued.Count(e => e.Text.StartsWith("今日委托")) == 1 && issued.First(e => e.Text.StartsWith("今日委托")).At.Hour >= 10, "今日委托一天一个、10 点以后");
         Check(issued.Count(e => e.Text.StartsWith("随口一句")) <= qcfg.QuickMaxPerDay, "随口一句不超过每天上限");

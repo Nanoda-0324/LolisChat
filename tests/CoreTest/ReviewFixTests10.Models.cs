@@ -90,7 +90,7 @@ internal static partial class Program
         string panel = File.ReadAllText(Path.Combine(RepoRoot(), "src/Plugin/Settings/ModelPanel.cs"));
         string form = panel[panel.IndexOf("private ModelProfile FromForm", StringComparison.Ordinal)..panel.IndexOf("private bool SaveProfile", StringComparison.Ordinal)];
         Check(form.Contains("ApiKey = KeyForRequest()") && form.Contains("if (_key.Password.Length > 0 && p.ApiKey.Length == 0)") &&
-            panel.Contains("_key.Password.Length > 0 ? _key.Password.Trim() : _models.Find(_editing)?.ApiKey"),
+            panel.Contains("_key.Password.Length > 0 ? _key.Password.Trim() : NeedsNewKey ? \"\" : _models.Find(_editing)?.ApiKey"),
             "模型档案：留空沿用，纯空白不能当成删除已存密钥");
     }
 
@@ -119,8 +119,8 @@ internal static partial class Program
     private static void FixPresetDraft()
     {
         string panel = File.ReadAllText(Path.Combine(RepoRoot(), "src/Plugin/Settings/ModelPanel.cs"));
-        string apply = panel[panel.IndexOf("private void ApplySelectedPreset", StringComparison.Ordinal)..panel.IndexOf("var target = applied.Profile", StringComparison.Ordinal)];
-        Check(apply.Contains("if (_key.Password.Length > 0)") && apply.Contains("密钥还没存") && apply[apply.IndexOf("密钥还没存", StringComparison.Ordinal)..].Contains("return;"),
+        string apply = panel[panel.IndexOf("private void ApplySelectedPreset", StringComparison.Ordinal)..panel.IndexOf("var target = ModelPresets.ApplyPreset", StringComparison.Ordinal)];
+        Check(apply.Contains("if (_key.Password.Length > 0 && _key.Password != _appliedPreset?.PlaceholderKey)") && apply.Contains("密钥尚未保存") && apply[apply.IndexOf("密钥尚未保存", StringComparison.Ordinal)..].Contains("return;"),
             "选预设：先填的密钥没有存过，不套用新地址，不清输入");
     }
 }

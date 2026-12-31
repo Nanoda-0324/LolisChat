@@ -12,6 +12,7 @@ using System.Windows.Media;
 using LolisChat.Core;
 using LolisChat.Features.Life;
 using LolisChat.Kernel;
+using LolisChat.Kernel.Budget;
 using LolisChat.Kernel.Time;
 using LolisChat.Kernel.Journal;
 using LolisChat.Kernel.Muse;
@@ -60,7 +61,7 @@ namespace LolisChat.Plugin
             lock (_sync) due = _state.TryReload() ? Recap.Due(_k.Clock.Now, Cfg, _state.Value) : null;   // 写到哪了暂时读不到：先不写
             if (due == null || !Later.Due(_notBefore, _k.Clock.Now, LaterMinutes) || !_k.World.Current.CanSee || _host.Days?.CardsWait == true) return;
             if (Written(due)) { Done(due); Log.Write($"回顾：{due.Name}早写好了，只是进度没存上，这次补记"); return; }
-            if (Cfg.Letter && _k.Muse.Resting != null) return;   // 写过一次就不再请她：线路歇着时先不写，等通了
+            if (Cfg.Letter && _k.Muse.RestingFor(Matter.Write) != null) return;   // 写过一次就不再请她：线路歇着、时段内停用时先不写，过后再来
             if (Interlocked.Exchange(ref _running, 1) == 1) return;
             _ = Task.Run(async () =>
             {
@@ -114,7 +115,7 @@ namespace LolisChat.Plugin
                 var diaries = Recap.PickDiaries(Diaries(), p, p.IsYear ? 24 : 12);
                 var monthLines = p.IsYear ? MonthLines(p) : null;
                 var r = await _k.Muse.AskAsync(new MuseRequest("recap", Recap.Instruction(p, s, diaries, monthLines))
-                { Shape = MuseShape.Formatted, AllowMood = false, RecentChat = 0, MaxTokens = p.IsYear ? 900 : 600, ByUser = byUser }).ConfigureAwait(false);
+                { Shape = MuseShape.Formatted, AllowMood = false, RecentChat = 0, MaxTokens = p.IsYear ? 900 : 600, ByUser = byUser, Matter = Matter.Write }).ConfigureAwait(false);
                 if (r.Ok && !r.Silent && !string.IsNullOrWhiteSpace(r.Text)) (title, text) = Recap.Parse(r.Text, p);
                 else why = r.OverBudget ? "今天的预算用完了" : r.Error ?? "没出声";
                 if (string.IsNullOrWhiteSpace(text)) text = null;

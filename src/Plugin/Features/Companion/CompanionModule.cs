@@ -40,7 +40,7 @@ namespace LolisChat.Plugin
         private MoraleDaysRecorder? _moraleDays;
         private FeelingPress _press = null!;
         private bool _countsUnread;
-        private ProactiveConfig Cfg => _host.Settings.Proactive.Value;
+        private ProactiveConfig Cfg => _host.Settings.Proactive.Value.During(_k?.Hours.Here);
         private readonly Random _rand = new Random();
         private string? _lastReason;
         private DateTime _lastDriveSave = DateTime.MinValue, _lastDriveLog = DateTime.MinValue;
@@ -109,18 +109,20 @@ namespace LolisChat.Plugin
             _k.Heartbeat.Every("陪伴", CheckEvery, _ => Tick());
             _k.Console.Register("嘀咕", "嘀咕：马上让她自己嘀咕一句（走灵感服务和开口仲裁，花一个后台小请求）", _ =>
             {
+                if (_k.Muse.RestingFor(Matter.Mutter) is string rest) return "没让她说：" + rest;
                 OfferMonologue(_k.Clock.Now, 1);
                 return "交给开口仲裁了，几秒后看气泡和开口日志";
             });
             _k.Console.Register("搭话", "搭话：马上让她主动找你说一句（跑一整轮对话，花一次主动开口）", _ =>
             {
+                if (_k.Muse.RestingFor(Matter.Talk) is string rest) return "没让她说：" + rest;
                 OfferInitiative(new ProactiveDecision { Kind = ProactiveKind.Idle, IdleMinutes = Math.Max(0, (_k.Clock.Now - Scheduler.LastActivity).TotalMinutes) }, _k.Clock.Now);
                 return "交给开口仲裁了，跑完一轮对话后她会说出来";
             });
             var cfg = Cfg;
             Log.Write($"陪伴就绪：静默 {cfg.IdleMinutes} 分钟 + 抖动 0~{cfg.JitterMinutes}，冷却 {cfg.CooldownMinutes}，"
                 + $"每日上限 {(cfg.DailyCap > 0 ? cfg.DailyCap.ToString() : "不限")}，最小间隔 {cfg.ProactiveMinGapMinutes}，"
-                + $"安静 {cfg.QuietFrom}-{cfg.QuietTo} 点，定点 {(cfg.TryScheduled(out _, out _) ? cfg.ScheduledTime : "关")}"
+                + $"分时段设置 {_k.Hours.Status() ?? "关"}，定点 {(cfg.TryScheduled(out _, out _) ? cfg.ScheduledTime : "关")}"
                 + (cfg.Monologue.Enabled
                     ? $"；自言自语 心气{cfg.Monologue.LowMorale:0}/{cfg.Monologue.MidMorale:0}/{cfg.Monologue.HighMorale:0} → {cfg.Monologue.ChanceLow:P0}/{cfg.Monologue.ChanceMid:P0}/{cfg.Monologue.ChanceHigh:P0}，开口欲留 {cfg.Monologue.Keep:P0}，间隔 {cfg.Monologue.MinGapMinutes} 分钟"
                     : "；自言自语 关"));
@@ -226,11 +228,12 @@ namespace LolisChat.Plugin
             var w = _k.World.Current;
             double extra = 1;
             foreach (var f in _host.DriveRates) { try { extra *= f(Cfg.Drive); } catch { } }
+            string? talk = _k.Hours.Wait(Matter.Talk);
             var step = Loop.Tick(new CompanionInputs
             {
                 Now = now, Away = w.IsAway, IdleSeconds = w.IdleSeconds, Fullscreen = w.Fullscreen, Feeling = w.Feeling,
                 PetState = PetStateWord(w.Activity), Busy = _muttering || _host.Agent.Busy || _host.Play?.Playing == true || w.Trip?.Watching == true, InCharge = w.InCharge && _host.ModelReady,   // 还没填密钥：不去试，也不算今天说过
-                Quiet = !w.MayStart, HushUntil = w.HushUntil, LineResting = _k.Muse.Resting, ExtraRate = extra, Coding = w.Fullscreen ? null : _host.Codemate?.Now(now),   // 全屏打游戏时不去查前台是哪个程序
+                Quiet = !w.MayStart || talk != null, QuietRest = _k.Hours.Hush, ChatsLate = _host.ChatsLate(now), HushUntil = w.HushUntil, LineResting = _k.Muse.Resting, TalkRest = talk, MutterRest = _k.Hours.Wait(Matter.Mutter), ExtraRate = extra, Coding = w.Fullscreen ? null : _host.Codemate?.Now(now),   // 全屏打游戏时不去查前台是哪个程序
 
             });
             Narrate(step, now, w);
@@ -285,7 +288,7 @@ namespace LolisChat.Plugin
             {
                 _host.ReloadConfig();
                 // 有的模型关了思考也会先想几句，给小了话没说出来就用光了
-                var r = await _k.Muse.AskAsync(new MuseRequest(Monologue.TurnTag, prompt) { Shape = MuseShape.Mutter, WithState = coding == null, RecentChat = coding == null ? 8 : 0, MaxTokens = 400 }, ct).ConfigureAwait(false);
+                var r = await _k.Muse.AskAsync(new MuseRequest(Monologue.TurnTag, prompt) { Shape = MuseShape.Mutter, WithState = coding == null, RecentChat = coding == null ? 8 : 0, MaxTokens = 400, Matter = Matter.Mutter }, ct).ConfigureAwait(false);
                 if (!r.Ok) { SpeakLog.Write("自言自语调用失败：" + r.Error); return null; }
                 if (r.Silent) { SpeakLog.Write("自言自语：她没出声"); return null; }
                 SpeakLog.Write($"自言自语：想嘀咕「{Txt.Brief(r.Text, 40)}」" + avoid);

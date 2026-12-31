@@ -34,7 +34,9 @@ namespace LolisChat.Core
         private static readonly Regex Paren = new Regex(@"[（(]([^（）()\n0-9A-Za-z。？！；：.?!;:]{1,16})[）)]", RegexOptions.Compiled);
 
         private static readonly (string tag, Regex cues, bool lowOnly, bool face)[] Table =
-            MoodActions.All.Select(a => (a.Tag, new Regex(a.Cues, RegexOptions.Compiled), a.LowOnly, false))
+            MoodActions.All.Where(a => a.LowOnly).Select(a => (a.Tag, new Regex(a.Cues, RegexOptions.Compiled), true, false))
+            .Concat(MoodActions.All.Where(a => a.LowCues.Length > 0).Select(a => (a.Tag, new Regex(a.LowCues, RegexOptions.Compiled), true, false)))
+            .Concat(MoodActions.All.Where(a => !a.LowOnly).Select(a => (a.Tag, new Regex(a.Cues, RegexOptions.Compiled), false, false)))
             .Concat(MoodCues.Select(c => (c.tag, new Regex(c.cues, RegexOptions.Compiled), false, true))).ToArray();
 
         /// <summary>前面有这些字，就是没做、或者说的是他：「（忍住没笑）」「（看你打了个哈欠）」「（主人伸出小拇指）」。</summary>
@@ -57,8 +59,11 @@ namespace LolisChat.Core
         private static bool IsGesture(Match paren)
         {
             string said = paren.Groups[1].Value;
-            return said.IndexOfAny(Commas) < 0 ? said.Length <= 12 : Table.Any(t => t.cues.IsMatch(said) && (!t.lowOnly || MoodTag.Can(t.tag)));
+            return said.IndexOfAny(Commas) < 0 ? said.Length <= 12 : Table.Any(t => t.cues.IsMatch(said) && (!t.lowOnly || MoodTag.Can(t.tag) && Sulking(MoodTag.Actions.Where(MoodTag.Suits))));
         }
+
+        /// <summary>她正低落着：低落专用的动作这会儿做得出来。只在低落时才算数的写法（<see cref="MoodAction.LowCues"/>）看这个。</summary>
+        private static bool Sulking(IEnumerable<string> able) => able.Any(t => MoodActions.Find(t) is { LowOnly: true });
 
         private static readonly char[] Commas = { '，', ',', '、' };
 
@@ -75,6 +80,7 @@ namespace LolisChat.Core
         {
             if (string.IsNullOrEmpty(text) || actions == null) return null;
             var can = new HashSet<string>(actions.Concat(MoodTag.Moods));
+            bool low = Sulking(can);
             foreach (var g in Paren.Matches(text).Where(IsGesture))
             {
                 string said = g.Groups[1].Value;
@@ -87,7 +93,7 @@ namespace LolisChat.Core
             string Best(string said)
             {
                 // 同一处括号里对上好几个：动作比神态优先（「认真地点头」是点头）；都是动作，先写的优先；一起开头的，认得更具体（更长）的优先
-                var hits = Table.Where(t => can.Contains(t.tag))
+                var hits = Table.Where(t => can.Contains(t.tag) && (!t.lowOnly || low))
                     .Select(t => (t.tag, t.face, hit: t.cues.Match(said)))
                     .Where(x => x.hit.Success && !x.hit.Value.Contains("没有") && !(x.face && said.Substring(0, x.hit.Index).Contains('没')) && !NotYet.IsMatch(said.Substring(0, x.hit.Index)) && !NotHers.IsMatch(said.Substring(0, x.hit.Index)))
                     .OrderBy(x => x.face).ThenBy(x => x.hit.Index).ThenByDescending(x => x.hit.Length)

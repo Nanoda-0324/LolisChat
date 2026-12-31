@@ -96,7 +96,7 @@ namespace LolisChat.Plugin
             Prefix = typeof(WorkSettleModule).GetMethod(nameof(WorkSettleModule.Prefix), BindingFlags.NonPublic | BindingFlags.Static),
         };
 
-        /// <summary>睡觉前：她真的躺下之前，先揉揉眼睛或者打个哈欠。排在「睡下收活」后面，那边要看她手上有没有活。</summary>
+        /// <summary>睡觉前：她真的躺下之前，先打个哈欠。排在「睡下收活」后面，那边要看她手上有没有活。</summary>
         public static readonly Spec Bedtime = new Spec
         {
             Feature = "睡觉前",

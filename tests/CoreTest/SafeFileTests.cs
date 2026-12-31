@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using LolisChat.Core;
@@ -79,10 +80,13 @@ internal static partial class Program
             // 别的程序正写到一半：等一下再看，不当成坏了
             string half = Path.Combine(dir, "half.json");
             File.WriteAllText(half, "{\"N\":");
-            var finish = Task.Run(() => { Thread.Sleep(20); File.WriteAllText(half, "{\"N\":8}"); });
-            var late = AtomicFile.ReadJson<Counter>(half, JsonOptions.Data);
-            finish.Wait();
-            Check(late.State == ReadState.Ok && late.Value.N == 8 && Directory.GetFiles(dir, "half.json.bad-*").Length == 0, "正写到一半：隔一会儿再读一次，读好了就不算坏");
+            int looks = 0;
+            var late = AtomicFile.ReadChecked(half, text =>
+            {
+                try { return JsonSerializer.Deserialize<Counter>(text, JsonOptions.Data); }
+                finally { if (looks++ == 0) File.WriteAllText(half, "{\"N\":8}"); }   // 头一眼看完，那边才写完：不靠掐时间，电脑忙的时候也准
+            });
+            Check(looks == 2 && late.State == ReadState.Ok && late.Value.N == 8 && Directory.GetFiles(dir, "half.json.bad-*").Length == 0, "正写到一半：隔一会儿再读一次，读好了就不算坏");
 
             Check(ReferenceEquals(AtomicFile.LockOf(p), AtomicFile.LockOf(Path.Combine(dir, "x", "..", "A.JSON"))), "同一个文件不管路径怎么写都是同一把锁");
 

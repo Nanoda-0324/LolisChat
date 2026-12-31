@@ -56,7 +56,7 @@ internal static partial class Program
 
         // 定点那句：安静一会儿时到点，只记下，安静完了补说
         var env = new ProactiveEnv { IsActiveApi = true, PetState = "Nomal" };
-        var cfg = new ProactiveConfig { ScheduledTime = "21:00", QuietFrom = 23, QuietTo = 8, Drive = { Mode = "shadow" } };
+        var cfg = new ProactiveConfig { ScheduledTime = "21:00", Drive = { Mode = "shadow" } };
         var s = new ProactiveScheduler(new ProactiveState(), t, () => 0.5);
         s.NoteDue(cfg, t.AddMinutes(60), env);
         Check(s.State.ScheduledPendingAt == t.AddMinutes(60) && s.Check(cfg, t.AddMinutes(70), env).Kind == ProactiveKind.Scheduled, "让她安静时到点的定点搭话：先记下，之后补说");

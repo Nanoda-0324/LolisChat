@@ -6,7 +6,7 @@ using LolisChat.Features.Expression;
 namespace LolisChat.Plugin
 {
     /// <summary>
-    /// 一直待着的动作（蹲着画圈）：怎么走在 <see cref="StayRun"/>，这里管怎么进去、怎么起来。
+    /// 一直待着的动作（低落时蹲下）：怎么走在 <see cref="StayRun"/>，这里管怎么进去、怎么起来。
     /// 从蹲着直接跳到站着的动作会断一下，所以她要做别的事时先叫 <see cref="Rise"/>；VPet 自己来的（摸头、拎起来、睡觉）照旧马上让开。
     /// </summary>
     internal sealed partial class PoseTalk
@@ -17,10 +17,10 @@ namespace LolisChat.Plugin
         /// <summary>她正这么待着；没有是 null。任意线程。</summary>
         public Stay? Staying => (_run as StayRun)?.Stay;
 
-        /// <summary>开始待着，已经这么待着就待久一点。包里没有待着的那几段：返回 false。</summary>
+        /// <summary>开始待着，已经这么待着就待久一点。没有待着的那几段、她没在伤心：返回 false，照平常蹲一下就起来。</summary>
         private bool Settle(string act, bool alone)
         {
-            if (Stays.Of(act) is not Stay stay || !Have(stay.Pose)) return false;
+            if (Stays.Of(act) is not Stay stay || !LowArt.Low(_host.MW) || !MoodLookModule.Sad || !Have(stay.Pose)) return false;
             double minutes = Stays.Minutes(alone, Rnd.NextDouble());
             if (_run is StayRun { Rising: false } run && run.Stay == stay) { run.Extend(_host.Now, minutes); return true; }
             _text = null;

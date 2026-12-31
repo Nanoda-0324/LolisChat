@@ -17,6 +17,7 @@ internal static partial class Program
         public FakeCraft(string name) { Name = name; }
         public string Name { get; }
         public bool Want = true, BeginOk = true;
+        public Matter Matter { get; set; } = Matter.Paint;
         public List<double> StepAt = new List<double> { 10, 20 };
         public TaskCompletionSource<bool> Hold;   // 卡住某一步或收工
         public string HoldAt;                     // "step0" / "finish"

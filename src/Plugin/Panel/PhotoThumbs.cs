@@ -41,6 +41,11 @@ namespace LolisChat.Plugin
 
         private static void LoadPack(string pack, List<(Border tile, ShelfPhoto photo)> tiles, int pixels, CancellationToken ct)
         {
+            if (tiles[0].photo.Entry.Length == 0)   // 不在包里，就是一个图片文件
+            {
+                foreach (var (tile, p) in tiles) { ct.ThrowIfCancellationRequested(); Put(tile, Decode(Bytes(pack, ""), pixels), p.Small, ct); }
+                return;
+            }
             ZipArchive zip;
             try { zip = ZipFile.OpenRead(pack); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
@@ -57,11 +62,26 @@ namespace LolisChat.Plugin
                 }
         }
 
-        /// <summary>就解这一张；包打不开会抛 IO 那几种异常，图坏了是 null。</summary>
-        public static BitmapSource? One(string pack, string name, int pixels)
+        /// <summary>这张图的原样数据。name 空着：pack 就是图片文件自己。读不到、包打不开、里头没有是 null。</summary>
+        public static byte[]? Bytes(string pack, string name)
         {
-            using var zip = ZipFile.OpenRead(pack);
-            return Decode(zip, name, pixels);
+            try
+            {
+                if (name.Length == 0) return File.ReadAllBytes(pack);
+                using var zip = ZipFile.OpenRead(pack);
+                if (zip.GetEntry(name) is not { } entry) return null;
+                using var raw = new MemoryStream();
+                using (var s = entry.Open()) s.CopyTo(raw);
+                return raw.ToArray();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { return null; }
+        }
+
+        private static BitmapSource? Decode(byte[]? raw, int pixels)
+        {
+            if (raw == null) return null;
+            try { return Small(new MemoryStream(raw), pixels); }
+            catch (Exception ex) when (BadPicture(ex)) { return null; }
         }
 
         private static BitmapSource? Decode(ZipArchive zip, string name, int pixels)
@@ -72,19 +92,28 @@ namespace LolisChat.Plugin
                 using var raw = new MemoryStream();
                 using (var s = entry.Open()) s.CopyTo(raw);
                 raw.Position = 0;
-                var b = new BitmapImage();
-                b.BeginInit();
-                b.CacheOption = BitmapCacheOption.OnLoad;
-                b.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
-                b.DecodePixelWidth = pixels;
-                b.StreamSource = raw;
-                b.EndInit();
-                var small = new WriteableBitmap(b);   // 只留小图：BitmapImage 会一直抓着整张原图的数据
-                small.Freeze();
-                return small;
+                return Small(raw, pixels);
             }
             // 坏图、这台电脑认不得的格式：这一张写「打不开」，别的照样摆
             catch (Exception ex) when (BadPicture(ex)) { return null; }
+        }
+
+        /// <summary>解成这么宽的一张（会动的只有第一格）；特别窄长的改按高来解，最高是宽的四倍，不然一张能占上百兆。图坏了会抛异常，见 <see cref="BadPicture"/>。</summary>
+        public static BitmapSource Small(MemoryStream raw, int pixels)
+        {
+            var size = BitmapFrame.Create(raw, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None);   // 只看多宽多高，不解
+            bool tall = size.PixelHeight > size.PixelWidth * 4L;
+            raw.Position = 0;
+            var b = new BitmapImage();
+            b.BeginInit();
+            b.CacheOption = BitmapCacheOption.OnLoad;
+            b.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+            if (tall) b.DecodePixelHeight = pixels * 4; else b.DecodePixelWidth = pixels;
+            b.StreamSource = raw;
+            b.EndInit();
+            var small = new WriteableBitmap(b);   // 只留小图：BitmapImage 会一直抓着整张原图的数据
+            small.Freeze();
+            return small;
         }
 
         /// <summary>解图时这些都是图的毛病（坏了、读不到、格式不认得），不是程序的。</summary>

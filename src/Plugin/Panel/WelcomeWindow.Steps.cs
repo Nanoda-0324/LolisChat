@@ -103,21 +103,18 @@ namespace LolisChat.Plugin
 
         private FrameworkElement Model()
         {
-            var p = Page("接上模型", "她要接一家 AI 服务商才能说话。在「服务商预设」里选一家（没用过的话选智谱，有免费的），点「去拿密钥」注册、复制一把，粘到「API 密钥」里，它会自己抓模型列表；点「连通测试」看通不通，再点「保存并设为当前」。有自己常用的接口（OpenAI 兼容的都行）：把地址填上，再点「抓取模型」。");
+            var p = Page("接上模型", "接入一家 AI 服务商后，她才能与你对话。选择服务商，点「获取密钥」注册并复制密钥，粘贴后点「保存并使用」，会自动测试是否可用。");
             var status = SettingsTheme.Small("", SettingsTheme.SubText);
             void Refresh()
             {
                 bool need = NeedsModel(_host);
                 string profile = string.IsNullOrWhiteSpace(_host.Config?.Profile) ? _host.Config?.Model : _host.Config.Profile;
-                status.Text = need ? "填好后点「保存并设为当前」。" : $"✓ 现在用的是「{profile}」，以后能在设置里换。";
-                status.Foreground = need ? SettingsTheme.SubText : SettingsTheme.Darken(SettingsTheme.GrayGreen, 0.75);
+                status.Text = need ? "" : $"✓ 当前使用「{profile}」，可在设置中更换。";
+                status.Foreground = SettingsTheme.Darken(SettingsTheme.GrayGreen, 0.75);
+                status.Visibility = need ? Visibility.Collapsed : Visibility.Visible;
             }
             Refresh();
             p.Children.Add(status);
-            if (NeedsModel(_host))
-                p.Children.Add(Box(new StackPanel { Children = {
-                    SettingsTheme.Body("不接也能用"),
-                    SettingsTheme.Small("小动作和摸头反应、小游戏、日程提醒、专心计时、天气、相册都照常，她说的是 VPet 自带的话。想先这样，直接点「下一步」。", SettingsTheme.SubText) } }));
             var leaveErr = SettingsTheme.Small("", SettingsTheme.Bad);
             leaveErr.Margin = new Thickness(0, 4, 0, 0);
             leaveErr.Visibility = Visibility.Collapsed;
@@ -125,9 +122,10 @@ namespace LolisChat.Plugin
             var editor = new ModelPanel(_host, _modelWork);
             var root = editor.Root;
             root.Unloaded += (_, __) => editor.StopFetching();
-            root.Margin = new Thickness(0, 10, 0, 0);
+            root.Margin = new Thickness(0);
             SettingsTheme.Soften(root);
             p.Children.Add(Box(root));
+            editor.ProfilesChanged += () => { _host.ReloadConfig(); Refresh(); };   // 存下了：上面那行马上跟着变
             // 填了没点保存就走：替他存上；存不成就在窗口里显示原因并停在这一步
             _leave.Add(() =>
             {
@@ -135,21 +133,26 @@ namespace LolisChat.Plugin
                 // 密钥填了、模型还空着：存得下，可她说不出话。只拦往下走；往回走、关窗口不拦
                 if (_forward && editor.NeedsModelName)
                 {
-                    leaveErr.Text = "还差一个模型：在下面点「抓取模型」挑一个，或者手打模型名";
+                    leaveErr.Text = "尚未选择模型：请点「抓取模型」选择，或手动填写模型名";
                     leaveErr.Visibility = Visibility.Visible;
                     return false;
                 }
                 string r = editor.SaveIfChanged(out bool error);
                 if (r != null) Log.Write("新手引导：离开时 " + r);
                 if (!error) { leaveErr.Visibility = Visibility.Collapsed; return true; }
-                leaveErr.Text = r + "（修正后再点「下一步」，或先点下面的「保存并设为当前」）";
+                leaveErr.Text = r + "（请修改后再点「下一步」，或先点「保存并使用」）";
                 leaveErr.Visibility = Visibility.Visible;
                 return false;
             });
-            var again = SettingsTheme.LinkButton("刷新上面那行");
-            again.HorizontalAlignment = HorizontalAlignment.Left;
-            again.Click += (_, __) => { _host.ReloadConfig(); Refresh(); };
-            p.Children.Add(again);
+            // 先摆要填的；不想接的往下看得到这一句
+            if (NeedsModel(_host))
+            {
+                var skip = Box(new StackPanel { Children = {
+                    SettingsTheme.Body("不接也能用"),
+                    SettingsTheme.Small("小动作和摸头反应、小游戏、日程提醒、专心计时、天气、相册都照常，她说的是 VPet 自带的话。想先这样，直接点「下一步」。", SettingsTheme.SubText) } });
+                skip.Margin = new Thickness(0, 12, 0, 12);
+                p.Children.Add(skip);
+            }
             return p;
         }
 

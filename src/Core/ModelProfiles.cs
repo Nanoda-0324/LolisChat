@@ -53,9 +53,9 @@ namespace LolisChat.Core
             _lockedKey = old._lockedKey;
         }
         public string Model { get; set; } = "";
-        /// <summary>请求里带 DeepSeek 的 thinking 参数（别家接口可能不认，关掉）。</summary>
+        /// <summary>请求里带 thinking 参数。和下面那项合起来是「思考开关怎么写」，连通测试时认出来的（<see cref="ThinkingSwitch"/>），界面上不摆，想自己定就改 models.json。</summary>
         public bool ThinkingParam { get; set; } = true;
-        /// <summary>思考档位的写法：deepseek（reasoning_effort low/high/max）/ openai（low/medium/high，关 = none）/ none（不发）。</summary>
+        /// <summary>思考档位的写法：deepseek（reasoning_effort low/high/max）/ openai（low/medium/high，关 = none）/ enable_thinking（只有开和关）/ none（不发）。</summary>
         public string EffortStyle { get; set; } = "openai";
         /// <summary>每百万 token 的价格：缓存命中输入 / 未命中输入 / 输出。全 0 = 不算钱。</summary>
         public double PriceHit { get; set; }
@@ -66,6 +66,8 @@ namespace LolisChat.Core
         /// <summary>闲时（非峰时：工作日 9–12、14–18 以外、周末、节假日）乘的折扣；1 = 不打折。</summary>
         public double OffPeakFactor { get; set; } = 1;
 
+        /// <summary>存着密钥（换过电脑、这会儿解不开的也算）。</summary>
+        [JsonIgnore] public bool HasKey => !string.IsNullOrEmpty(ApiKey) || _lockedKey != null;
         [JsonIgnore] public bool HasPrice => PriceHit > 0 || PriceMiss > 0 || PriceOut > 0;
         [JsonIgnore] public string ChatEndpoint => (BaseUrl ?? "").TrimEnd('/') + "/chat/completions";
 

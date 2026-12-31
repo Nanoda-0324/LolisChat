@@ -27,6 +27,18 @@ namespace LolisChat.Kernel.World
             (y => Lunar.Date(y, 7, 7), "七夕"), (y => Lunar.Date(y, 8, 15), "中秋节"), (Lunar.Solstice, "冬至"),
         };
 
+        /// <summary>
+        /// 是不是法定节假日的正日子（元旦、除夕到初三、清明、五一两天、端午、中秋、国庆三天）。调休连着放的那几天每年现定，这里没有，
+        /// 写在 holidays.txt 里的才知道。
+        /// </summary>
+        public static bool DayOff(DateTime day)
+        {
+            var d = day.Date;
+            if ((d.Month, d.Day) is (1, 1) or (5, 1) or (5, 2) or (10, 1) or (10, 2) or (10, 3)) return true;
+            if (Lunar.SpringFestival(d.Year) is { } spring && d >= spring.AddDays(-1) && d <= spring.AddDays(2)) return true;
+            return d == Lunar.Qingming(d.Year) || d == Lunar.Date(d.Year, 5, 5) || d == Lunar.Date(d.Year, 8, 15);
+        }
+
         /// <summary>同一个节的两种写法归成一种（「中秋」=「中秋节」）；不认识的原样。</summary>
         public static string Canonical(string name)
         {

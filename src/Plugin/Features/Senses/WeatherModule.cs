@@ -8,6 +8,7 @@ using LolisChat.Core;
 using LolisChat.Features.Companion;
 using LolisChat.Features.Senses;
 using LolisChat.Kernel;
+using LolisChat.Kernel.Budget;
 using LolisChat.Kernel.Journal;
 using LolisChat.Kernel.Muse;
 using LolisChat.Kernel.Voice;
@@ -216,7 +217,7 @@ namespace LolisChat.Plugin
             if (!c.RainAlert) return;
             var w = Current();
             var world = _k.World.Current;
-            if (!world.InCharge || !_host.ModelReady || _k.Muse.Resting != null || !world.MayStart || !world.CanSee) return;
+            if (!world.InCharge || !_host.ModelReady || _k.Muse.RestingFor(Matter.Talk) != null || !world.MayStart || !world.CanSee) return;
             if (world.Activity == PetActivity.Sleeping) return;
             if (_rain.Check(w, _k.Clock.Now) is not int minutes) return;
             SpeakLog.Write($"天气：{minutes} 分钟后要下了，她提醒一句");
@@ -224,7 +225,7 @@ namespace LolisChat.Plugin
             _k.Voice.Offer(new Utterance("快下雨提醒", async ct =>
             {
                 if (Current() is not { } cur) return null;   // 分钟数按现在的算
-                var r = await _k.Muse.AskAsync(new MuseRequest(AlertTag, RainWatch.Instruction(cur.RainInMinutes, cur)) { Shape = MuseShape.Line, RecentChat = 4, MaxTokens = 300 }, ct).ConfigureAwait(false);
+                var r = await _k.Muse.AskAsync(new MuseRequest(AlertTag, RainWatch.Instruction(cur.RainInMinutes, cur)) { Shape = MuseShape.Line, RecentChat = 4, MaxTokens = 300, Matter = Matter.Talk }, ct).ConfigureAwait(false);
                 if (!r.Ok) { SpeakLog.Write("快下雨提醒：没说成 " + r.Error); return null; }
                 if (r.Silent) return null;
                 return new SpokenLine(r.Text) { Mood = r.Mood, Tag = AlertTag, HistoryStub = "［系统·天气｜快下雨了，你提醒了他一句］", HistoryState = r.StateLine,

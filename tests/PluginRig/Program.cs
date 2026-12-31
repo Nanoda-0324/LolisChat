@@ -108,9 +108,9 @@ internal static partial class Program
         if (deliver) BeforeStart(state, outDir);
 
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        if (state == "first") Dress(app.Resources);
+        if (state == "first" || (state == "panel" && Environment.GetEnvironmentVariable("LOLIS_RIG_SHOTS") != null)) Dress(app.Resources);
         else app.Resources["SecondaryButtonStyle"] = new Style(typeof(System.Windows.Controls.Button));   // VPet 的输入框要这个样式
-        var host = FakeWindow.Create(Dispatcher.CurrentDispatcher, state == "days" ? WholePet : state is "pose" or "first" or "floats" or "play" or "travel" or "schedule" or "panes" or "pics" or "festive" or "mods" or "looks" or "shop" or "load" ? RealPet : null, new List<DirectoryInfo> { new DirectoryInfo(Pack) });
+        var host = FakeWindow.Create(Dispatcher.CurrentDispatcher, state == "days" ? WholePet : state is "pose" or "first" or "floats" or "play" or "travel" or "schedule" or "panes" or "pics" or "festive" or "mods" or "looks" or "shop" or "load" ? RealPet : null, state == "pose" && WithCore ? new List<DirectoryInfo> { CoreMod, new DirectoryInfo(Pack) } : new List<DirectoryInfo> { new DirectoryInfo(Pack) });
         if (state == "floats") ReadyFloats(host);
         if (state == "travel") ReadyTravel(host);
         if (state == "schedule") ReadySchedule(host);
@@ -252,7 +252,7 @@ internal static partial class Program
 
     // ---------------- 假接口 ----------------
 
-    private static volatile bool _hang;
+    private static volatile bool _hang, _fail;
     /// <summary>假接口有哪些模型。</summary>
     private static string[] _models = { "mock" };
 
@@ -297,11 +297,13 @@ internal static partial class Program
                 byte[] reply = Encoding.UTF8.GetBytes(Reply(asked["messages"].AsArray().Last(), stream, image ? Seen : NextStep(asked)));
                 c.Response.ContentType = stream ? "text/event-stream" : "application/json";
                 if (_hang) continue;   // 模型一直不回
+                if (_rejects?.Invoke(asked) == true) { c.Response.StatusCode = 400; Answer(c, Encoding.UTF8.GetBytes("""{"error":{"message":"不支持的参数"}}""")); continue; }
+                if (_fail) { c.Response.StatusCode = 500; c.Response.Close(); continue; }   // 模型那边出错
                 if (!image && !((string)asked["messages"].AsArray().Last()["content"] ?? "").Contains(Tag) && Interlocked.Exchange(ref _onAsk, null) is { } meanwhile) { Task.Run(() => { meanwhile(); Answer(c, reply); }); continue; }
                 Answer(c, reply);
             }
         }) { IsBackground = true }.Start();
-        return port;
+        return _port = port;
     }
 
     private static void Answer(HttpListenerContext c, byte[] reply)
@@ -309,6 +311,10 @@ internal static partial class Program
         try { c.Response.OutputStream.Write(reply); c.Response.Close(); }
         catch (HttpListenerException) { }   // 那边不等了
     }
+
+    /// <summary>接口不认的请求（回 400）；平时都认。</summary>
+    private static Func<JsonNode, bool> _rejects;
+    private const string ThinkingEnable = "enable_thinking";
 
     /// <summary>旁路请求里要她写东西的：给出整段回答；不归它管的返回 null。</summary>
     private static Func<string, string> _writes;

@@ -145,8 +145,9 @@ internal static partial class Program
         await OpenPanel(mod);
         await Ui(() => GoPage("表现"));
         string look = await Ui(() => Words((FrameworkElement)PageBody));
-        Ok(look.Contains("发表情的频率") && look.Contains("适中") && look.Contains("你开口要，她一定发"), "设置「表现」有一张「发表情」：频率五档，摆在明面上", look);
+        Ok(look.Contains("发表情的频率") && look.Contains("适中") && look.Contains("你要求时直接发"), "设置「表现」有一张「发表情」：频率五档，摆在明面上", look);
         await Snap("设置_发表情", () => (FrameworkElement)PageBody);
+        await DeskStickers(mod, Ok, Turn, Snap);
         string log = ReadShared(Path.Combine(_root, "data", "logs", "log.txt"));
         Ok(!log.Contains("气泡显示失败") && !log.Contains("说明表没读成"), "日志里没有报错");
         Console.WriteLine(_wrong == 0 ? "全部通过" : $"有 {_wrong} 条不对");

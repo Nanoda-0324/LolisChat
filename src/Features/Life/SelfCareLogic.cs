@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using LolisChat.Core;
+using LolisChat.Kernel.Budget;
 using LolisChat.Kernel.Settings;
 using LolisChat.Kernel.Time;
 
@@ -78,6 +79,18 @@ namespace LolisChat.Features.Life
 
         public static SelfCareConfig LoadOrCreate(string path) => ConfigFile.LoadOrCreate<SelfCareConfig>(path, Normalize);
 
+        /// <summary>时段内（分时段设置）用的那份：歇多久、问模型的比例换成时段内的。不在时段里就是自己。</summary>
+        public SelfCareConfig During(HourProfile h)
+        {
+            if (h == null) return this;
+            var c = (SelfCareConfig)MemberwiseClone();
+            c.RestMinMinutes = h.RestMinMinutes ?? RestMinMinutes;
+            c.RestMaxMinutes = h.RestMaxMinutes ?? RestMaxMinutes;
+            c.ModelPickChance = h.ModelPickChance ?? ModelPickChance;
+            Normalize(c);
+            return c;
+        }
+
         /// <summary>读进来以后的修正（越界的拉回来、空的补上）。从 settings.json 读也走这一步，所以要能反复调。</summary>
         public static void Normalize(SelfCareConfig c)
         {
@@ -119,6 +132,8 @@ namespace LolisChat.Features.Life
         public string YieldingTo;
         /// <summary>VPet 自己的日程表开着：照日程来，两件之间的休息也不插队。</summary>
         public bool ScheduleOn;
+        /// <summary>分时段设置里，时段内不自动安排活动。</summary>
+        public bool HoursOff;
         public double FoodRatio, DrinkRatio;
     }
 
@@ -183,6 +198,7 @@ namespace LolisChat.Features.Life
         private string WhyNot(SelfCareConfig cfg, DateTime now, SelfCareEnv env)
         {
             if (!cfg.Enabled) return "设置里关着";
+            if (env.HoursOff) return "分时段设置：时段内不自动安排活动";
             if (!string.IsNullOrEmpty(env.YieldingTo)) return $"别的自理 mod（{env.YieldingTo}）在加载，交给它挑";
             if (env.ScheduleOn) return "VPet 的日程表开着，照日程来";
             if (env.PetState != "Nomal") { _idleSince = null; _rested = false; return ""; }
@@ -365,6 +381,9 @@ namespace LolisChat.Features.Life
 
         /// <summary>正要开、刚开的这件是不是她自己挑的。开工事件里用：那会儿还不一定轮到 <see cref="OnWorkStart"/> 记上。</summary>
         public bool OwnStart { get { lock (_sync) return _pendingSource is { } p ? p != ActSource.Other : _curName != null && _curSource != ActSource.Other; } }
+
+        /// <summary>正要开、刚开的这件是不是没人点头、也不在日程上，她自己就去了的。</summary>
+        public bool AloneStart { get { lock (_sync) return (_pendingSource ?? (_curName != null ? _curSource : ActSource.Other)) is ActSource.Self or ActSource.Model; } }
 
         /// <summary>手上这件是她自己跑去干的工作、学习，不是他点头的：按套餐抽成。</summary>
         public bool OnOwnAccord { get { lock (_sync) return _curName != null && Automatic(_curSource) && _curKind is ActKind.Work or ActKind.Study; } }

@@ -30,6 +30,9 @@ namespace LolisChat.Plugin
             lock (_sync) return _state.TryReload();
         }
 
+        /// <summary>模型画才花钱；从仓库里拿的不花。</summary>
+        Matter ICraft.Matter => Cfg.Source == PaintSource.Model ? Matter.Paint : Matter.Always;
+
         public bool Wants(string work)
         {
             var cfg = Cfg;
@@ -195,7 +198,7 @@ namespace LolisChat.Plugin
                 var recent = chat ? _host.RecentChat(6, 60) : null;
                 List<string> ideas;
                 lock (_sync) ideas = _state.Value.RecentIdeas.ToList();
-                var r = await _k.Muse.AskAsync(MuseRequest.Errand(TurnTag, PaintLogic.IdeaSystem(theme, job.Work), PaintLogic.IdeaUser(_k.Clock.Now, recent, ideas), 400)).ConfigureAwait(false);
+                var r = await _k.Muse.AskAsync(MuseRequest.Errand(TurnTag, PaintLogic.IdeaSystem(theme, job.Work), PaintLogic.IdeaUser(_k.Clock.Now, recent, ideas), 400, matter: Matter.Always)).ConfigureAwait(false);
                 if (!r.Ok) { Log.Write("画画：问她画什么失败，到时随手画：" + r.Error); return; }
                 string idea = PaintLogic.CleanIdea(r.Text);
                 job.Set("idea", idea);

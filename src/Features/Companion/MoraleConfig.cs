@@ -21,7 +21,7 @@ namespace LolisChat.Features.Companion
         public string LowStyle { get; set; } = MoraleStyle.Persona;
 
         /// <summary>低落时动作包里那些低落的动作做不做（见插件层的 LowArt）。</summary>
-        [Setting("低落时的动作", Hint = "跺脚、叹气、抱着枕头。不想看她难过就关掉", Keywords = "心情差")]
+        [Setting("低落时的动作", Hint = "捂耳朵、揪衣角、抱着枕头。不想看她难过就关掉", Keywords = "心情差")]
         public bool LowActions { get; set; } = true;
         /// <summary>连着这么多天他在电脑前却没理过她，才会低落，见 <see cref="Hurt"/>。</summary>
         [Setting("连着几天不理她会低落", Unit = "天", Hint = "你在电脑前却一直不理她才算，0 = 不会", Level = SettingLevel.Tune, Min = 0, Max = 30)]

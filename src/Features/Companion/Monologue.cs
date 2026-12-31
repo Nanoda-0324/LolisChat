@@ -78,5 +78,13 @@ namespace LolisChat.Features.Companion
         /// <summary>他不在电脑前时嘀咕几率加多少（上限 0.95）：人不在还对着他说话本来就怪。</summary>
         [Setting("你不在时嘀咕几率加", Level = SettingLevel.Tune, Min = 0, Max = 0.9)]
         public double AwayBonus { get; set; } = 0.30;
+
+        /// <summary>抄一份，两次之间至少隔几分钟换成这个（分时段设置）。</summary>
+        internal MonologueConfig Every(double minutes)
+        {
+            var c = (MonologueConfig)MemberwiseClone();
+            c.MinGapMinutes = minutes;
+            return c;
+        }
     }
 }

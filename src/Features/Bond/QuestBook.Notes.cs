@@ -37,7 +37,7 @@ namespace LolisChat.Features.Bond
         /// </summary>
         public QuestNote TakeReplyToRead(DateTime now)
         {
-            var today = QuestGen.DayStart(now);
+            var today = QuestGen.NightStart(now);
             lock (_sync)
             {
                 var n = State.Notes.Where(x => x.Reply != null && !x.ReplyRead && x.ReplyAt is DateTime r && r < today).OrderBy(x => x.ReplyAt).FirstOrDefault();
@@ -90,7 +90,7 @@ namespace LolisChat.Features.Bond
             else
             {
                 // 时钟曾跳到未来再校正时，用已有的每日贴纸接上昨天，不把未来那天也算进来。
-                var days = State.Stickers.Where(s => s.Daily && s.At != default).Select(s => QuestGen.DayStart(s.At)).ToHashSet();
+                var days = State.Stickers.Where(s => s.Daily && s.At != default).Select(s => QuestGen.DayStart(IssuedLocked(s))).ToHashSet();
                 State.Streak = 1;
                 for (var day = QuestGen.DayStart(now).AddDays(-1); days.Contains(day); day = day.AddDays(-1)) State.Streak++;
             }

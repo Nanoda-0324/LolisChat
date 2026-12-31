@@ -52,8 +52,8 @@ namespace LolisChat.Kernel.World
             {
                 // 只认名字不认程序集：它的画不用代码权限，没给权限时照样在
                 Key = PartnerKeys.Actions, Name = "LolisActions 动作", ModNames = new[] { "LolisActions" }, Ours = true,
-                Adds = "点头、招手、比心、伸懒腰，低落时叹气、跺脚",
-                Without = "装了以后，她会多四十来个动作",
+                Adds = "点头、招手、比心、喝茶，低落时捂耳朵、抱着枕头",
+                Without = "装了以后，她会多三十多个动作",
             },
             new PartnerMod
             {

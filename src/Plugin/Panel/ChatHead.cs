@@ -1,19 +1,21 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using LolisChat.Features.Bond;
 
 namespace LolisChat.Plugin
 {
-    /// <summary>顶上那一行现在写什么：心气、她的心愿、开着的委托（没有就空着）。Numbers：开口欲、心情、他在不在；null = 这一行关着。</summary>
-    internal sealed record ChatFace(double Morale, string Level, string? MoraleTip, string Wish, string? WishTip, string Quest, string? QuestTip, string? Numbers);
+    /// <summary>顶上那一行现在写什么：心气，点开「委托与心愿」看的那几件（关着的是 null）。Numbers：开口欲、心情、他在不在；null = 这一行关着。</summary>
+    internal sealed record ChatFace(double Morale, string Level, string? MoraleTip, IReadOnlyList<TodayRow>? Quests, TodayRow? Wish, string? Numbers);
 
     /// <summary>
-    /// 聊天栏顶上细细一条白卡片：心气条（头上一枚小珠）、档位、她惦记的心愿、现在的委托。和底下的输入框一样的白底细边，
-    /// 上下两张夹着中间的话，一眼分得开。「开口欲」那一行平时收着，点档位后面的小箭头才摆出来，摆没摆记着。
+    /// 聊天栏顶上细细一条白卡片：左边心气条（头上一枚小珠）、档位，右边「委托与心愿」（<see cref="TodayCard"/>，点开才看得到是什么）。
+    /// 和底下的输入框一样的白底细边，上下两张夹着中间的话，一眼分得开。「开口欲」那一行平时收着，点档位后面的小箭头才摆出来，摆没摆记着。
     /// </summary>
     internal sealed class ChatHead : Border
     {
@@ -23,13 +25,15 @@ namespace LolisChat.Plugin
         private readonly Border _fill = new Border { Height = 4, CornerRadius = new CornerRadius(2), HorizontalAlignment = HorizontalAlignment.Left };
         private readonly Image _knob = new Image { Width = Bead, Height = Bead, HorizontalAlignment = HorizontalAlignment.Left, IsHitTestVisible = false };
         private readonly TextBlock _level = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 1) };
-        private readonly TextBlock _wish = Words(), _quest = Words();
         private readonly Border _arrow;
         private readonly RotateTransform _turn = new RotateTransform(0, 4.5, 2.5);
         private readonly TextBlock _numbers = new TextBlock { FontSize = 12, Foreground = SettingsTheme.SubText, TextWrapping = TextWrapping.Wrap };
         private readonly Border _row;
         private readonly Action<bool> _keep;
         private bool _open;
+
+        /// <summary>右边的「委托与心愿」。</summary>
+        public TodayCard Today { get; } = new TodayCard();
 
         /// <param name="open">「开口欲」那一行上次摆着没有；keep：摆出来、收起来时记下。</param>
         public ChatHead(bool open, Action<bool> keep)
@@ -45,9 +49,8 @@ namespace LolisChat.Plugin
             var mood = new StackPanel { Orientation = Orientation.Horizontal, Children = { bar, _level, _arrow } };
             DockPanel.SetDock(mood, Dock.Left);
             _line.Children.Add(mood);
-            _wish.MaxWidth = 220;
-            _line.Children.Add(After(_wish));
-            _line.Children.Add(After(_quest));   // 最后一样占剩下的地方，放不下的省略
+            Today.Key.HorizontalAlignment = HorizontalAlignment.Right;
+            _line.Children.Add(Today.Key);
             // 细线隔开，还在这张卡片里
             _row = new Border { BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, 5, 0, 1), Margin = new Thickness(0, 5, 0, 0), Child = _numbers }.Follow(BorderBrushProperty, nameof(PanelDress.Edge));
             Child = new StackPanel { Children = { _line, _row } };
@@ -67,8 +70,8 @@ namespace LolisChat.Plugin
             _knob.Margin = new Thickness(at, 0, 0, 0);
             _level.Text = face.Level;
             _level.ToolTip = face.MoraleTip;
-            Write(_wish, face.Wish, face.WishTip);
-            Write(_quest, face.Quest, face.QuestTip);
+            Today.Show(face.Quests, face.Wish);
+            if (!line) Today.Hide();
             _numbers.Text = face.Numbers ?? "";
             _line.Visibility = line ? Visibility.Visible : Visibility.Collapsed;
             _arrow.Visibility = face.Numbers != null ? Visibility.Visible : Visibility.Collapsed;
@@ -78,26 +81,6 @@ namespace LolisChat.Plugin
             _row.Padding = new Thickness(0, line ? 5 : 0, 0, line ? 1 : 0);
             _row.Margin = new Thickness(0, line ? 5 : 0, 0, 0);
             Turn();
-        }
-
-        private static TextBlock Words() => new TextBlock { FontSize = 12, Foreground = SettingsTheme.SubText, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 1), TextTrimming = TextTrimming.CharacterEllipsis };
-
-        /// <summary>前面隔一条小竖线。</summary>
-        private static DockPanel After(TextBlock words)
-        {
-            var split = new Border { Width = 1, Height = 10, Margin = new Thickness(9, 1, 9, 0) }.Follow(Border.BackgroundProperty, nameof(PanelDress.Edge));
-            DockPanel.SetDock(split, Dock.Left);
-            var part = new DockPanel { VerticalAlignment = VerticalAlignment.Center, Children = { split, words } };
-            DockPanel.SetDock(part, Dock.Left);
-            return part;
-        }
-
-        /// <summary>没有的那样连小竖线一起收起来。</summary>
-        private static void Write(TextBlock words, string text, string? tip)
-        {
-            words.Text = text;
-            words.ToolTip = tip;
-            ((DockPanel)words.Parent).Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void Turn()

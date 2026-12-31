@@ -139,11 +139,10 @@ namespace LolisChat.Features.Abilities
         }
 
         /// <summary>现在看不了图的原因（开关关着、没密钥、中转站不让传图）；看得了返回 null。请他框屏幕之前先问一下，免得白框。</summary>
-        public string WhyNot() => Ready().why;
+        public string WhyNot() => Ready(_vision()).why;
 
-        private (LolisConfig cfg, string why) Ready()
+        private (LolisConfig cfg, string why) Ready(VisionConfig v)
         {
-            var v = _vision();
             if (!v.Enabled) return (null, Who.T("看图被关掉了（设置 → 能力与安全 → 看图与联网）。"));
             var cur = _cfg();
             string baseUrl = VisionConfig.BaseUrl(v.Endpoint);
@@ -170,8 +169,10 @@ namespace LolisChat.Features.Abilities
             if (len == 0) return (false, "文件是空的：" + full);
             if (len > v.MaxBytes) return (false, $"图片太大（{len / 1048576.0:0.#} MB），上限 {v.MaxBytes / 1048576.0:0.#} MB。");
 
-            var (cfg, why) = Ready();
+            var (cfg, why) = Ready(v);
             if (why != null) return (false, why);
+            // 只有单独设置的接口不走档案。当前档案和按模型选出的其他档案都要记价。
+            var rate = VisionConfig.BaseUrl(v.Endpoint).Length == 0 ? _ledger?.AtSend(cfg) : null;
             if (DeepSeekClient.Privacy is { } guard && guard.ActiveFor(cfg.ChatEndpoint)) ask = PrivacyGuard.Scrub(ask, guard.Config);   // 问的话和聊天一样要遮
             byte[] bytes = await File.ReadAllBytesAsync(full, ct).ConfigureAwait(false);
 
@@ -208,6 +209,7 @@ namespace LolisChat.Features.Abilities
 
             var res = DeepSeekClient.ParseResponse(text);
             res.Profile = cfg.Profile;
+            res.SentRate = rate;
             res.Model ??= cfg.Model;
             _ledger?.Record(res, "vision");
             string answer = string.IsNullOrWhiteSpace(res.Message.Content) ? res.Message.Reasoning : res.Message.Content;

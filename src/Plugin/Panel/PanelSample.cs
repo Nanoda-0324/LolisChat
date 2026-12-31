@@ -29,8 +29,8 @@ namespace LolisChat.Plugin
         public string Status { get; private set; }
         public double Morale { get; private set; }
         public string MoraleLevel { get; private set; }
-        public string Quest { get; private set; }
-        public string Wish { get; private set; }
+        public IReadOnlyList<TodayRow> Quests { get; private set; }
+        public TodayRow Wish { get; private set; }
         /// <summary>话框穿哪一身（样子的 Id）；null = 原来的。</summary>
         public string ChatLook { get; set; }
         public string PaintingsDir { get; private set; }
@@ -135,8 +135,17 @@ namespace LolisChat.Plugin
             s.Status = "开口欲 24（每分钟 0.8%）· 心气 72 有点开心 · 心情 88% · 他在";
             s.Morale = double.TryParse(Environment.GetEnvironmentVariable("LOLIS_SAMPLE_MORALE"), out double set) ? set : 72;
             s.MoraleLevel = "有点开心";
-            s.Quest = "一起听歌 20 分钟 · 8/20";
-            s.Wish = "草莓蛋糕";
+            // 晚上 18:40 点开「今日委托」：今日委托做到一半，小委托一件还能做、一件完成、一件没赶上
+            Quest Ask(QuestKind kind, int h, int m, int target, double progress, int minutes, string param = null, bool daily = false, int? done = null) => new Quest
+            {
+                Kind = kind, Daily = daily, Target = target, Progress = progress, Param = param, Announced = true, IssuedAt = T(h, m),
+                Deadline = daily ? QuestGen.DayEnd(T(h, m)) : T(h, m + minutes), DoneAt = done is int after ? T(h, m + after) : null, Expired = done == null && !daily && h < 18,
+            };
+            var book = new QuestBook(null);
+            foreach (var q in new[] { Ask(QuestKind.Music, 10, 20, 20, 8, 0, daily: true), Ask(QuestKind.Pat, 11, 0, 3, 3, 10, done: 2), Ask(QuestKind.Water, 15, 10, 1, 0, 20), Ask(QuestKind.Chat, 18, 25, 3, 1, 30) }) book.Issue(q);
+            var cfg = new QuestConfig();
+            s.Quests = TodayBoard.Quests(book.Today(T(18, 40)), 5, T(18, 40), cfg, null);
+            s.Wish = TodayBoard.Wish(new Wishlist.State { Name = "草莓蛋糕", Type = "Snack", Price = 128, Since = T(9, 0) }, T(18, 40), 560, 0.35, 15, 12, cfg.Shop);
 
             s.PaintingsDir = Path.Combine(dir, "萝莉斯的画");
             s.NotesDir = Path.Combine(dir, "萝莉斯的笔记");

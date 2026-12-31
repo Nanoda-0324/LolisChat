@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using LolisChat.Core;
 using LolisChat.Features.Play;
 using LolisChat.Kernel;
+using LolisChat.Kernel.Budget;
 using LolisChat.Kernel.Muse;
 
 namespace LolisChat.Plugin
@@ -72,7 +73,7 @@ namespace LolisChat.Plugin
                 try
                 {
                     _host.ReloadConfig();
-                    var r = await _k.Muse.AskAsync(new MuseRequest(PlayLines.Purpose, PlayLines.Instruction()) { Shape = MuseShape.Formatted, WithState = false, AllowMood = false, MaxTokens = 1200 }).ConfigureAwait(false);
+                    var r = await _k.Muse.AskAsync(new MuseRequest(PlayLines.Purpose, PlayLines.Instruction()) { Shape = MuseShape.Formatted, WithState = false, AllowMood = false, MaxTokens = 1200, Matter = Matter.Always }).ConfigureAwait(false);
                     if (!r.Ok && (r.Skipped || r.OverBudget)) { Log.Write("小游戏：她那几句话先不写（" + r.Error + "）"); return; }
                     var got = r.Ok ? PlayLines.Parse(r.Text) : null;
                     lock (_sync)

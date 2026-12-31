@@ -84,6 +84,8 @@ internal static partial class Program
         Task<bool> Row() => Ui(() => { Panel().UpdateLayout(); return Inside(View("聊天")).OfType<TextBlock>().Any(t => t.IsVisible && t.Text.StartsWith("开口欲")); });
         Border Arrow(string tip) => Inside(View("聊天")).OfType<Border>().First(b => b.IsVisible && b.ToolTip is string s && s.StartsWith(tip));
         Ok(!await Row(), "「开口欲」那一行：平时收着");
+        object Todo(string title, string side) => Activator.CreateInstance(T("LolisChat.Features.Bond.TodayRow"), Enum.Parse(T("LolisChat.Features.Bond.TodayMark"), "Open"), title, side, "", "", "", 0.0, "");
+        Array Rows(object[] rows) { var all = Array.CreateInstance(T("LolisChat.Features.Bond.TodayRow"), rows.Length); rows.CopyTo(all, 0); return all; }
         // 心气条：到顶、到底，小珠都整枚露在条里面
         var ends = new List<string>();
         foreach (double level in new[] { 100.0, 50, 0 })
@@ -91,7 +93,7 @@ internal static partial class Program
             ends.Add(await Ui(() =>
             {
                 var head = Inside(View("聊天")).OfType<Border>().First(p => p.GetType().Name == "ChatHead");
-                var face = Activator.CreateInstance(T("LolisChat.Plugin.ChatFace"), level, "档位", null, "想吃「虚构的小点心」", null, "委托：" + new string('长', 200), null, "开口欲 1");
+                var face = Activator.CreateInstance(T("LolisChat.Plugin.ChatFace"), level, "档位", null, Rows(new[] { Todo("虚构的一件", "剩余 1 分钟") }), null, "开口欲 1");
                 Call(head, "Show", face, true); Panel().UpdateLayout();
                 var knob = (Image)GetField(head, "_knob"); var bar = (Grid)knob.Parent;
                 var at = knob.TransformToAncestor(bar).TransformBounds(new Rect(knob.RenderSize));
@@ -107,6 +109,8 @@ internal static partial class Program
         Ok(await Row() && File.ReadAllText(state).Contains("\"numbers\": true", StringComparison.OrdinalIgnoreCase), "关了再开：还摆着", File.ReadAllText(state));
         await Ui(() => Click(Arrow("收起来")));
         Ok(!await Row(), "再点一下：收起来");
+
+        await Todays(mod, Panel, () => View("聊天"));
 
         // ---- 工作台：项目栏能收起 ----
         await Open("工作台");

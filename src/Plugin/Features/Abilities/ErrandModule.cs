@@ -8,6 +8,7 @@ using LolisChat.Core;
 using LolisChat.Features.Abilities;
 using LolisChat.Features.Companion;
 using LolisChat.Kernel;
+using LolisChat.Kernel.Budget;
 using LolisChat.Kernel.Journal;
 using LolisChat.Kernel.Muse;
 
@@ -170,7 +171,7 @@ namespace LolisChat.Plugin
             if (!on || !_host.ModelReady || !_k.World.Current.InCharge) return null;
             return async ct =>
             {
-                var reply = await _k.Muse.AskAsync(new MuseRequest(NudgeBox.TimerTag, ReminderBook.Instruction(r)) { Shape = MuseShape.Line, RecentChat = 2, MaxTokens = 300 }, ct).ConfigureAwait(false);
+                var reply = await _k.Muse.AskAsync(new MuseRequest(NudgeBox.TimerTag, ReminderBook.Instruction(r)) { Shape = MuseShape.Line, RecentChat = 2, MaxTokens = 300, Matter = Matter.Always }, ct).ConfigureAwait(false);
                 if (reply.Ok && !reply.Silent && !string.IsNullOrWhiteSpace(reply.Text)) return (reply.Text, reply.Mood);
                 Log.Write("小助手：到点那句没写成（" + (reply.Error ?? "没出声") + "）");
                 return null;

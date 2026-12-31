@@ -240,7 +240,7 @@ internal static partial class Program
         {
             var cfg = new ProactiveConfig();
             var comp = new CompanionSim(cfg, 60, 0, PlayNoon.Date.AddHours(4), seed);
-            return DaySim.Run(PlayNoon.Date, new DayScript { AtComputer = DayScript.AllDay, QuietAt = cfg.InQuietHours },
+            return DaySim.Run(PlayNoon.Date, new DayScript { AtComputer = DayScript.AllDay, QuietAt = AtNight },
                 new ISimPart[] { comp, new PlaySim(new PlayConfig { Invites = invites }, true, played, () => comp.Morale >= 50, seed) }, seed);
         }
         var runs = Enumerable.Range(1, 12).Select(i => Sim(true, i)).ToList();

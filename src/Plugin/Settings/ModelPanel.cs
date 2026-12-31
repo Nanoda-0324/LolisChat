@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using LolisChat.Core;
@@ -14,11 +15,12 @@ using LolisChat.Kernel.Settings;
 namespace LolisChat.Plugin
 {
     /// <summary>
-    /// 设置页「连接与花费 · 对话线路」里的模型档案编辑区：选档案 → 改名称/地址/密钥/模型/价格 → 保存；
+    /// 设置页「连接与花费 · 对话线路」里的模型档案编辑区，新手引导第 2 步也用它：选服务商 → 填密钥 → 选模型 → 保存并使用。
+    /// 平时只摆这三样；名称、价格收在「更多」里，接口地址只在自己填的时候摆出来（<see cref="Arrange"/>）。
     /// 能确定密钥该发给谁时自动去 /models 抓模型列表，挑一个默认的（<see cref="ModelPresets.MayAutoSend"/>：存着的密钥发给存着的地址，
-    /// 刚填的密钥发给刚选的那家预设）；其余的等他自己点「抓取模型」。「连通测试」发一句 ping 看通不通、多快。
+    /// 刚填的密钥发给刚选的那家预设）；其余的等他自己点「抓取模型」。「连通测试」发一句 ping 看通不通、多快，顺手认出思考开关怎么写（<see cref="ThinkingSwitch"/>，界面上不摆）；没测过就「保存并使用」的，存完替他测一次。
     /// 地址一动、换档案、离开这一页，等着抓的、正在抓的都作废。
-    /// 档案存在 models.json；「设为当前」才会写进 config.json（下一轮对话就换过去）。改了没存就换一份、换页、关窗口：先替他存，存不成才问；
+    /// 档案存在 models.json；「保存并使用」才会写进 config.json（下一轮对话就换过去）。改了没存就换一份、换页、关窗口：先替他存，存不成才问；
     /// 换了地址或密钥、又没亲手试过的，直接问（<see cref="ModelPresets.MayKeepQuietly"/>）。
     /// </summary>
     internal sealed class ModelPanel
@@ -26,17 +28,27 @@ namespace LolisChat.Plugin
         private readonly LolisChatPlugin _host;
         private ModelProfiles _models;
         private string _editing;           // 正在编辑的档案名（改名前的）
-        private readonly ComboBox _pick, _model, _currency, _effort, _preset;
-        private static readonly (string value, string label)[] EffortStyles = { ("deepseek", "DeepSeek 写法"), ("openai", "OpenAI 写法"), ("none", "不发") };
+        private readonly ComboBox _pick, _model, _currency, _preset;
+        private ThinkingSwitch _think;   // 这份档案的思考开关怎么写：跟着档案、预设来，测的时候认出来的
+        private CancellationTokenSource _probe;
+        private object _profileId = new object();   // 改名不换身份，切档案才换
+        private string _tested;          // 上次测通的是哪个地址、密钥、模型：保存时不用再测一遍
+        private string _testing, _saved = "";   // 正在测的是哪一套；刚存完接着测的，「已保存……」那句留在结果前面
         private readonly TextBox _name, _base, _hit, _miss, _out, _offPeak;
         private readonly PasswordBox _key;
-        private readonly CheckBox _thinking;
         private readonly TextBlock _status = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
         private readonly TextBlock _raw = SettingsTheme.Small("", SettingsTheme.Faint);   // 接口报错的原话，放在人话下面
         private readonly KeyPageLine _keyPage = new KeyPageLine();
-        private readonly TextBlock _currentLine = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.DimGray, Margin = new Thickness(0, 0, 0, 6) };
+        private readonly TextBlock _currentLine = SettingsTheme.Small("", SettingsTheme.SubText);   // 摆着的不是在用的那份时，说一声在用哪份
+        private readonly TextBlock _modelSay = SettingsTheme.Small("", SettingsTheme.SubText);      // 抓模型列表的进展，跟在模型下面，不和「已保存」抢一行
+        private readonly Button _saveOnly;
+        private readonly List<UIElement> _pickRow, _addressRow, _moreRows = new List<UIElement>();
+        private readonly Button _moreToggle = SettingsTheme.LinkButton("");
+        private bool _more;                 // 「更多」展开着
+        private bool _ownAddress;           // 这份的地址不是预设里的哪一家：地址框要摆出来
         private readonly DispatcherTimer _fetchDelay;
         private string _fetchedBase = "";   // 上次抓模型用的地址
+        private bool _switched;                          // 在下拉里换过服务商：存着的密钥是原来那家的，只肯发给原来的地址
         private ModelPresets.Preset _appliedPreset;   // 刚填进表单但尚未换档案的预设：自动抓模型只往这个预设对应的地址发密钥
         private CancellationTokenSource _fetchCts;
         private string _confirmed;          // 他用哪一对地址和密钥点过「抓取模型」「连通测试」：这一对该不该发，他已经拿过主意了
@@ -65,10 +77,7 @@ namespace LolisChat.Plugin
             _currency.Items.Add("CNY"); _currency.Items.Add("USD");
             _name = Box(); _base = Box(); _hit = Box(70); _miss = Box(70); _out = Box(70); _offPeak = Box(60);
             _key = VPetStyle.KeyBox();
-            _thinking = new CheckBox { Content = "带 thinking 参数（DeepSeek 用，别家报错就关）", VerticalAlignment = VerticalAlignment.Center };
-            _effort = SettingsTheme.Choice();
-            foreach (var (v, l) in EffortStyles) _effort.Items.Add(new ComboBoxItem { Content = l, Tag = v });
-            try { Panuon.WPF.UI.TextBoxHelper.SetWatermark(_base, "如 https://api.deepseek.com"); } catch { }
+            try { Panuon.WPF.UI.TextBoxHelper.SetWatermark(_base, "例如 https://api.deepseek.com"); } catch { }
             try { Panuon.WPF.UI.TextBoxHelper.SetWatermark(_offPeak, "1"); } catch { }
 
             _fetchDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
@@ -80,12 +89,13 @@ namespace LolisChat.Plugin
             };
             _base.TextChanged += (_, __) =>
             {
-                _keyPage.Show(_base.Text, _model.Text);
+                _keyPage.Show(_base.Text);
                 if (_loading) return;
+                if (_switched) HintKey();
                 StopFetching();
                 _appliedPreset = ModelPresets.StillPicked(_appliedPreset, _base.Text);
+                ShowVendor();
             };
-            _model.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.TextChangedEvent, new TextChangedEventHandler((_, __) => _keyPage.Show(_base.Text, _model.Text)));
             _key.PasswordChanged += (_, __) => { if (!_loading) { StopFetching(); if (_key.Password.Length > 0) FetchSoon(); } };
             _pick.SelectionChanged += (_, __) =>
             {
@@ -98,53 +108,63 @@ namespace LolisChat.Plugin
                 _work.Leave(() => Reload(select: want), only: _unsaved);
             };
 
-            // 服务商预设：选了立即把地址、模型、参数和价格填进表单（当前档案已有密钥时自动新建一份，见 ModelPresets.ApplyPreset）
+            // 服务商：选了立即把地址、模型、参数和价格填进当前这份（见 ModelPresets.ApplyPreset），不另建。平时显示的是现在这个地址属于哪家
             _preset = SettingsTheme.Choice();
-            _preset.ToolTip = "选了会把该服务商的地址、模型、参数和价格填进表单；当前档案已填密钥时会自动新建一份";
-            _preset.Items.Add(new ComboBoxItem { Content = "选择预设…", Tag = null });
-            foreach (var p in ModelPresets.All) _preset.Items.Add(new ComboBoxItem { Content = p.Name + "　" + p.CostTag, Tag = p });
-            _preset.SelectedIndex = 0;
+            _preset.ToolTip = "选择后自动填写接口地址、模型、参数和价格，密钥需填写该服务商的";
+            foreach (var p in ModelPresets.All) _preset.Items.Add(new ComboBoxItem { Content = p.Name, Tag = p });
+            _preset.Items.Add(new ComboBoxItem { Content = "自定义", Tag = ModelPresets.Own });
+            KeepWheel(_pick); KeepWheel(_preset);
             _preset.SelectionChanged += (_, __) =>
             {
                 if (_loading || _preset.SelectedItem is not ComboBoxItem it || it.Tag is not ModelPresets.Preset preset) return;
                 ApplySelectedPreset(preset);
             };
-            var newBtn = Btn("新建"); newBtn.ToolTip = "新建一份空白档案"; newBtn.Click += (_, __) => NewProfile(null);
+            var newBtn = Btn("新建"); newBtn.ToolTip = "新建空白档案，保留现有档案"; newBtn.Click += (_, __) => NewProfile();
             var delBtn = Btn("删除"); delBtn.Click += (_, __) => DeleteProfile();
             var fetchBtn = Btn("抓取模型"); fetchBtn.Click += (_, __) => _ = FetchModels(auto: false);
             var testBtn = Btn("连通测试"); testBtn.Click += (_, __) => _ = Test();
-            var saveBtn = Btn("保存档案", primary: true); saveBtn.Click += (_, __) => SaveProfile(makeCurrent: false);
-            var useBtn = Btn("保存并设为当前", primary: true); useBtn.Click += (_, __) => SaveProfile(makeCurrent: true);
+            var useBtn = Btn("保存并使用", primary: true); useBtn.Click += (_, __) => SaveAndUse();
+            _saveOnly = SettingsTheme.LinkButton("仅保存"); _saveOnly.Margin = new Thickness(12, 0, 0, 0); _saveOnly.Click += (_, __) => SaveProfile(makeCurrent: false);
+            _moreToggle.HorizontalAlignment = HorizontalAlignment.Left;
+            _moreToggle.Click += (_, __) => ShowMore(!_more);
 
             var grid = new Grid();
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(120) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             int row = 0;
-            void Row(string label, FrameworkElement editor, string tip = null)
+            List<UIElement> Row(string label, FrameworkElement editor, string tip = null)
             {
                 grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                var l = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 5, 10, 5), ToolTip = tip };
+                var l = label.Length == 0 ? null : new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 5, 10, 5), ToolTip = tip };
                 editor.Margin = new Thickness(0, 4, 0, 4);
-                Grid.SetRow(l, row); Grid.SetRow(editor, row); Grid.SetColumn(editor, 1);
-                grid.Children.Add(l); grid.Children.Add(editor);
+                if (l != null && editor is StackPanel) { l.VerticalAlignment = VerticalAlignment.Top; l.Margin = new Thickness(0, 10, 10, 0); }   // 下面还跟着一行小字的：标签对齐上面的框
+                Grid.SetRow(editor, row); Grid.SetColumn(editor, 1);
+                grid.Children.Add(editor);
+                var made = new List<UIElement> { editor };
+                if (l != null) { Grid.SetRow(l, row); grid.Children.Insert(grid.Children.Count - 1, l); made.Add(l); }   // 不写字的那行不留空标签，编辑框收起来时整行都收
                 row++;
+                return made;
             }
-            Row("档案", HStack(_pick, newBtn, delBtn));
-            Row("服务商预设", _preset, "选一家，下面会自动填好");
-            Row("", _keyPage.Root);
-            Row("名称", _name);
-            Row("接口地址", _base, "OpenAI 兼容的地址，不带 /chat/completions");
-            Row("API 密钥", _key, "留空 = 不改");
-            Row("模型", HStack(_model, fetchBtn), "也可以手打");
-            Row("", _thinking);
-            Row("档位参数", HStack(_effort, Label("思考档位怎么发给这个接口")), "DeepSeek 选「DeepSeek 写法」，Gemini 和多数中转站选「OpenAI 写法」");
-            Row("价格/百万token", HStack(Label("命中"), _hit, Label("未命中"), _miss, Label("输出"), _out, _currency), "全填 0 = 不算钱");
-            Row("闲时折扣", HStack(_offPeak, Label("非峰时乘这个数；1 = 不打折（DeepSeek 是 0.5）")));
+            var keyRow = new DockPanel();
+            DockPanel.SetDock(_keyPage.Go, Dock.Right);
+            keyRow.Children.Add(_keyPage.Go);
+            keyRow.Children.Add(_key);
+            _pickRow = Row("档案", new StackPanel { Children = { HStack(_pick, newBtn, delBtn), _currentLine } }, "每份档案保存一套地址、密钥和模型，可随时切换");
+            Row("服务商", _preset, "选择后自动填写接口地址与参数");
+            Row("", new StackPanel { Children = { _keyPage.Note, _keyPage.Free } });
+            _addressRow = Row("接口地址", _base, "OpenAI 兼容的地址，不带 /chat/completions");
+            Row("API 密钥", keyRow, "留空表示不修改");
+            Row("模型", new StackPanel { Children = { HStack(_model, fetchBtn), _modelSay } }, "可从列表选择，也可手动填写");
+            Row("", _moreToggle);
+            _moreRows.AddRange(Row("名称", _name));
+            _moreRows.AddRange(Row("价格/百万token", HStack(Label("命中"), _hit, Label("未命中"), _miss, Label("输出"), _out, _currency), "全部填 0 表示不计费"));
+            _moreRows.AddRange(Row("闲时折扣", HStack(_offPeak, Label("非高峰时段的价格倍率，1 表示不打折（DeepSeek 为 0.5）"))));
 
             var panel = new StackPanel { Margin = new Thickness(0, 4, 0, 10) };
-            panel.Children.Add(_currentLine);
             panel.Children.Add(grid);
-            panel.Children.Add(HStack(saveBtn, useBtn, testBtn));
+            var keys = HStack(testBtn, useBtn, _saveOnly);
+            keys.Margin = new Thickness(0, 10, 0, 2);
+            panel.Children.Add(keys);
             panel.Children.Add(_status);
             panel.Children.Add(_raw);
             Root = panel;
@@ -160,19 +180,62 @@ namespace LolisChat.Plugin
             _loading = true;
             _pick.Items.Clear();
             foreach (var p in _models.Items)
-                _pick.Items.Add(new ComboBoxItem { Content = p.Name + (p.Name == _models.Current ? "（当前）" : ""), Tag = p.Name });
+                _pick.Items.Add(new ComboBoxItem { Content = p.Name + (p.Name == _models.Current ? "（使用中）" : ""), Tag = p.Name });
             string want = select ?? _models.Current;
             _pick.SelectedItem = _pick.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == want) ?? _pick.Items.Cast<ComboBoxItem>().FirstOrDefault();
             _loading = false;
-            var cur = _models.CurrentProfile;
-            _currentLine.Text = cur == null ? "" : $"现在在用：{cur.Name} · {cur.Model} · {cur.PriceText()}";
             if (_pick.SelectedItem is ComboBoxItem it) LoadProfile((string)it.Tag);
         }
+
+        // ---------------- 摆哪些 ----------------
+
+        /// <summary>服务商下拉显示现在这个地址是哪一家；对不上的就是「自定义」。只改显示，不填表。</summary>
+        private void ShowVendor()
+        {
+            var now = ModelPresets.ByAddress(_base.Text) ?? ModelPresets.Own;
+            bool was = _loading;
+            _loading = true;
+            _preset.SelectedItem = _preset.Items.Cast<ComboBoxItem>().First(i => ReferenceEquals(i.Tag, now));
+            _loading = was;
+        }
+
+        /// <summary>
+        /// 换了一份、选了一家以后重摆一遍。地址框要不要摆只在这时定：打字打到一半正好对上哪家，框不能从光标底下消失。
+        /// </summary>
+        private void Relayout()
+        {
+            ShowVendor();
+            _ownAddress = ModelPresets.ByAddress(_base.Text) == null;
+            Arrange();
+        }
+
+        private void ShowMore(bool more) { _more = more; Arrange(); }
+
+        private void Arrange()
+        {
+            static void Show(IEnumerable<UIElement> row, bool on) { foreach (var x in row) x.Visibility = on ? Visibility.Visible : Visibility.Collapsed; }
+            Show(_pickRow, _more || _models.Items.Count > 1);   // 只有一份时没什么可挑的
+            Show(_addressRow, _more || _ownAddress);
+            Show(_moreRows, _more);
+            _moreToggle.Content = _more ? "更多 ▾" : "更多 ▸　名称、价格";
+            bool inUse = _editing == _models.Current;
+            _saveOnly.Visibility = inUse ? Visibility.Collapsed : Visibility.Visible;   // 在用的这份存了就生效，没有「先不换」
+            _currentLine.Text = inUse || _models.CurrentProfile == null ? "" : $"当前使用：「{_models.Current}」";
+            _currentLine.Visibility = _currentLine.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        /// <summary>鼠标停在收着的下拉框上滚滚轮，是想滚这一页，不是想换一家（换一家整张表都会改）。</summary>
+        private static void KeepWheel(ComboBox box) => box.PreviewMouseWheel += (_, e) =>
+        {
+            if (box.IsDropDownOpen) return;
+            e.Handled = true;
+            (box.Parent as UIElement)?.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = UIElement.MouseWheelEvent });
+        };
 
         /// <summary>档案表变了（存、新建、删、改名）：备用线路的下拉跟着重列。</summary>
         public event Action ProfilesChanged;
 
-        /// <summary>他没点「保存档案」就要走，替他存上了（给界面冒一句）。</summary>
+        /// <summary>他没点保存就要走，替他存上了（给界面冒一句）。</summary>
         public event Action<string> AutoSaved;
 
         private void LoadProfile(string name)
@@ -180,11 +243,16 @@ namespace LolisChat.Plugin
             var p = _models.Find(name);
             if (p == null) return;
             // 上一份还在抓模型列表、或者等着自动抓：都作废，结果不能落到这一份上
-            StopFetching();
+            if (name == _editing) StopList(); else StopFetching();
+            if (name != _editing)
+            {
+                _profileId = new object();
+                _testing = _tested = null;
+            }
             _appliedPreset = null;
+            _switched = false;
             _confirmed = null;
             _loading = true;
-            _preset.SelectedIndex = 0;
             _editing = p.Name;
             _name.Text = p.Name;
             _base.Text = p.BaseUrl;
@@ -192,56 +260,61 @@ namespace LolisChat.Plugin
             VPetStyle.KeyHint(_key, !string.IsNullOrEmpty(p.ApiKey));
             _model.Items.Clear();
             _model.Text = p.Model;
-            _thinking.IsChecked = p.ThinkingParam;
-            _effort.SelectedItem = _effort.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == (p.EffortStyle ?? "none")) ?? _effort.Items[2];
+            _think = ThinkingSwitch.Of(p);
             _hit.Text = Num(p.PriceHit); _miss.Text = Num(p.PriceMiss); _out.Text = Num(p.PriceOut);
             _currency.SelectedItem = string.Equals(p.Currency, "USD", StringComparison.OrdinalIgnoreCase) ? "USD" : "CNY";
             _offPeak.Text = Num(p.OffPeakFactor);
             _loaded = FormText();
             _loading = false;
+            Relayout();
             Status("", false);
+            ModelSay("", false);
             if (_models.IsReadOnly) Status(ModelProfiles.ReadOnlyHint, true);
             else if (!string.IsNullOrWhiteSpace(p.BaseUrl) && !string.IsNullOrEmpty(p.ApiKey)) _ = FetchModels(auto: true);
         }
 
-        /// <summary>选中服务商预设：已存密钥就新建，刚填的先留着，没有密钥才直接填表。</summary>
+        /// <summary>
+        /// 选中一家服务商（「自定义」也算一家，地址是空的）：就在当前这份上改，点了保存才算数。选回存着的那家就恢复原样。
+        /// 框里有刚填的密钥时先不换：那是给上一家的，换了地址会发错人。
+        /// </summary>
         private void ApplySelectedPreset(ModelPresets.Preset preset)
         {
-            StopFetching();
-            var applied = ModelPresets.ApplyPreset(preset, _models.Find(_editing), _models.Items.Select(i => i.Name));
-            if (applied == null) return;
-            if (applied.CreateNew)
+            StopList();
+            if (_key.Password.Length > 0 && _key.Password != _appliedPreset?.PlaceholderKey)
             {
-                NewProfile(preset);
-                _loading = true;
-                _preset.SelectedIndex = 0;
-                _loading = false;
+                ShowVendor();
+                Status("密钥尚未保存。请先保存，或清空密钥后再选择服务商", true);
                 return;
             }
-            if (_key.Password.Length > 0)
+            StopProbe();
+            var saved = _models.Find(_editing);
+            string typed = _name.Text.Trim();
+            bool keep = typed.Length > 0 && typed != saved?.Name && !ModelPresets.IsDefaultOrPresetName(typed);
+            if (saved != null && !string.IsNullOrWhiteSpace(saved.BaseUrl) && (ModelPresets.ByAddress(saved.BaseUrl) ?? ModelPresets.Own) == preset)
             {
-                _preset.SelectedIndex = 0;
-                Status("密钥还没存。先核对地址并保存，或清空密钥再选预设", true);
+                LoadProfile(_editing);
+                if (keep) _name.Text = typed;
                 return;
             }
-            var target = applied.Profile;
+            var target = ModelPresets.ApplyPreset(preset, saved, _models.Items.Select(i => i.Name));
             _loading = true;
-            _name.Text = target.Name;
+            _name.Text = keep ? typed : target.Name;
             _base.Text = target.BaseUrl;
             _key.Password = target.ApiKey ?? "";
-            VPetStyle.KeyHint(_key, false);
+            _switched = true;
+            HintKey();
             _model.Items.Clear();
             _model.Text = target.Model;
-            _thinking.IsChecked = target.ThinkingParam;
-            _effort.SelectedItem = _effort.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == (target.EffortStyle ?? "none")) ?? _effort.Items[2];
+            _think = ThinkingSwitch.Of(target);
             _hit.Text = Num(target.PriceHit); _miss.Text = Num(target.PriceMiss); _out.Text = Num(target.PriceOut);
             _currency.SelectedItem = string.Equals(target.Currency, "USD", StringComparison.OrdinalIgnoreCase) ? "USD" : "CNY";
             _offPeak.Text = Num(target.OffPeakFactor);
             _fetchedBase = "";
             _appliedPreset = preset;
-            _preset.SelectedIndex = 0;
             _loading = false;
-            Status($"已按「{preset.Name}」填好地址、模型和价格（还没保存）：{preset.Tip}", false);
+            Relayout();
+            Status(NeedsNewKey ? "已更换服务商，请填写其 API 密钥；保存后生效" : "", false);
+            ModelSay(preset.Tip, false);
         }
 
         private bool MayAutoSend() =>
@@ -261,11 +334,20 @@ namespace LolisChat.Plugin
             if (KeyForRequest().Length == 0) return;
             if (MayAutoSend()) { _fetchDelay.Start(); return; }
             string host = PrivacyGuard.HostOf(_base.Text.Trim());
-            Status(host.Length == 0 ? "先把接口地址填完整" : $"点「抓取模型」或「连通测试」，才会把密钥发给 {host}", false);
+            ModelSay(host.Length == 0 ? "请先填写完整的接口地址" : $"点「抓取模型」或「连通测试」后，才会将密钥发送给 {host}", false);
         }
 
         /// <summary>等着自动抓的、正在抓的都作废（地址动了、换档案、离开这一页）。</summary>
-        public void StopFetching()
+        public void StopFetching() { StopList(); StopProbe(); }
+
+        private void StopProbe()
+        {
+            _testing = null;
+            _probe?.Cancel();
+            _probe = null;
+        }
+
+        private void StopList()
         {
             _fetchDelay.Stop();
             _fetchCts?.Cancel();
@@ -275,22 +357,22 @@ namespace LolisChat.Plugin
         public bool NeedsModelName => KeyForRequest().Length > 0 && string.IsNullOrWhiteSpace(_model.Text);
 
         /// <summary>
-        /// 界面上有没存的改动就存掉（新手引导点「下一步」时调：改了地址、测通了却忘了点「保存档案」，不至于白改）。
+        /// 界面上有没存的改动就存掉（新手引导点「下一步」时调：改了地址、测通了却忘了点保存，不至于白改）。
         /// 返回 null = 没改动；否则是结果，error = 没存成。
         /// </summary>
         public string SaveIfChanged(out bool error)
         {
             error = false;
             if (FormText() == _loaded) return null;
-            if (error = !PairKnown()) return $"地址或密钥是新填的，还没试过：点一下「连通测试」，确认密钥是发给 {PrivacyGuard.HostOf(_base.Text.Trim())} 的";
+            if (error = !PairKnown()) return $"地址或密钥为新填写，尚未测试：请点「连通测试」，确认将密钥发送给 {PrivacyGuard.HostOf(_base.Text.Trim())}";
             string name = _name.Text.Trim();
             error = !SaveProfile(makeCurrent: false);
-            return error ? "模型档案没存成：" + _status.Text : "模型档案「" + name + "」已保存";
+            return error ? "模型档案保存失败：" + _status.Text : "模型档案「" + name + "」已保存";
         }
 
         private string _loaded;   // 刚载入时界面上的样子，用来看他改没改过
 
-        private string FormText() => string.Join("\u0001", _name.Text, _base.Text, _key.Password, _model.Text, _thinking.IsChecked, _effort.SelectedIndex,
+        private string FormText() => string.Join("\u0001", _name.Text, _base.Text, _key.Password, _model.Text, _think,
             _hit.Text, _miss.Text, _out.Text, _currency.SelectedIndex, _offPeak.Text);
 
         /// <summary>界面上的值拼成一份档案（密钥留空 = 沿用原来的）。出错返回 null。</summary>
@@ -301,14 +383,16 @@ namespace LolisChat.Plugin
             {
                 Name = _name.Text.Trim(), BaseUrl = _base.Text.Trim().TrimEnd('/'), Model = (_model.Text ?? "").Trim(),
                 ApiKey = KeyForRequest(),
-                ThinkingParam = _thinking.IsChecked == true, Currency = (_currency.SelectedItem as string) ?? "CNY",
-                EffortStyle = (_effort.SelectedItem as ComboBoxItem)?.Tag as string ?? "none",
+                ThinkingParam = _think.Param, EffortStyle = _think.Effort, Currency = (_currency.SelectedItem as string) ?? "CNY",
             };
-            if (_key.Password.Length > 0 && p.ApiKey.Length == 0) { error = "密钥不能全是空白，留空可沿用原来的"; return null; }
-            if (p.Name.Length == 0) { error = "名称不能空"; return null; }
-            if (!Uri.TryCreate(p.BaseUrl, UriKind.Absolute, out var u) || (u.Scheme != "https" && u.Scheme != "http")) { error = "接口地址要是 http(s):// 开头的网址"; return null; }
-            if (!TryNum(_hit.Text, out double h) || !TryNum(_miss.Text, out double m) || !TryNum(_out.Text, out double o)) { error = "价格要填数字（不算钱就填 0）"; return null; }
-            if (!TryNum(_offPeak.Text, out double f) || f <= 0 || f > 1) { error = "闲时折扣填 0–1 之间（1 = 不打折）"; return null; }
+            if (_key.Password.Length > 0 && p.ApiKey.Length == 0) { error = "密钥不能全为空格，留空可沿用原密钥"; return null; }
+            // 下面几样可能收在「更多」里：填错了先展开，不然他找不到要改哪儿
+            string Hidden(string why) { ShowMore(true); return why; }
+            if (p.Name.Length == 0) { error = Hidden("名称不能为空"); return null; }
+            if (!Uri.TryCreate(p.BaseUrl, UriKind.Absolute, out var u) || (u.Scheme != "https" && u.Scheme != "http")) { error = Hidden("接口地址须为 http(s):// 开头的网址"); return null; }
+            if (!TryNum(_hit.Text, out double h) || !TryNum(_miss.Text, out double m) || !TryNum(_out.Text, out double o)) { error = Hidden("价格须填写数字（不计费填 0）"); return null; }
+            if (!TryNum(_offPeak.Text, out double f) || f <= 0 || f > 1) { error = Hidden("闲时折扣须在 0 到 1 之间（1 表示不打折）"); return null; }
+            if (NeedsNewKey) { error = "已更换服务商，请填写其 API 密钥"; return null; }   // 不拿空的盖掉原来那把
             p.PriceHit = h; p.PriceMiss = m; p.PriceOut = o; p.OffPeakFactor = f;
             return p;
         }
@@ -317,8 +401,10 @@ namespace LolisChat.Plugin
         {
             var p = FromForm(out string err);
             if (p == null) { Status(err, true); return false; }
-            if (makeCurrent && string.IsNullOrWhiteSpace(p.Model)) { Status("还没选模型", true); return false; }
             var before = _models.Find(_editing);
+            // 离开时也会同步当前线路，不能拿空模型盖掉能用的那份。初次引导和非当前档案仍可存草稿。
+            bool inUse = _editing == _models.Current && before?.HasKey == true && !string.IsNullOrWhiteSpace(before.Model);
+            if ((makeCurrent || inUse) && string.IsNullOrWhiteSpace(p.Model)) { Status("尚未选择模型", true); return false; }
             try
             {
                 _models.SaveChange(LolisChatPlugin.ModelsPath, next =>
@@ -327,66 +413,72 @@ namespace LolisChat.Plugin
                 // 改的就是正在用的那份：config.json 跟着改，下一轮就生效
                 if (makeCurrent) _host.ApplyProfile(p.Name);
                 ProfilesChanged?.Invoke();
+                _editing = p.Name;   // 仍是同一份，进行中的连通测试继续归它
                 Reload(select: p.Name);
-                Status(makeCurrent ? "已保存，下一轮对话就用「" + p.Name + "」" : "已保存（还没设为当前）", false);
+                Status(makeCurrent ? "已保存并启用「" + p.Name + "」" : "已保存，未启用", false);
                 _work.Recheck();
                 return true;
             }
-            catch (Exception ex) { Status("存不进去：" + ex.Message, true); return false; }
+            catch (Exception ex) { Status("保存失败：" + ex.Message, true); return false; }
         }
 
-        /// <summary>新建一份档案：空白的，或者照某家服务商的预设先填好地址（<see cref="ModelPresets"/>）。</summary>
-        private void NewProfile(ModelPresets.Preset preset = null) => _work.Leave(() => AddProfile(preset), only: _unsaved);
+        /// <summary>新建一份空白档案（<see cref="ModelPresets.Own"/>）。</summary>
+        private void NewProfile() => _work.Leave(AddProfile, only: _unsaved);
 
-        private void AddProfile(ModelPresets.Preset preset)
+        private void AddProfile()
         {
             string name = null;
             try
             {
                 _models.SaveChange(LolisChatPlugin.ModelsPath, next =>
                 {
-                    name = next.FreeName(preset?.Name ?? "新档案");
-                    next.Items.Add(preset != null ? preset.ToProfile(name) : new ModelProfile { Name = name, Currency = "CNY", OffPeakFactor = 1, ThinkingParam = false });
+                    name = next.FreeName(ModelPresets.Own.Name);
+                    next.Items.Add(ModelPresets.Own.ToProfile(name));
                 });
             }
-            catch (Exception ex) { Status("存不进去：" + ex.Message, true); return; }
+            catch (Exception ex) { Status("保存失败：" + ex.Message, true); return; }
             ProfilesChanged?.Invoke();
             Reload(select: name);
-            _appliedPreset = preset;
-            Status(preset != null ? $"建好了「{name}」：{preset.Tip}" : "建好了：填好地址和密钥，点「抓取模型」", false);
+            Status($"已新建档案「{name}」", false);
+            ModelSay(ModelPresets.Own.Tip, false);
         }
 
         private void DeleteProfile()
         {
             if (_editing == null) return;
-            if (_models.Items.Count <= 1) { Status("至少留一份", true); return; }
-            if (_editing == _models.Current) { Status("正在用的这份不能删，先切到别的", true); return; }
-            if (MessageBox.Show(Window.GetWindow(Root), $"删掉档案「{_editing}」？（账本里用它记过的那些，以后按 flash 牌价估算）", "删除档案", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+            if (_models.Items.Count <= 1) { Status("至少保留一份档案", true); return; }
+            if (_editing == _models.Current) { Status("使用中的档案不能删除，请先启用其他档案", true); return; }
+            if (MessageBox.Show(Window.GetWindow(Root), $"删除档案「{_editing}」？（账本记录会保留）", "删除档案", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
             try
             {
                 _models.SaveChange(LolisChatPlugin.ModelsPath, next => next.RemoveEntry(_models.Find(_editing), _host.Config.Profile));
                 if (_host.Config.BackupProfile == _editing) _host.SetBackup("");
             }
-            catch (Exception ex) { Status("存不进去：" + ex.Message, true); return; }
+            catch (Exception ex) { Status("保存失败：" + ex.Message, true); return; }
             ProfilesChanged?.Invoke();
             Reload(select: null);
-            Status("删了", false);
+            Status("已删除", false);
         }
 
         // ---------------- 抓模型 / 连通测试 ----------------
 
-        private string KeyForRequest() => _key.Password.Length > 0 ? _key.Password.Trim() : _models.Find(_editing)?.ApiKey ?? "";
+        private string KeyForRequest() => _key.Password.Length > 0 ? _key.Password.Trim() : NeedsNewKey ? "" : _models.Find(_editing)?.ApiKey ?? "";
+
+        /// <summary>换过服务商、还没填新的那家的密钥：存着的那把不能跟着发过去。</summary>
+        private bool NeedsNewKey => _switched && _key.Password.Length == 0 && _models.Find(_editing) is { HasKey: true } old && !ModelPresets.SameOrigin(_base.Text, old.BaseUrl);
+
+        private void HintKey() => VPetStyle.KeyHint(_key, !NeedsNewKey && !string.IsNullOrEmpty(_models.Find(_editing)?.ApiKey));
 
         private async Task FetchModels(bool auto)
         {
             string baseUrl = _base.Text.Trim(), key = KeyForRequest(), editing = _editing;
-            if (baseUrl.Length == 0 || key.Length == 0) { if (!auto) Status("先填接口地址和密钥", true); return; }
+            if (baseUrl.Length == 0 || key.Length == 0) { if (!auto) Status("请先填写接口地址和密钥", true); return; }
             if (auto && !MayAutoSend()) return;
             _fetchedBase = baseUrl;
             if (!auto) _confirmed = ModelPresets.PairOf(baseUrl, key);
             _fetchCts?.Cancel();
             var cts = _fetchCts = new CancellationTokenSource();
-            Status(Fetching, false);
+            ModelSay(Fetching, false);
             try
             {
                 var ids = await ModelApi.FetchModelsAsync(baseUrl, key, cts.Token);
@@ -397,27 +489,56 @@ namespace LolisChat.Plugin
                 _model.Items.Clear();
                 foreach (var id in ids) _model.Items.Add(id);
                 _model.Text = model;   // 替他挑的也算没存的改动：走开时一起存下，不然下次打开还是空的
-                Status(say, bad);
+                ModelSay(say, bad);
             }
-            catch (OperationCanceledException) { if (_status.Text == Fetching && _fetchCts == cts) Status("", false); }   // 地址又动了、走开了：不出声，也别留着「正在抓」
-            catch (Exception ex) { if (!cts.IsCancellationRequested) Trouble("抓不到模型列表", ex.Message, "可以手打模型名"); }
+            catch (OperationCanceledException) { if (_modelSay.Text == Fetching && _fetchCts == cts) ModelSay("", false); }   // 地址又动了、走开了：不出声，也别留着「正在抓」
+            catch (Exception ex) { if (!cts.IsCancellationRequested) { ModelSay("", false); Trouble("未能获取模型列表", ex.Message, "可手动填写模型名"); } }
         }
 
-        private const string Fetching = "正在抓模型列表…";
+        private const string Fetching = "正在获取模型列表…";
 
-        private async Task Test()
+        /// <summary>存下、换过去；这一套没测过就接着测一次：通不通当场知道，思考开关也认好了。</summary>
+        private void SaveAndUse()
+        {
+            if (!SaveProfile(makeCurrent: true) || KeyForRequest().Length == 0 || Testing() == _tested) return;
+            _ = Test(_status.Text + "。");
+        }
+
+        private string Testing() => ModelPresets.PairOf(_base.Text, KeyForRequest()) + "\n" + (_model.Text ?? "").Trim();
+
+        /// <param name="saved">刚存完接着测的：「已保存……」那句，留在结果前面。同一套正在测时再点，只等那一次的结果。</param>
+        private async Task Test(string saved = "")
         {
             var p = FromForm(out string err);
             if (p == null) { Status(err, true); return; }
-            if (string.IsNullOrWhiteSpace(p.Model)) { Status("还没选模型", true); return; }
-            if (string.IsNullOrEmpty(p.ApiKey)) { Status("还没填密钥", true); return; }
+            if (string.IsNullOrWhiteSpace(p.Model)) { Status("尚未选择模型", true); return; }
+            if (string.IsNullOrEmpty(p.ApiKey)) { Status("尚未填写密钥", true); return; }
             _confirmed = ModelPresets.PairOf(p.BaseUrl, p.ApiKey);
-            Status("正在测试…", false);
-            var (ok, text) = await ModelApi.PingAsync(p, CancellationToken.None);
-            if (ok) Status(text + (_models.Find(_editing)?.BaseUrl != p.BaseUrl ? "。这个地址还没保存" : ""), false);
-            else Trouble("不通", text, null);
-            if (ok && p.Name == _models.Current) _host.Line?.Reset();   // 测通了：下一句直接走主线路
+            object profile = _profileId;
+            string testing = Testing();
+            if (_testing != testing || saved.Length > 0) _saved = saved;
+            Status(_saved + "正在测试…", false);
+            if (_testing == testing) return;
+            StopProbe();
+            _testing = testing;
+            using var probe = _probe = new CancellationTokenSource();
+            var (ok, text, found) = await ModelApi.FindSwitchAsync(p, probe.Token);
+            if (_probe != probe || probe.IsCancellationRequested || profile != _profileId || _testing != testing) return;
+            _probe = null;
+            _testing = null;
             Log.Write(ok ? "模型档案：连通测试通过" : "模型档案：连通测试失败");
+            if (Testing() != testing) return;   // 测的这会儿换了一份、改了地址：结果不是现在这张表的
+            saved = _saved;
+            if (!ok) { Trouble("测试未通过", text, null, saved); return; }
+            _tested = testing;
+            if (found != _think)
+            {
+                bool onlyThis = FormText() == _loaded;
+                _think = found;
+                if (onlyThis && !SaveProfile(makeCurrent: false)) return;   // 别的都存着：认出来的这一样直接替他存；还有没存的，跟着他那次一起存
+            }
+            Status(saved + text + (_models.Find(_editing)?.BaseUrl != p.BaseUrl ? "。此地址尚未保存" : ""), false);
+            if (_editing == _models.Current) _host.Line?.Reset();   // 测通了：下一句直接走主线路
         }
 
         // ---------------- 小工具 ----------------
@@ -427,15 +548,26 @@ namespace LolisChat.Plugin
             _status.Text = text;
             _status.Foreground = bad ? Brushes.Firebrick : new SolidColorBrush(Color.FromRgb(0x2B, 0xA4, 0x71));
             _raw.Text = "";
+            _status.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            _raw.Visibility = Visibility.Collapsed;
+        }
+
+        /// <summary>模型那一行下面的小字：抓到几个、要不要自己挑。</summary>
+        private void ModelSay(string text, bool bad)
+        {
+            _modelSay.Text = text;
+            _modelSay.Foreground = bad ? SettingsTheme.Bad : SettingsTheme.SubText;
+            _modelSay.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         /// <summary>没成：认得出是哪一类就说人话，收到的原样放在下面；认不出来就给原话。</summary>
-        private void Trouble(string what, string error, string also)
+        private void Trouble(string what, string error, string also, string before = "")
         {
             string tail = also == null ? "" : $"（{also}）";
-            if (ConnectTrouble.Explain(error) is not var (kind, why)) { Status((error.StartsWith(what, StringComparison.Ordinal) ? error : what + "：" + error) + tail, true); return; }
-            Status($"{what}：{kind}。{why}{tail}", true);
+            if (ConnectTrouble.Explain(error) is not var (kind, why)) { Status(before + (error.StartsWith(what, StringComparison.Ordinal) ? error : what + "：" + error) + tail, true); return; }
+            Status($"{before}{what}：{kind}。{why}{tail}", true);
             _raw.Text = "收到的是：" + error;
+            _raw.Visibility = Visibility.Visible;
         }
 
         private static TextBox Box(double width = double.NaN) =>

@@ -16,6 +16,8 @@ namespace LolisChat.Features.Calendar
         /// <summary>写好的那句；没说成的下次接着用，不再写一遍。</summary>
         public string? Line { get; set; }
         public string? Mood { get; set; }
+        /// <summary>那句里一起提了哪几件刚到手的装扮；没提是 null。</summary>
+        public List<string>? Gifts { get; set; }
         /// <summary>没写成几次了。</summary>
         public int Tries { get; set; }
         public DateTime? NotBefore { get; set; }
@@ -67,6 +69,9 @@ namespace LolisChat.Features.Calendar
         public static SpecialDay? Due(DaysState s, IEnumerable<SpecialDay> today, DateTime now) =>
             now.Hour < FromHour ? null : today.FirstOrDefault(d => Find(s, d.Id, now) is var m && Open(m) && (m?.NotBefore is not DateTime wait || Later.Due(wait, now, RetryMinutes)));
 
+        /// <summary>今天还有祝贺要说：到手的装扮等着并进去，不另说一回。</summary>
+        public static bool Coming(DaysState s, IEnumerable<SpecialDay> today, DateTime now) => today.Any(d => Open(Find(s, d.Id, now)));
+
         private static bool Open(DayMark? m) => m == null || !m.Said && (m.Line != null || m.Tries < MaxTries);
 
         /// <summary>今天头一回见到他：记下来；生日的从这时起再等半小时。返回有没有改。</summary>
@@ -90,13 +95,14 @@ namespace LolisChat.Features.Calendar
                 && (m?.Met is not DateTime met || !Later.Due(met.AddMinutes(CardsWaitMinutes), now, CardsWaitMinutes)));
 
         /// <summary>写好了。</summary>
-        public static void Wrote(DayMark m, string line, string? mood) { m.Line = line; m.Mood = mood; m.NotBefore = null; }
+        public static void Wrote(DayMark m, string line, string? mood, IReadOnlyCollection<string>? gifts = null) { m.Line = line; m.Mood = mood; m.Gifts = gifts?.Count > 0 ? gifts.ToList() : null; m.NotBefore = null; }
 
-        /// <summary>没写成。</summary>
+        /// <summary>没写成。手上还有旧稿的，是用不了了才来重写：一起去掉，不然次数管不到它，会一直试到当天结束。</summary>
         /// <param name="tried">请求真的发出去了（没额度、线路歇着的不算一次）。</param>
         public static void Failed(DayMark m, bool tried, DateTime now)
         {
             if (tried) m.Tries++;
+            m.Line = null; m.Mood = null; m.Gifts = null;
             m.NotBefore = now.AddMinutes(RetryMinutes);
         }
 

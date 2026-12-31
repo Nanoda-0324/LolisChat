@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using LolisChat.Core;
+using LolisChat.Kernel.Budget;
 using LolisChat.Kernel.Diagnostics;
 
 namespace LolisChat.Features.Companion
@@ -17,6 +18,7 @@ namespace LolisChat.Features.Companion
         private readonly Morale _morale;
         private readonly CompanionLoop _loop;
         private readonly CodingSpan? _span;   // 「陪写代码」开着才有
+        private readonly SpendHours? _hours;
         private DateTime _lastTalk;
 
         /// <param name="cfg">当前的设置（模拟时不改它）。</param>
@@ -24,8 +26,10 @@ namespace LolisChat.Features.Companion
         /// <param name="drive">从多少开口欲开始。</param>
         /// <param name="codemate">「陪写代码」开没开。</param>
         /// <param name="hurt">她现在伤没伤心（会改，传一份抄的）；null = 没有。</param>
-        public CompanionSim(ProactiveConfig cfg, double morale, double drive, DateTime start, int seed = 1, bool codemate = false, HurtState? hurt = null)
+        /// <param name="hours">分时段设置（用假时钟的那份）；null = 不看。</param>
+        public CompanionSim(ProactiveConfig cfg, double morale, double drive, DateTime start, int seed = 1, bool codemate = false, HurtState? hurt = null, SpendHours? hours = null)
         {
+            _hours = hours;
             _cfg = cfg;
             _span = codemate ? new CodingSpan() : null;
             _lastTalk = start;
@@ -34,7 +38,7 @@ namespace LolisChat.Features.Companion
             _drive.Restore(drive, DateTime.MinValue);
             _morale = new Morale(morale, "", start, hurt);
             var scheduler = new ProactiveScheduler(new ProactiveState(), start, rng.NextDouble);
-            _loop = new CompanionLoop(scheduler, _drive, _morale, () => _cfg, rng.NextDouble);
+            _loop = new CompanionLoop(scheduler, _drive, _morale, () => _cfg.During(_hours?.Here), rng.NextDouble);
         }
 
         public double Morale => _morale.Value;
@@ -45,9 +49,10 @@ namespace LolisChat.Features.Companion
         {
             if (w.ActivityStarted) _loop.ActivityStarted();
             if (w.ActivityEnded) _loop.ActivityEnded();
+            string? talk = _hours?.Wait(Matter.Talk);
             var step = _loop.Tick(new CompanionInputs
             {
-                Now = w.Now, Away = !w.Present, IdleSeconds = w.IdleSeconds, Feeling = w.Feeling, Quiet = w.Quiet,
+                Now = w.Now, Away = !w.Present, IdleSeconds = w.IdleSeconds, Feeling = w.Feeling, Quiet = w.Quiet || talk != null, QuietRest = w.Quiet ? "安静时段" : null, TalkRest = talk, MutterRest = _hours?.Wait(Matter.Mutter),
                 PetState = w.PetSleeping ? "Sleep" : w.PetWorking ? "Work" : "Nomal", Coding = Coding(w),
             });
             if (step.MoraleTo != null) events.Add(new SimEvent { At = w.Now, Kind = "心气", Text = $"心气 · {step.MoraleTo.Replace("心气：", "")}（{_morale.Value:0}）" });

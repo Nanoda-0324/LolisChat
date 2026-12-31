@@ -31,6 +31,12 @@ namespace LolisChat.Features.Companion
         public string PetState;
         /// <summary>线路都不通、正在歇着（一句「几点再试」）；能发请求是 null。歇着时先不挑话头：定点那句欠着，线路通了、还没过补的时限就补上。</summary>
         public string LineResting;
+        /// <summary>分时段设置里，这会儿停用主动搭话（一句为什么）；能说是 null。定点那句是他定的，不看它。</summary>
+        public string TalkRest;
+        /// <summary>同上，自言自语。</summary>
+        public string MutterRest;
+        /// <summary>安静时段（一句为什么）；不在安静是 null。定点那句是他定的，不看它。</summary>
+        public string QuietRest;
         /// <summary>开口欲这一轮摇中了（drive.mode = on 时代替静默/冷却/抖动）。</summary>
         public bool DriveWants;
         /// <summary>开口欲摇中后按心气又摇中了自言自语（monologue.enabled 关时永远 false）。</summary>
@@ -222,8 +228,8 @@ namespace LolisChat.Features.Companion
                 SpeakLog.Write("定点搭话：耽搁超过 " + (int)ScheduledMakeupWindowMinutes + " 分钟，这条不补了");
                 return null;
             }
-            if (MinGapViolated(cfg.ProactiveMinGapMinutes, State.LastProactive, now))
-                return ProactiveDecision.Skip("距上一次主动开口还不到 " + cfg.ProactiveMinGapMinutes + " 分钟，定点搭话等会儿补");
+            if (MinGapViolated(cfg.ScheduledGapMinutes, State.LastProactive, now))
+                return ProactiveDecision.Skip("距上一次主动开口还不到 " + cfg.ScheduledGapMinutes + " 分钟，定点搭话等会儿补");
             if (env.Busy) return ProactiveDecision.Skip("正在说别的，或者正一起玩着（定点搭话等下一轮）");
             if (env.LineResting != null) return ProactiveDecision.Skip(env.LineResting + "（定点搭话等会儿补）");
             if (Later.Within(LastActivity, now, TimeSpan.FromMinutes(ScheduledMinIdleMinutes)))
@@ -247,7 +253,7 @@ namespace LolisChat.Features.Companion
             // 不看安静时段：安静时段是不让她半夜自己找话说；夜里还醒着干完一件活，多半是他让干的，顺口提一句合理。
             // 她要是睡着了照样不开口（下面那条）。
             if (!src.HasFresh(cfg.ActivityEventLifeMinutes)) return null;
-            if (Blocked(cfg, env) != null) return null;
+            if ((env.TalkRest ?? Blocked(cfg, env)) != null) return null;
 
             string events = src.NudgeText(cfg.ActivityEventLifeMinutes);
             src.MarkNudged(cfg.ActivityEventLifeMinutes);
@@ -260,8 +266,7 @@ namespace LolisChat.Features.Companion
         {
             if (QuotaExhausted(cfg.DailyCap, State.TodayCount))
                 return Reset("今天已经主动说过 " + State.TodayCount + " 次，到上限了");
-            if (cfg.InQuietHours(now))
-                return Reset("安静时段（" + cfg.QuietFrom + " 点到 " + cfg.QuietTo + " 点）");
+            if (env.QuietRest != null) return Reset(env.QuietRest);
             if (Later.Within(LastActivity, now, TimeSpan.FromMinutes(cfg.IdleMinutes)))
                 return Reset("距上次对话还不够静默时长");
             if (Later.Within(State.LastProactive, now, TimeSpan.FromMinutes(cfg.CooldownMinutes)))
@@ -277,7 +282,7 @@ namespace LolisChat.Features.Companion
                 case JitterVerdict.KeepWaiting: return ProactiveDecision.Skip("随机等待中（到 " + _dueAt.ToString("HH:mm", CultureInfo.InvariantCulture) + "）");
             }
 
-            string blocked = Blocked(cfg, env) ?? CodingBlocked(env);
+            string blocked = env.TalkRest ?? Blocked(cfg, env) ?? CodingBlocked(env);
             if (blocked != null) return ProactiveDecision.Skip(blocked);
 
             State.TodayCount++;
@@ -287,15 +292,14 @@ namespace LolisChat.Features.Companion
         /// <summary>开口欲接管普通搭话：只剩硬闸（上限、安静时段、最小间隔、忙、睡、工作），什么时候开口由骰子定。</summary>
         private ProactiveDecision CheckDrive(ProactiveConfig cfg, DateTime now, ProactiveEnv env)
         {
-            if (cfg.InQuietHours(now))
-                return ProactiveDecision.Skip("安静时段（" + cfg.QuietFrom + " 点到 " + cfg.QuietTo + " 点）");
+            if (env.QuietRest != null) return ProactiveDecision.Skip(env.QuietRest);
             string blocked = !env.DriveWants ? "开口欲还没到" : Blocked(cfg, env) ?? CodingBlocked(env);
             // 自言自语：不占每日上限和主动开口间隔，只看自己的间隔；不算对话（不动 LastActivity / LastProactive）
             if (env.MonologueWants && cfg.Monologue != null && cfg.Monologue.Enabled)
             {
                 if (MinGapViolated(cfg.Monologue.MinGapMinutes, State.LastMonologue, now))
                     return ProactiveDecision.Skip("刚嘀咕过，还不到 " + cfg.Monologue.MinGapMinutes + " 分钟");
-                if (blocked != null) return ProactiveDecision.Skip(blocked);
+                if ((env.MutterRest ?? blocked) is string hush) return ProactiveDecision.Skip(hush);
                 State.LastMonologue = now;
                 State.TodayMonologue++;
                 Dirty = true;
@@ -305,7 +309,7 @@ namespace LolisChat.Features.Companion
                 return ProactiveDecision.Skip("今天已经主动说过 " + State.TodayCount + " 次，到上限了");
             if (MinGapViolated(cfg.ProactiveMinGapMinutes, State.LastProactive, now))
                 return ProactiveDecision.Skip("距上一次主动开口还不到 " + cfg.ProactiveMinGapMinutes + " 分钟");
-            if (blocked != null) return ProactiveDecision.Skip(blocked);
+            if ((env.TalkRest ?? blocked) is string why) return ProactiveDecision.Skip(why);
             State.TodayCount++;
             return FireSmallTalk(now, env);
         }

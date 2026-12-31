@@ -39,6 +39,14 @@ namespace LolisChat.Features.Bond
             + (recentStickers != null && recentStickers.Any() ? "你们最近一起做过的事：" + string.Join("、", recentStickers) + "。" : "")
             + "像手写的便签：三到五句心里话，可以提到一起做过的事，黏人一点、别肉麻过头；不讨东西，不提要求，也不催他。最后一行落款。";
 
+        /// <summary>她写回来的收拾干净：去掉表情标签、草稿、引号。没写出来（不出声、太短）是空的。</summary>
+        public static string NoteText(string raw)
+        {
+            var (_, body) = MoodTag.Parse(Drafts.Last(raw));
+            string text = (body ?? "").Trim().Trim('"', '“', '”', '「', '」');
+            return Speech.IsSilent(text) || text.Length < 6 ? "" : text;
+        }
+
         public static string NoteStub(string reason) => ChatLog.LetterStub + $"（{reason}）］";
 
         public static string UnlockTask => "\n\n【这一次】只按要求的两段格式输出，不加解释、不加标题。";
@@ -83,7 +91,26 @@ namespace LolisChat.Features.Bond
             return $"【这次】你们一起攒的贴纸换来了新东西：{what}。高高兴兴地告诉他，叫他点右下角的卡片挑一个换上看看，一到两句。";
         }
 
-        public static string LooksStub(IReadOnlyList<LookItem> news) => "［系统·委托｜你们攒贴纸得了" + string.Join("、", news.Select(Looks.Title)) + "，你在告诉他］";
+        /// <summary>过节的装扮到手了，跟在写祝贺的那句指令后面：并成一回说。只列已经是他的。</summary>
+        /// <param name="days">哪个节日的：「圣诞节」。</param>
+        public static string GiftsInGreeting(string days, IReadOnlyList<LookItem> news) =>
+            $"他还刚得了{days}专属的装扮：{Gifts(news)}。已经是他的了，放在主面板小铺的「已拥有」里。祝贺的时候高高兴兴地一起告诉他，不用一件件报名字，合起来还是一到两句。" + OnlyThese;
+
+        /// <summary>祝贺早说过了，或者那天没碰上：单独说一句。</summary>
+        public static string GiftsAsk(string days, IReadOnlyList<LookItem> news) =>
+            $"【这次】他得了{days}专属的装扮：{Gifts(news)}。已经是他的了，放在主面板小铺的「已拥有」里。高高兴兴地告诉他，叫他去挑一个换上看看，不用一件件报名字，一到两句。" + OnlyThese;
+
+        private static string Gifts(IReadOnlyList<LookItem> news) => string.Join("、", news.Select(l => $"{Looks.Title(l)}（{l.About}）"));
+
+        private const string OnlyThese = "别的节日有没有、会有什么，都不提。";
+
+        /// <summary>单独说的那句留在历史里的占位句。</summary>
+        public static string GiftsStub(string days, IReadOnlyList<LookItem> news) => $"［系统·过节｜{days}过节，{GiftsSaid(news)}］";
+
+        /// <summary>占位句里的那半句：聊天页认得它，在她那句话下面放去小铺的链接。</summary>
+        public static string GiftsSaid(IReadOnlyList<LookItem> news) => ChatLog.GiftsMark + string.Join("、", news.Select(Looks.Title));
+
+        public static string LooksStub(IReadOnlyList<LookItem> news) => ChatLog.LooksStub + string.Join("、", news.Select(Looks.Title)) + "，你在告诉他］";
 
         public static string UnlockStub(Unlock u) => $"［系统·委托｜心愿簿攒满 {u.At} 枚贴纸，你解锁了{Unlock.Label(u.Kind)}「{u.Text}」］";
 

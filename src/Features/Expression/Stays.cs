@@ -5,7 +5,7 @@ using System.Linq;
 namespace LolisChat.Features.Expression
 {
     /// <summary>
-    /// 能一直待着的动作：蹲下去以后不马上起来，待上几分钟。动作包里要有两样：<see cref="Graph"/> 一口气演完的整段（下面那样没有时用），
+    /// 能一直待着的动作：低落时蹲下去以后不马上起来，待上几分钟。形象里要有两样：<see cref="Graph"/> 一口气演完的整段（下面那样没有时用），
     /// <see cref="Pose"/> 蹲下、待着、起来（A / B / C，待着的那段想有几种就写成 B_1、B_2……）；抬头看他的那段放「<see cref="Pose"/> + hold」，没有就接着待。
     /// </summary>
     /// <param name="Graph">整段的动画名，和 <see cref="LolisChat.Core.MoodActions"/> 里的一样。</param>
@@ -18,7 +18,7 @@ namespace LolisChat.Features.Expression
     /// <summary>登记能待着的动作。加一个：这里一行。</summary>
     public static class Stays
     {
-        public static readonly Stay[] All = { new Stay("drawcircle", "蹲在地上，拿手指一圈一圈地画") };
+        public static readonly Stay[] All = { new Stay("squat", "蹲在地上，抱着膝盖不起来") };
 
         /// <summary>整段的动画名 → 哪一个；不是能待着的是 null。</summary>
         public static Stay? Of(string? graph) => All.FirstOrDefault(s => s.Graph == graph);

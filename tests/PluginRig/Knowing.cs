@@ -84,13 +84,16 @@ internal static partial class Program
     /// <summary>重启、过了一天：写昨天的日记，顺带要那句话。</summary>
     private static async Task Diaries(object mod, Func<string, Task<string>> ask, Func<string, Task<string>> command, Action<bool, string, string> ok)
     {
+        // 模拟明天可能跨到月初，回顾会抢走给这轮聊天准备的回复。
+        object recap = Get(Get(Get(mod, "Settings"), "Recap"), "Value");
+        foreach (string name in new[] { "Yearly", "Monthly" }) recap.GetType().GetProperty(name).SetValue(recap, false);
         foreach (string said in new[] { "你烧烤呢", "写完了", "早点休息" }) await ask(said);
         string asked = "";
         _aside = body =>
         {
             if ((string)body["messages"][0]["content"] is not { } rules || !rules.Contains("你在写日记")) return null;
             asked = rules;
-            return new JsonObject { ["diary"] = "他问我烧烤", ["summary"] = "烧烤", ["loops"] = new JsonArray(), ["ours"] = new JsonObject { ["say"] = "你烧烤呢", ["mean"] = "随口一问" } }.ToJsonString();
+            return new JsonObject { ["diary"] = "他问我烧烤", ["summary"] = "烧烤", ["loops"] = new JsonArray(new JsonObject { ["what"] = "钢琴考级的结果", ["ask"] = DateTime.Today.AddDays(1).ToString("MM-dd") }), ["ours"] = new JsonObject { ["say"] = "你烧烤呢", ["mean"] = "随口一问" } }.ToJsonString();
         };
         _skew = DateTime.Today.AddDays(1.5) - Fixed;   // 聊天记录上的时间是这台电脑真的时间，不跟台架的钟
         string done = await command("日记");
@@ -98,6 +101,22 @@ internal static partial class Program
         _aside = null;
         ok(asked.Contains("- ours："), "写日记时顺带要一句你们之间的话", done);
         ok((await command("默契")).Contains("「你烧烤呢」随口一问（1 天，再出现一天才算）"), "…记下了，先不算数", await command("默契"));
+
+        // 日记里记下的一件事：她问过一遍，隔几个小时不再挂出来
+        var ev = Get(mod, "Events");
+        foreach (string tag in new[] { "timer", "quest", "monologue" })
+        {
+            object info = Activator.CreateInstance(T("LolisChat.Core.TurnInfo"));
+            info.GetType().GetProperty("Tag").SetValue(info, tag);
+            info.GetType().GetProperty("Reply").SetValue(info, "钢琴考级马上开始了。");
+            ev.GetType().GetMethod("RaiseTurnCompleted", Any).Invoke(ev, new[] { info });
+        }
+        _script.Enqueue("钢琴考级考得怎么样啦？");
+        string first = await ask("我回来了");
+        _skew += TimeSpan.FromHours(4);
+        string second = await ask("在忙吗");
+        ok(first.Contains("你记着想问") && first.Contains("钢琴考级的结果") && !second.Contains("钢琴考级的结果"), "惦记的事到日子挂出来，她问过就不再挂", first + "\n" + second);
+
         string log = ReadShared((string)T("LolisChat.Plugin.LolisChatPlugin").GetMethod("DataFile", Any).Invoke(null, new object[] { "log.txt" }));
         ok(!log.Contains("默契出错") && !log.Contains("见识出错") && !log.Contains("读笔记出错") && !log.Contains("日记失败"), "日志里没有报错", string.Join("\n", log.Split('\n').Where(l => l.Contains("出错") || l.Contains("失败"))));
     }

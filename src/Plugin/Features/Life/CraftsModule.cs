@@ -23,12 +23,12 @@ namespace LolisChat.Plugin
         {
             _host = host;
             var k = host.Kernel ?? throw new InvalidOperationException("内核没建起来，手艺台不启动");
-            _bench = new CraftBench(k.Heartbeat, k.Layout.State("crafts.json"), k.Log);
+            _bench = new CraftBench(k.Heartbeat, k.Layout.State("crafts.json"), k.Log) { Hours = k.Hours };
             host.Crafts = _bench;
             host.Pet.WorkStarted += w =>
             {
                 _sawStart = true;
-                if (w != null) _bench.WorkStarted(SelfCareModule.DisplayName(w), w.Time, own: host.OwnActivityStarting?.Invoke() == true);
+                if (w != null) _bench.WorkStarted(SelfCareModule.DisplayName(w), w.Time, own: host.OwnActivityStarting?.Invoke() == true, alone: host.AloneActivityStarting?.Invoke() == true);
             };
             host.Pet.WorkEnded += info => _bench.WorkEnded(info.Reason == WorkTimer.FinishWorkInfo.StopReason.TimeFinish, info.Reason.ToString());
             k.Heartbeat.After("手艺：接上重启前的", TimeSpan.FromSeconds(2), _ => host.MW.Dispatcher.BeginInvoke(new Action(ResumeAtStartup)));

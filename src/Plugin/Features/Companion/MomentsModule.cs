@@ -1,6 +1,7 @@
 using System;
 using LolisChat.Core;
 using LolisChat.Features.Companion;
+using LolisChat.Kernel.Budget;
 using LolisChat.Kernel.Journal;
 using LolisChat.Kernel.Muse;
 using LolisChat.Kernel.Voice;
@@ -38,7 +39,7 @@ namespace LolisChat.Plugin
                 var c = _host.Settings.Moments.Value;
                 var w = _k.World.Current;
                 var now = w.Now;
-                if (!w.InCharge || !_host.ModelReady || _k.Muse.Resting != null) return;   // 线路歇着：先不占今天的次数，通了再说
+                if (!w.InCharge || !_host.ModelReady || _k.Muse.RestingFor(Matter.Mutter) != null) return;   // 线路歇着、时段内停用自言自语：先不占今天的次数，过后再说
                 var mc = _host.ProactiveConfig.Morale;
                 CodingNow coding = null;
                 bool CanSay()
@@ -62,7 +63,7 @@ namespace LolisChat.Plugin
             SpeakLog.Write($"心气掉档：到「{band.Name}」，她嘀咕一句" + (reason == null ? "" : "（" + reason + "）"));
             _k.Voice.Offer(new Utterance("掉档嘀咕", async ct =>
             {
-                var r = await _k.Muse.AskAsync(new MuseRequest(BandTag, Moments.BandInstruction(band, reason)) { Shape = MuseShape.Mutter, WithState = coding == null, RecentChat = coding == null ? 6 : 0, MaxTokens = 300 }, ct).ConfigureAwait(false);
+                var r = await _k.Muse.AskAsync(new MuseRequest(BandTag, Moments.BandInstruction(band, reason)) { Shape = MuseShape.Mutter, WithState = coding == null, RecentChat = coding == null ? 6 : 0, MaxTokens = 300, Matter = Matter.Mutter }, ct).ConfigureAwait(false);
                 if (!r.Ok) { SpeakLog.Write("掉档嘀咕：没说成 " + r.Error); return null; }
                 if (r.Silent) { SpeakLog.Write("掉档嘀咕：她没出声"); return null; }
                 SpeakLog.Write($"掉档嘀咕：「{Txt.Brief(r.Text, 40)}」");

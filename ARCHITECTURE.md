@@ -40,9 +40,9 @@ LolisChat 是 VPet（Steam 上的桌宠）的一个 mod，C# / .NET 8 / WPF。�
 | 世界快照 | `LolisChat.Kernel.World` | 每拍一份只读快照：他在不在（在 / 走开 / 熄屏 / 全屏 / 打字中）、她在干嘛、时段、前台、在放的歌、她的几个数 | 「看见」只能有一个定义，否则就会出现「全屏时算被晾着」这类误判 |
 | 事件簿 | `LolisChat.Kernel.Journal` | 她身上发生的每件事，按月追加记录；聊天记录小标签、回忆册、日记、工作日志都是它的视图 | 以前七八处各记各的 |
 | 开口仲裁 | `LolisChat.Kernel.Voice` | 所有「想说话」变成候选，按优先级、过期、全局间隔、安静时段、全屏、他是否正在打字选出一句；他让她「安静一会儿」（`Hush`）时只放紧急的 | 以前 22 处直接让她说话，会撞车、会扎堆 |
-| 灵感服务 | `LolisChat.Kernel.Muse` | 旁路请求：人设 + 挑过的上下文 + 指令 + 输出格式，统一记账、不开思考、静默判断、表情标签 | 以前 10 处各建模型客户端 |
+| 灵感服务 | `LolisChat.Kernel.Muse` | 旁路请求：人设 + 挑过的上下文 + 指令 + 输出格式，统一记账、不开思考、静默判断、表情标签；每个请求写明属于哪一类（`Matter`），分时段设置停用的在发出前拦下 | 以前 10 处各建模型客户端 |
 | 展台 | `LolisChat.Kernel.Showcase` | 作品（画、笔记、纸条……）排队、存盘，他看得见时一件件拿出来 | 以前各写一份、只在内存，重启就丢 |
-| 花费账房 | `LolisChat.Kernel.Budget` | 按类别（聊天、旁路、看图、出图、搜索）的日预算和档位（省钱 / 平衡 / 尽兴） | 花钱的地方都要先问它 |
+| 花费账房 | `LolisChat.Kernel.Budget` | 按类别（聊天、旁路、看图、出图、搜索）的日预算和档位（省钱 / 平衡 / 尽兴）；分时段设置（`HoursSettings`、`SpendHours`）：当前时刻采用哪份档案、哪一类事停用 | 花钱的地方都要先问它 |
 | 设置模型 | `LolisChat.Kernel.Settings` | 配置类自带说明（中文名、说明、单位、范围、归属、主项 / 细调 / 实验室），设置页据此生成；默认值、校验、档位、存盘 | 以前 159 项手工接线、默认值靠补丁 |
 | 数据仓 | `LolisChat.Kernel.Storage` | 数据目录布局、带版本的文件、自动备份轮换、一次性迁移 | 以前数据目录平铺 83 个文件 |
 | 调试台 | `LolisChat.Kernel.Diagnostics` | 一行命令做调试（让她说一句、开活、快进作画……），聊天里 `/调试`、设置「实验室」、数据目录 `debug.cmd`（设置里打开才认）三个入口 | 以前 10 个 `.flag` 文件 |
@@ -52,7 +52,7 @@ LolisChat 是 VPet（Steam 上的桌宠）的一个 mod，C# / .NET 8 / WPF。�
 | 领域 | 目录 | 包含 |
 |---|---|---|
 | 状态 | `Companion` | 心气、开口欲、和 VPet 心情的联动（只往下压，不直接加 VPet 的钱、经验、属性、好感：官方的 mod 规矩，有测试守着）；效果表（哪件事动哪个数、动多少） |
-| 陪伴 | `Companion` | 主动搭话、自言自语、作息（安静时段、夜间睡眠）、补看卡片 |
+| 陪伴 | `Companion` | 主动搭话、自言自语、作息（夜间睡眠；安静时段是分时段设置里的一份档案）、补看卡片 |
 | 生活与作品 | `Life` | 自理（自己找事做）、日程、手艺引擎（画画、研究……三步）、小书架 |
 | 我们之间 | `Bond` | 小委托、心愿单、贴纸、小纸条、约定、里程碑、装扮、星糖和小铺、内容包 |
 | 小游戏 | `Play` | 猜拳、掷骰子：判输赢、一局结一次、一天发几次心气、她什么时候来叫他玩 |
@@ -71,6 +71,7 @@ LolisChat 是 VPet（Steam 上的桌宠）的一个 mod，C# / .NET 8 / WPF。�
 | 想加 | 接到 |
 |---|---|
 | 一项设置 | 在配置类的属性上写 `[Setting]`，设置页自动出现 |
+| 一种由她发起的模型请求 | `MuseRequest` 写明 `Matter`（未写明的按主动搭话处理，用户安排的写 `Always` 或 `ByUser`）；占用名额、记「今天做过了」之前先查 `Muse.RestingFor` |
 | 设置页上手搭的一块（状态小字、按钮、大段文字） | 在 `src/Plugin/Settings/SettingsBlocks.cs` 的 `Register` 登记一行，搭法写在对应那页的 `SettingsBlocks.<页>.cs` 里；里面有要点「保存」的框就登记到 `v.Unsaved`（`Kernel/Settings/UnsavedWork.cs`），没存就走会先问他 |
 | 主面板的一栏 | 实现 `IPanelTab`，在 `MainPanel` 加 `public const string` 栏名、`Tabs` 行和 `ViewOf` 分支，并同步加进 `SlashActions.PanelTabs`（`RepoTests` 守着） |
 | 右下角的一张卡片（晨间小报这类） | `CornerCards.Show(new CornerCard { … })`：同时只显示一张，别的排队；安静一会儿时先攒着 |
@@ -84,6 +85,7 @@ LolisChat 是 VPet（Steam 上的桌宠）的一个 mod，C# / .NET 8 / WPF。�
 | 一条调试命令 | 向调试台登记 |
 | 实况里的一句 | 登记实况片段 |
 | 她的一个新动作（[打哈欠] 这类） | 在 `src/Core/MoodActions.cs` 登记一行（标签、什么情绪下用、VPet 动画名；名字用调试命令「动作表」查） |
+| 她的一个动作想放 VPet 自带画里的一段 | `src/Features/Expression/OfficialCuts.cs` 写取哪个文件夹、一共几张、要哪几张，再把动画名写在 `MoodActions` 那一行的最前面，后面留一个取不到时用的；`OfficialCuts.From` 也加一句用的哪一段，动作库「原版改编」照它写；插进形象里归 `PetSpeech.Cuts`。跑 `pose.sh 真原画` |
 | 她什么时候做哪几个动作 | 在 `src/Features/Companion/ActBook.cs` 的总表里加一条或改一条；设置「动作」页照表列出来，用的时候走 `ActRules`（他改过的算数） |
 | 一件样子（主面板皮肤、气泡、摸头特效、贴纸样式、对话框）、一个节日的专属 | 往 `mod/lolischat/pack.json` 里加一条，图放 `mod/lolischat/art`；写法和别人的内容包一样（docs/改装指南.md「内容包」）。读包 `LookPacks`，画出来 `Wardrobe`，不用改代码 |
 | 设置「关于 LolisChat」里的一条说明 | `mod/lolischat/about.md`（文件开头写着怎么写）；要引用一个数，设置里的写 `{节.项}`，代码里的在 `src/Plugin/Settings/AboutFacts.cs` 登记，写 `{=名字}` |
@@ -108,7 +110,7 @@ LolisChat 是 VPet（Steam 上的桌宠）的一个 mod，C# / .NET 8 / WPF。�
 | `memory\` | 记忆、日记 |
 | `logs\` | 运行日志、开口日志（太大就改名 .old 重新开始）、账本（一天一个文件）、诊断报告 |
 | `backups\` | 迁移和大改前的自动备份（最多 10 份，日志和工作区不备） |
-| `workspace\` | 工作区：他自己往里放、自己去翻的文件（书架、画画的参考图和仓库、截图、发言蒸馏本）；早先的版本放在 `VPet\mod\LolisChat\workspace`，那边已有的接着用 |
+| `workspace\` | 工作区：他自己往里放、自己去翻的文件（书架、表情图、画画的参考图和仓库、截图、发言蒸馏本）；早先的版本放在 `VPet\mod\LolisChat\workspace`，那边已有的接着用 |
 
 旧布局（1.x，平铺）由迁移工具一次性搬过来：先备份、再演练、逐项核对、确认后才切换，30 天内能退回。
 

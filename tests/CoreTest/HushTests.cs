@@ -34,9 +34,10 @@ internal static partial class Program
         hush.Stop();
         hush.Stop();
         Check(hush.Until == null && changed == before + 1, "提前结束；没在安静时再结束不通知");
-        Check(Hush.NextMorning(new DateTime(2026, 12, 15, 23, 0, 0), 8) == new DateTime(2026, 12, 16, 8, 0, 0)
-            && Hush.NextMorning(new DateTime(2026, 12, 16, 3, 0, 0), 8) == new DateTime(2026, 12, 16, 8, 0, 0)
-            && Hush.NextMorning(new DateTime(2026, 12, 16, 8, 0, 0), 8) == new DateTime(2026, 12, 17, 8, 0, 0), "到明早：还没到 8 点是今天的 8 点，过了是明天的");
+        var eight = TimeSpan.FromHours(8);
+        Check(Hush.NextMorning(new DateTime(2026, 12, 15, 23, 0, 0), eight) == new DateTime(2026, 12, 16, 8, 0, 0)
+            && Hush.NextMorning(new DateTime(2026, 12, 16, 3, 0, 0), eight) == new DateTime(2026, 12, 16, 8, 0, 0)
+            && Hush.NextMorning(new DateTime(2026, 12, 16, 8, 0, 0), eight) == new DateTime(2026, 12, 17, 8, 0, 0), "到明早：还没到 8 点是今天的 8 点，过了是明天的");
         File.WriteAllText(path, "{ 坏了");
         Check(new Hush(path, clock, log).Until == null, "存的文件坏了：当没在安静");
 

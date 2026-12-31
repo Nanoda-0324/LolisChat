@@ -16,7 +16,7 @@ namespace LolisChat.Core
 
         /// <summary>开头的标签：表情和动作都认（没对上动画的也认出来去掉，免得原样显示给他看）。</summary>
         private static readonly Regex Head = new Regex(
-            @"^\s*[\[［【](" + string.Join("|", Moods.Concat(MoodActions.All.Select(a => a.Tag)).Select(Regex.Escape)) + @")[\]］】]\s*", RegexOptions.Compiled);
+            @"^\s*[\[［【](" + string.Join("|", Moods.Concat(MoodActions.All.Select(a => a.Tag)).Concat(MoodActions.Merged.Keys).Select(Regex.Escape)) + @")[\]］】]\s*", RegexOptions.Compiled);
 
         /// <summary>她自己编的标签（「[不服气]人家才不是懒」）：表里没有，配不上动作，但也别原样念给他看。只认开头方括号里一到四个汉字、后面还有话的；【】多半是标题，「[注意]」「[结论]」这种小标题也不动。</summary>
         private static readonly Regex MadeUp = new Regex(@"^\s*[\[［](?!(?:注意|提示|提醒|警告|重要|结论|总结|小结|步骤|第.步|原因|方案|建议|备注|补充|结果|问题|回答|答案|示例|例子|说明|要点|重点|更新|待办|完成|已完成|未完成|图片|链接|文件|代码)[\]］])[\u4e00-\u9fff]{1,4}[\]］]\s*(?=\S)", RegexOptions.Compiled);
@@ -73,12 +73,12 @@ namespace LolisChat.Core
         {
             if (string.IsNullOrEmpty(reply)) return (null, reply);
             var m = Head.Match(reply);
-            if (m.Success) return (m.Groups[1].Value, reply.Substring(m.Length));
+            if (m.Success) return (MoodActions.Now(m.Groups[1].Value), reply.Substring(m.Length));
             m = MadeUp.Match(reply);
             if (!m.Success) return (null, reply);
             string rest = reply.Substring(m.Length);
             m = Head.Match(rest);   // 「[不服气][害羞]……」：编的后面跟着一个真的
-            return m.Success ? (m.Groups[1].Value, rest.Substring(m.Length)) : (null, rest);
+            return m.Success ? (MoodActions.Now(m.Groups[1].Value), rest.Substring(m.Length)) : (null, rest);
         }
 
         /// <summary>是动作（不是说话表情）。</summary>

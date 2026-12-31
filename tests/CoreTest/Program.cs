@@ -160,6 +160,7 @@ internal static partial class Program
         LiveTests();
         StarTests();
         await ChatPicTests();
+        DeskPicTests();
         MigrationTests();
         TextVersionTests();
         RepoTests();
@@ -250,6 +251,7 @@ internal static partial class Program
         await LineSentTests();
         await LineRestTests();
         await MuseRestTests();
+        await HoursTests();
         LineRestSchedulerTests();
         await VoiceYieldTests();
         await ErrandOffTests();

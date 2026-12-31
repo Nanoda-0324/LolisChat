@@ -46,6 +46,8 @@ namespace LolisChat.Features.Bond
         }
 
         public const double RefreshDays = 3;
+        /// <summary>这一件惦记到什么时候：连开始那天一共 RefreshDays 天，在零点换，不在半天当中。</summary>
+        public static DateTime Until(State w) => w.Since == default ? default : w.Since.Date.AddDays(RefreshDays);
         /// <summary>跟他说话时最多隔这么久提一次。</summary>
         public const double MentionEveryHours = 8;
         /// <summary>自己嘀咕时最多隔这么久想起一次。</summary>
@@ -127,7 +129,7 @@ namespace LolisChat.Features.Bond
             }
         }
 
-        /// <summary>没有心愿、或者已经惦记了 RefreshDays 天：换一件。返回是否换了。</summary>
+        /// <summary>没有心愿、或者惦记到头了（<see cref="Until"/>）：换一件。返回是否换了。</summary>
         public bool Refresh(IEnumerable<Item> candidates, DateTime now, Random rng)
         {
             lock (_sync)
@@ -138,7 +140,7 @@ namespace LolisChat.Features.Bond
                 bool missing = !string.IsNullOrEmpty(Now.Name) && Matches(shop).Count == 0;
                 // 没记价格的旧档认不准原件，照原来的期限再换，不能刚补读就拿候选覆盖。
                 if ((!missing || Now.Price <= 0) && !string.IsNullOrEmpty(Now.Name) &&
-                    Later.Within(Now.Since, now, TimeSpan.FromDays(RefreshDays))) return false;
+                    Later.Within(Now.Since, now, Until(Now) - Now.Since)) return false;
                 if (string.IsNullOrEmpty(Now.Name) && !string.IsNullOrEmpty(Now.LastFulfilled) && Later.Within(Now.FulfilledAt, now, TimeSpan.FromDays(RestDaysAfterFulfilled))) return false;
                 var it = Pick(shop, rng, Now.Name ?? Now.LastFulfilled);
                 if (it == null)
@@ -154,6 +156,9 @@ namespace LolisChat.Features.Bond
             }
         }
 
+        // 每小时才挑下一件。已到期的不能再提或兑现，旧档没有起始日时仍交给刷新处理。
+        private bool Ended(DateTime now) => Now.Since != default && now >= Until(Now);
+
         /// <summary>实况片段：刚吃到心愿 90 分钟内说惊喜；否则两小时最多提一次她在馋什么。</summary>
         public string Fragment(DateTime now, double money)
         {
@@ -161,7 +166,7 @@ namespace LolisChat.Features.Bond
             {
                 if (!string.IsNullOrEmpty(Now.LastFulfilled) && Later.Within(Now.FulfilledAt, now, TimeSpan.FromMinutes(90)))
                     return $"刚{Got(Now.FulfilledType)}心心念念的「{Now.LastFulfilled}」（心愿单上那件，可高兴了）";
-                if (string.IsNullOrEmpty(Now.Name) || Later.Within(Now.LastMention, now, TimeSpan.FromHours(MentionEveryHours))) return null;
+                if (Ended(now) || string.IsNullOrEmpty(Now.Name) || Later.Within(Now.LastMention, now, TimeSpan.FromHours(MentionEveryHours))) return null;
                 Now.LastMention = now;
                 Save();
                 string purse = money >= Now.Price ? (Now.Type == "Gift" ? "钱是够的，就是还没买" : "钱是够的，就是还没吃上") : $"还差 {Now.Price - money:0} 金币";
@@ -179,7 +184,7 @@ namespace LolisChat.Features.Bond
             {
                 if (!string.IsNullOrEmpty(Now.LastFulfilled) && Later.Within(Now.FulfilledAt, now, TimeSpan.FromMinutes(90)))
                     return $"刚{Got(Now.FulfilledType)}心心念念的「{Now.LastFulfilled}」，还美着呢";
-                if (string.IsNullOrEmpty(Now.Name) || Later.Within(Now.LastPeek, now, TimeSpan.FromHours(PeekEveryHours))) return null;
+                if (Ended(now) || string.IsNullOrEmpty(Now.Name) || Later.Within(Now.LastPeek, now, TimeSpan.FromHours(PeekEveryHours))) return null;
                 Now.LastPeek = now;
                 Save();
                 return $"心里一直{(Now.Type == "Gift" ? "想要" : "馋")}「{Now.Name}」（{Now.Price:0} 金币）";
@@ -194,7 +199,7 @@ namespace LolisChat.Features.Bond
         {
             lock (_sync)
             {
-                if (!Eligible(given) || given.Name != Now.Name) return false;
+                if (Ended(now) || !Eligible(given) || given.Name != Now.Name) return false;
                 var hits = Matches(shop);
                 if (hits.Count != 1 || hits[0].Type != given.Type || hits[0].Price != given.Price) return false;
                 Now.Type = given.Type;
@@ -207,7 +212,7 @@ namespace LolisChat.Features.Bond
         {
             lock (_sync)
             {
-                if (string.IsNullOrEmpty(Now.Name) || string.IsNullOrEmpty(name) || name.Trim() != Now.Name) return false;
+                if (Ended(now) || string.IsNullOrEmpty(Now.Name) || string.IsNullOrEmpty(name) || name.Trim() != Now.Name) return false;
                 var before = Now.Copy();
                 Now.FulfilledId = Now.Since.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture) + "|" + Now.Name;
                 Now.LastFulfilled = Now.Name; Now.FulfilledType = Now.Type; Now.FulfilledAt = now; Now.Rewarded = false; Now.Name = null; Now.Price = 0; Now.Type = null;

@@ -13,7 +13,8 @@ namespace LolisChat.Plugin
     ///    （不重新 Main.Say，读出声的 mod 会念两遍）；
     /// 2. 上一句的气泡字打完一秒多以后让她收嘴，见到说话的动画就收，不管是不是下一句的 → 下一句起手时不让它收（<see cref="MayClose"/>）；
     ///    收嘴和起手正好挤在同一下、没拦住的，也再起手一次。
-    /// 他摸她、拎她、她去干活、别人说话把起手打断的，照旧让路。只看最近的一句；姿势自己有一套（<see cref="PoseTalk"/>）。
+    /// 正要开口就被叫去干活的（自己到点、他派的、会派活的 mod），嘴让给干活，话照样冒气泡。
+    /// 他摸她、拎她、别人说话把起手打断的，照旧让路。只看最近的一句；姿势自己有一套（<see cref="PoseTalk"/>）。
     /// </summary>
     internal sealed class SayStart
     {
@@ -38,6 +39,7 @@ namespace LolisChat.Plugin
         private long _shut;      // 起手之前，上一句几时收的嘴
         private int _ticket, _tries;
         private bool _yield;     // 起手以后别人开过气泡：再出岔子也不补
+        private bool _working;   // 最近一次是被干活的动画顶掉的：不再起手，只把气泡补上
 
         private SayStart(LolisChatPlugin host, LolisSay say, string graph) { _host = host; _say = say; _graph = graph; }
 
@@ -96,6 +98,7 @@ namespace LolisChat.Plugin
             {
                 if (_now != this) return;
                 long now = Environment.TickCount64;
+                bool work = graph.Type == GraphInfo.GraphType.Work;
                 bool shut = graph.Type == GraphInfo.GraphType.Say && graph.Animat == GraphInfo.AnimatType.C_End;
                 if (graph.Type == GraphInfo.GraphType.Say && graph.Animat == GraphInfo.AnimatType.A_Start
                     && ReferenceEquals(_handing, _say) && string.Equals(graph.Name, _graph, StringComparison.OrdinalIgnoreCase))
@@ -108,8 +111,9 @@ namespace LolisChat.Plugin
                     if (!crowded) return;
                 }
                 else if (_started == 0) { if (shut) _shut = now; return; }
-                else if (_yield || !(Idle(graph.Type) || shut) || now - _started >= EchoMs) { End(); return; }
-                if (_tries++ >= Tries) { End(); return; }
+                else if (_yield || !work && (!(Idle(graph.Type) || shut) || now - _started >= EchoMs)) { End(); return; }
+                if (!work && _tries++ >= Tries) { End(); return; }
+                _working = work;
                 ticket = ++_ticket;
             }
             _host.MW.Dispatcher.BeginInvoke(new Action(() =>
@@ -118,11 +122,19 @@ namespace LolisChat.Plugin
                 wait.Tick += (_, __) =>
                 {
                     wait.Stop();
-                    lock (Sync) if (_now != this || ticket != _ticket) return;
-                    Again();
+                    bool work;
+                    lock (Sync) { if (_now != this || ticket != _ticket) return; work = _working; }
+                    if (work) Plain(); else Again();
                 };
                 wait.Start();
             }));
+        }
+
+        /// <summary>她已经在干活了：只冒气泡，不张嘴，手里的活不停。界面线程。</summary>
+        private void Plain()
+        {
+            Log.Write("说话：正要开口就去干活了，只冒气泡");
+            _host.MW.Main.MsgBar?.Show(_host.MW.Core.Save?.Name ?? "", _say.Text, null, _say.MsgContent);
         }
 
         private void Again()

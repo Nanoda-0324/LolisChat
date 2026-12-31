@@ -29,15 +29,15 @@ internal static partial class Program
             var dice = new Random(7);
             return Enumerable.Range(0, 1200).Select(_ => BodyLanguage.IdleAction(morale, null, hour, 0.8, 0.8, dice.NextDouble, has, scene: scene)).ToHashSet();
         }
-        Check(Calm(55, 15, null).SetEquals(new[] { native, "伸懒腰", "记笔记", "查资料", "灵机一动", "偷笑", "眼巴巴", "喝茶", "吃零食" }) && Calm(55, 8, null).Contains("揉眼睛") && !Calm(55, 8, null).Contains("喝茶"), "心气平常：下午喝茶吃零食，早上揉眼睛 " + string.Join("、", Calm(55, 15, null)));
-        Check(Calm(90, 15, null).IsSupersetOf(new[] { "欢呼", "骄傲", "喝茶" }) && Calm(70, 8, null).IsSupersetOf(new[] { "调侃", "探头", "揉眼睛" }) && !Calm(70, 8, null).Contains("骄傲"), "高兴时也看场合：很开心欢呼、骄傲，也喝茶；早上照样揉眼睛");
+        Check(Calm(55, 15, null).SetEquals(new[] { native, "打哈欠", "记笔记", "查资料", "灵机一动", "偷笑", "眼巴巴", "探头", "喝茶", "吃零食" }) && Calm(55, 8, null).Contains("打哈欠") && !Calm(55, 8, null).Contains("喝茶"), "心气平常：下午喝茶吃零食，早上打哈欠 " + string.Join("、", Calm(55, 15, null)));
+        Check(Calm(90, 15, null).IsSupersetOf(new[] { "欢呼", "骄傲", "喝茶" }) && Calm(70, 8, null).IsSupersetOf(new[] { "调侃", "探头", "打哈欠" }) && !Calm(70, 8, null).Contains("骄傲"), "高兴时也看场合：很开心欢呼、骄傲，也喝茶；早上照样打哈欠");
         Check(!Calm(55, 15, "写代码").Contains("跳舞") && Calm(90, 15, "写代码").IsSupersetOf(new[] { "探头", "祈祷", "感兴趣", "加油", "欢呼" }) && Calm(55, 15, "写代码").All(t => t == native || MoodTag.IsAction(t)), "他忙着就探头看看、鼓个劲；跳舞归 VPet，自己不跳");
         Check(Calm(55, 15, "写代码", _ => false).SetEquals(new[] { native }), "形象里没有的不挑");
         Check(Calm(90, 15, null, t => t == "骄傲").SetEquals(new[] { native, "骄傲" }) && Calm(90, 15, null, t => t == "喝茶").SetEquals(new[] { native, "喝茶" }), "挑中的那一半里都做不了：看另一半，不急着退回原版");
-        Check(BodyLanguage.IdleAction(40, MoraleStyle.Angry, 15, 0.8, 0.8, low) == "跺脚" && BodyLanguage.IdleAction(40, MoraleStyle.Sharp, 15, 0.8, 0.8, low) == "叹气"
+        Check(BodyLanguage.IdleAction(40, MoraleStyle.Angry, 15, 0.8, 0.8, low) == "鼓脸" && BodyLanguage.IdleAction(40, MoraleStyle.Sharp, 15, 0.8, 0.8, low) == "鼓脸"
             && BodyLanguage.IdleAction(40, MoraleStyle.Clingy, 15, 0.8, 0.8, low) == "揪衣角" && BodyLanguage.IdleAction(25, MoraleStyle.Sad, 15, 0.8, 0.8, high) == "委屈"
-            && BodyLanguage.IdleAction(45, null, 15, 0.8, 0.8, low) == "委屈", "心气低：按样子挑（生气跺脚、毒舌叹气、撒娇揪衣角、失落委屈）");
-        Check(BodyLanguage.IdleAction(60, null, 23, 0.8, 0.8, low) == "揉眼睛" && BodyLanguage.IdleAction(60, null, 2, 0.8, 0.8, high) != "揉眼睛" && Calm(60, 23, null).Contains("打哈欠"), "深夜一半几率犯困：揉眼睛，或者 VPet 的打哈欠");
+            && BodyLanguage.IdleAction(45, null, 15, 0.8, 0.8, low) == "委屈", "心气低：按样子挑（生气、毒舌鼓脸，撒娇揪衣角、失落委屈）");
+        Check(BodyLanguage.IdleAction(60, null, 23, 0.8, 0.8, low) == "打哈欠" && BodyLanguage.IdleAction(60, null, 2, 0.8, 0.8, high) != "打哈欠" && Calm(60, 23, null).Contains("打哈欠") && !Calm(60, 22, null).Contains("打哈欠"), "深夜一半几率犯困打哈欠；晚上还不困");
         Check(BodyLanguage.IdleAction(60, null, 15, 0.1, 0.8, low) == "饿了" && BodyLanguage.IdleAction(60, null, 15, 0.8, 0.1, low) == "渴了" && BodyLanguage.IdleAction(60, null, 15, -1, -1, low) == native,
             "饿了、渴了先说饿渴（读不到不算）");
         Check(new[] { 90.0, 70, 40, 25 }.SelectMany(v => new[] { null, MoraleStyle.Angry, MoraleStyle.Clingy, MoraleStyle.Sharp }.Select(s => BodyLanguage.IdleAction(v, s, 15, 0.8, 0.8, high)))
@@ -52,9 +52,9 @@ internal static partial class Program
         Check((from v in moods from s in styles from h in new[] { 1, 15 } from r in rolls select BodyLanguage.IdleAction(v, s, h, 0.8, 0.8, () => r, _ => false)).All(t => t == native), "一个动作都没有（设置里关了动作）：都交给 VPet 自己挑");
         // 低落专用的动作：样子低落、有画才挑得到，按「心气低时的样子」分
         System.Collections.Generic.HashSet<string> LowPicks(string s, double v) => (from r in rolls select BodyLanguage.IdleAction(v, s, 15, 0.8, 0.8, () => r, t => MoodActions.Find(t).LowOnly || t == "蹲下")).Where(t => t != native && t != "蹲下").ToHashSet();
-        Check(LowPicks(MoraleStyle.Angry, 35).SetEquals(new[] { "跺脚", "背过身去" }) && LowPicks(MoraleStyle.Sharp, 35).SetEquals(new[] { "叹气", "背过身去" }) && LowPicks(MoraleStyle.Clingy, 35).SetEquals(new[] { "揪衣角" }),
-            "低落：生气的跺脚、背过身，毒舌的叹气、背过身，撒娇的揪衣角");
-        Check(LowPicks(null, 35).SetEquals(new[] { "叹气", "揪衣角", "抱着抱枕", "蹲着画圈" }) && LowPicks(MoraleStyle.Sad, 25).SetEquals(new[] { "抹眼泪", "叹气", "抱着抱枕", "蹲着画圈" }), "低落：照人设的叹气、揪衣角、抱抱枕、画圈；30 以下会掉眼泪");
+        Check(LowPicks(MoraleStyle.Angry, 35).SetEquals(new[] { "背过身去" }) && LowPicks(MoraleStyle.Sharp, 35).SetEquals(new[] { "背过身去" }) && LowPicks(MoraleStyle.Clingy, 35).SetEquals(new[] { "揪衣角" }),
+            "低落：生气的、毒舌的背过身，撒娇的揪衣角");
+        Check(LowPicks(null, 35).SetEquals(new[] { "揪衣角", "抱着抱枕" }) && LowPicks(MoraleStyle.Sad, 25).SetEquals(new[] { "抹眼泪", "抱着抱枕" }), "低落：照人设的揪衣角、抱抱枕；30 以下会掉眼泪");
         // 坐一整天：同一个动作隔开来，挑得出就不退回原生
         var dice = new Random(12);
         var last = new Dictionary<string, DateTime>();
@@ -67,11 +67,11 @@ internal static partial class Program
         var again = day.Where(x => x.tag != native).GroupBy(x => x.tag).SelectMany(g => g.Zip(g.Skip(1), (a, b) => (b.at - a.at).TotalMinutes)).ToList();
         Check(day.Count > 70 && again.Min() >= 20 && again.Count(m => m < 45) <= again.Count / 20 && day.Count(x => x.tag == native) < day.Count * 0.25,
             $"坐一整天 {day.Count} 次：同一个动作最近隔 {again.Min():0} 分钟，原生 {day.Count(x => x.tag == native)} 次");
-        Check(BodyLanguage.Fresh(_ => native, _ => true, _ => 1) == native && BodyLanguage.Fresh(fits => fits("伸懒腰") ? "伸懒腰" : native, _ => true, _ => 30) == "伸懒腰" && BodyLanguage.Fresh(fits => fits("伸懒腰") ? "伸懒腰" : native, _ => true, _ => 5) == native,
+        Check(BodyLanguage.Fresh(_ => native, _ => true, _ => 1) == native && BodyLanguage.Fresh(fits => fits("打哈欠") ? "打哈欠" : native, _ => true, _ => 30) == "打哈欠" && BodyLanguage.Fresh(fits => fits("打哈欠") ? "打哈欠" : native, _ => true, _ => 5) == native,
             "都刚做过：半小时前的可以再来，五分钟前的不行；本来就轮到 VPet 自己挑的照旧");
         // 干活歇一下
-        Check(BodyLanguage.WorkBreak(15, low) == "伸懒腰" && BodyLanguage.WorkBreak(23, low) == "揉眼睛" && WithoutPack(() => BodyLanguage.WorkBreak(15, low, stock.Contains)) == "打哈欠" && BodyLanguage.WorkBreak(15, low, _ => false) == native,
-            "干活歇一下：伸懒腰、喝茶这类，晚上犯困；没装动作包就打哈欠或 VPet 自己的");
+        Check(BodyLanguage.WorkBreak(15, low) == "打哈欠" && BodyLanguage.WorkBreak(15, high) == "加油" && BodyLanguage.WorkBreak(23, low) == "打哈欠" && WithoutPack(() => BodyLanguage.WorkBreak(15, low, stock.Contains)) == "打哈欠" && BodyLanguage.WorkBreak(15, low, _ => false) == native,
+            "干活歇一下：打哈欠、喝茶这类，晚上犯困；没装动作包就打哈欠或 VPet 自己的");
         Check((from h in new[] { 2, 10, 22 } from r in rolls select BodyLanguage.WorkBreak(h, () => r)).Where(t => t != native).All(MoodTag.IsAction), "歇一下挑的也都在动作表里");
         var t0 = new DateTime(2026, 12, 16, 15, 0, 0);
         Check(BodyLanguage.NextIdle(t0, 12, low) == t0.AddMinutes(6) && BodyLanguage.NextIdle(t0, 12, () => 1.0) == t0.AddMinutes(18), "下一次：12 分钟上下浮动一半");

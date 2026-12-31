@@ -12,7 +12,7 @@ namespace LolisChat.Core
     /// config.json：对话线路（接口、密钥、模型）和对话参数。缺字段用默认值，文件不存在就按默认值写一份。
     /// 这一节不在 settings.json 里：设置页通过 ConfigFileSource 读写 config.json（键名是属性名原样，大写开头）。
     /// </summary>
-    [SettingsSection("config", "连接与花费", "对话线路", Summary = "每份档案是一套接口、密钥和模型。", Order = 1)]
+    [SettingsSection("config", "连接与花费", "对话线路", Summary = "选择服务商，填写密钥，点「保存并使用」。", Order = 1)]
     [SettingCard("工作台", Page = "能力与安全", Order = 2.5, Summary = "帮你干活的那个窗口。")]
     public sealed class LolisConfig
     {
@@ -24,9 +24,9 @@ namespace LolisChat.Core
         public string Profile { get; set; } = "";
         /// <summary>备用线路用哪份档案：主线路实在连不上时改走它（见 LineGuard）。"" = 不用；null = 还没定过（启动时有 DeepSeek 官方就默认用它）。</summary>
         public string BackupProfile { get; set; }
-        /// <summary>请求里带 DeepSeek 的 thinking 参数；别家接口不认就关掉（档案里设）。</summary>
+        /// <summary>请求里带 thinking 参数（跟着档案走，见 <see cref="ThinkingSwitch"/>）。</summary>
         public bool ThinkingParam { get; set; } = true;
-        /// <summary>档位参数的写法（档案里设）：deepseek = reasoning_effort low/high/max；openai = low/medium/high（关 = none）；none = 不发。</summary>
+        /// <summary>档位参数的写法（跟着档案走）：deepseek = reasoning_effort low/high/max；openai = low/medium/high（关 = none）；enable_thinking = 只有开和关；none = 不发。</summary>
         public string EffortStyle { get; set; } = "deepseek";
         [Setting("单次最多输出", Unit = "token", Min = 256, Max = 65536, Level = SettingLevel.Lab, Hint = "太小的话长回复会断掉")]
         public int MaxTokens { get; set; } = 8192;

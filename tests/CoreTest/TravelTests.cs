@@ -55,7 +55,7 @@ internal static partial class Program
         Check(day.Count == 2 && day.All(i => i.Kind == DayKind.Life) && day[0].Text == "出门旅行 · 去雪山", "出门、回来都上「她的一天」");
 
         // 路上她还在桌面上：照常搭话、嘀咕、掷骰子；他正看故事（Busy）时不搭
-        var cfg = new ProactiveConfig { JitterMinutes = 0, QuietEnabled = false };
+        var cfg = new ProactiveConfig { JitterMinutes = 0 };
         ProactiveDecision Ask(bool watching) => new ProactiveScheduler(new ProactiveState(), t0, () => 0.5)
             .Check(cfg, t0.AddHours(1), new ProactiveEnv { IsActiveApi = true, DriveWants = true, PetState = "Travel", Busy = watching });
         Check(Ask(false).Speak && !Ask(true).Speak, "旅行路上照常搭话；他正看这一站的故事就不搭");

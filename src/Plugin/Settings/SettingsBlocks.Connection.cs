@@ -24,10 +24,9 @@ namespace LolisChat.Plugin
         {
             var h = v.Host;
             var panel = new StackPanel();
-            panel.Children.Add(Note("选一家服务商，填好密钥，模型会自动列出来。"));
             var editor = new ModelPanel(h, v.Unsaved);
             var models = editor.Root;
-            models.Margin = new Thickness(0, 8, 0, 8);
+            models.Margin = new Thickness(0, 4, 0, 8);
             SettingsTheme.Soften(models);
             panel.Children.Add(models);
             v.OnLeave(editor.StopFetching);

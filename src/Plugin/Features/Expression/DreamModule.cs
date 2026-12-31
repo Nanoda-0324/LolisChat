@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using LolisChat.Core;
 using LolisChat.Features.Expression;
 using LolisChat.Kernel;
+using LolisChat.Kernel.Budget;
 using LolisChat.Kernel.Muse;
 using PetActivity = LolisChat.Kernel.World.PetActivity;
 
@@ -55,7 +56,7 @@ namespace LolisChat.Plugin
             bool due;
             // 上次的梦暂时读不到：先不做（拿空的当底子会以为今天还没梦过）
             lock (_sync) due = _state.TryReload() && Dream.Due(Cfg, _state.Value, now, _k.World.Current.Activity == PetActivity.Sleeping);
-            if (due && _k.Muse.Resting == null) await DreamAsync(now, force: false).ConfigureAwait(false);
+            if (due && _k.Muse.RestingFor(Matter.Write) == null) await DreamAsync(now, force: false).ConfigureAwait(false);
         }
 
         private async Task<string> DreamAsync(DateTime now, bool force)
@@ -82,7 +83,7 @@ namespace LolisChat.Plugin
                     tried = _state.Value.Tried;
                     if (!force && !Dream.TryReserve(_state.Value, day, _state.Save)) return "先不做梦";
                 }
-                var r = await _k.Muse.AskAsync(new MuseRequest("dream", Dream.Instruction(facts)) { Shape = MuseShape.Text, AllowMood = false, RecentChat = 0, WithState = false, MaxTokens = 400, ByUser = force }).ConfigureAwait(false);
+                var r = await _k.Muse.AskAsync(new MuseRequest("dream", Dream.Instruction(facts)) { Shape = MuseShape.Text, AllowMood = false, RecentChat = 0, WithState = false, MaxTokens = 400, ByUser = force, Matter = Matter.Write }).ConfigureAwait(false);
                 if (!r.Ok || r.Silent || string.IsNullOrWhiteSpace(r.Text))
                 {
                     Log.Write(r.Ok ? "梦：没出声" : "梦失败：" + (r.Error ?? "没做成"));

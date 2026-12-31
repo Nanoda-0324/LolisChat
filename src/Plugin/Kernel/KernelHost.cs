@@ -55,6 +55,7 @@ namespace LolisChat.Plugin
             Journal = new JournalBook(Layout.JournalDir, Clock, Log);
             Settings = settings;
             Budget = new BudgetBook(Layout.State("budget.json"), Clock, () => Settings.Section<BudgetSettings>().Value, Log);
+            Hours = new SpendHours(Clock, () => host.Settings.Hours.Value, DayOff);
             Voice = new VoiceArbiter(new VPetSpeaker(host), Clock, () => Settings.Section<VoiceRules>().Value, Log) { MayLead = () => MayLead };
             Muse = new MuseService(new LolisChatModel(host), Budget, BuildContext, new MuseVoiceRules
             {
@@ -63,7 +64,7 @@ namespace LolisChat.Plugin
                 IsSilent = LolisChat.Core.Speech.IsSilent,
                 OwnText = LolisChat.Core.Who.T,   // 称呼按设置换（默认原样）
                 OneDraft = Drafts.Last,
-            }, Log);
+            }, Log, Hours);
             Showcase = new ShowcaseQueue(Layout.State("showcase.json"), Clock, Log);
             Hush = new Hush(Layout.State("hush.json"), Clock, Log);
             Console = new DebugConsole(Log);
@@ -80,6 +81,8 @@ namespace LolisChat.Plugin
         public JournalBook Journal { get; }
         public SettingsStore Settings { get; }
         public BudgetBook Budget { get; }
+        /// <summary>分时段设置：她自己起头的事，动手前来问一声时段内停没停用。</summary>
+        public SpendHours Hours { get; }
         public VoiceArbiter Voice { get; }
         internal bool MayLead => _pet.InCharge && !_host.ProactiveConfig.OnlyAsked;
         public MuseService Muse { get; }
@@ -118,11 +121,7 @@ namespace LolisChat.Plugin
         }
 
         /// <summary>「安静一会儿 · 今晚」到几点：明早安静时段结束的那个点（默认 8 点）。</summary>
-        public DateTime NextMorning()
-        {
-            int h = _host.ProactiveConfig.QuietTo;
-            return Hush.NextMorning(Clock.Now, h >= 0 && h <= 23 ? h : 8);
-        }
+        public DateTime NextMorning() => Hush.NextMorning(Clock.Now, Hours.Morning);
 
         /// <summary>
         /// 聊天记录小标签以前单独存在 timeline.json；现在记在事件簿里。第一次启动新版本时把旧的导进来，
@@ -175,7 +174,7 @@ namespace LolisChat.Plugin
                 Mode = _pet.Mode,
                 Money = _pet.Money,
                 InCharge = _pet.InCharge,
-                QuietHours = _host.ProactiveConfig.InQuietHours(now) || hush != null,
+                QuietHours = Hours.QuietAt(now) && !_host.ChatsLate(now) || hush != null,
                 HushUntil = hush,
                 OnlyAsked = _host.ProactiveConfig.OnlyAsked,
                 NightWindow = _host.NightAt(now),
@@ -197,6 +196,14 @@ namespace LolisChat.Plugin
         }
 
         private DateTime _holidaysStamp = DateTime.MinValue;
+        private volatile HashSet<DateTime> _daysOff = new HashSet<DateTime>();
+
+        /// <summary>那天放不放假：法定的正日子，加上 holidays.txt 里写的（没写名字的也算，和算用量时一样）。</summary>
+        internal bool DayOff(DateTime day)
+        {
+            Holidays();
+            return _daysOff.Contains(day.Date) || Festivals.DayOff(day);
+        }
 
         /// <summary>数据目录 holidays.txt 里写了名字的日子（文件改了才重读）。</summary>
         internal IReadOnlyDictionary<DateTime, string> Holidays()
@@ -207,7 +214,9 @@ namespace LolisChat.Plugin
                 var stamp = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
                 if (stamp != _holidaysStamp)
                 {
-                    _holidays = stamp == DateTime.MinValue ? new Dictionary<DateTime, string>() : Festivals.Parse(File.ReadAllText(path));
+                    string text = stamp == DateTime.MinValue ? "" : File.ReadAllText(path);
+                    _holidays = Festivals.Parse(text);
+                    _daysOff = new HashSet<DateTime>(LolisChat.Features.Abilities.Pricing.ParseHolidays(text));
                     _holidaysStamp = stamp;
                 }
             }
@@ -311,7 +320,7 @@ namespace LolisChat.Plugin
                         var c = options.Thinking ? _host.Config.Copy() : _host.Config.NoThinking();   // 要想一想：跟聊天的思考档位
                         if (options.MaxTokens > 0) c.MaxTokens = options.MaxTokens;                   // 0 = 跟聊天的输出上限
                         return c;
-                    });
+                    }) { Ledger = _host.Ledger };
                     var msgs = messages.Select(m => m.Role == "system" ? Msg.System(m.Content) : m.Role == "assistant" ? Msg.Assistant(m.Content) : Msg.User(m.Content)).ToList();
                     var res = await client.SendAsync(msgs, null, ct, options.OnSent).ConfigureAwait(false);
                     _host.Ledger.Record(res, options.Tag);

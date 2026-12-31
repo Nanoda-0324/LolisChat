@@ -19,6 +19,7 @@ namespace LolisChat.Plugin
     {
         private LolisChatPlugin _host;
         private CompanionLayer _layer;
+        private FireworkSky _sky;
         private PetBubble _bubble;
         private StatusStrip _strip;
         private MoraleBar _moraleBar;
@@ -33,6 +34,7 @@ namespace LolisChat.Plugin
         {
             _host = host;
             _layer = new CompanionLayer(host) { HeadRect = () => PetPlace.Head(host) };
+            _sky = new FireworkSky(host);
             _bubble = new PetBubble(host);
             _strip = new StatusStrip(host);
             BubbleHoldModule.OwnBubble = (text, extra, seconds) =>
@@ -42,8 +44,10 @@ namespace LolisChat.Plugin
             };
             BubbleHoldModule.OwnTyping = _bubble.IsTyping;
             BubbleHoldModule.OwnOpen = () => _bubble.IsOpen;
+            BubbleHoldModule.OwnBounce = loud => _bubble.Bounce(loud);
             host.BusyEmote = mood => { if (host.Settings.Bubble.Value.BusyEmote) _layer.Emote(mood); };
             host.Celebrate = n => { if (host.Settings.Bubble.Value.FloatText) _layer.Burst(n); };
+            host.Fireworks = () => { if (host.Settings.Bubble.Value.FloatText) _sky.Show(); };
             if (host.Kernel != null) host.Kernel.Journal.Added += OnReward;
             host.Float = (text, up) => { if (host.Settings.Bubble.Value.FloatText) _layer.Float(text, up); };
             host.FloatValues = _layer.Values;
@@ -218,8 +222,10 @@ namespace LolisChat.Plugin
             BubbleHoldModule.OwnBubble = null;
             BubbleHoldModule.OwnTyping = null;
             BubbleHoldModule.OwnOpen = null;
+            BubbleHoldModule.OwnBounce = null;
             try { _host?.MW.Dispatcher.Invoke(() => { _bubble?.Dispose(); _strip?.Dispose(); _moraleBar?.Detach(); _clicks?.Dispose(); _host.Pose?.Dispose(); }); } catch { }
             _layer?.Close();
+            _sky?.Dispose();
         }
     }
 }

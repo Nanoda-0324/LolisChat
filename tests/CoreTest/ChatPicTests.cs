@@ -68,11 +68,52 @@ internal static partial class Program
         var few = new[] { Pic("一", "happy"), Pic("二", "sad"), Pic("三", "wow"), Pic("四", "no") };
         Check(ChatPics.Choose(few, null, PicMood.Fine, day, new[] { "一", "二", "三", "四" }, new Random(1)).Select(p => p.Name).OrderBy(n => n).SequenceEqual(new[] { "三", "四" }.OrderBy(n => n)), "刚发过的先不给；解锁得少，只避开一半");
         Check(ChatPics.Choose(Array.Empty<ChatPic>(), "哈哈", PicMood.Fine, day, Array.Empty<string>(), new Random(1)).Count == 0, "一张都没解锁：不给");
+        var want = new PicCue(true, Array.Empty<string>(), Array.Empty<string>());
         var meals = new[] { Pic("饭", ChatPics.Topic, "吃饭"), Pic("面", ChatPics.Topic, "吃面") };
-        Check(ChatPics.Choose(meals, "发个表情包", PicMood.Fine, day, Array.Empty<string>(), new Random(1)).Count == 0 && ChatPics.Choose(meals, "发个表情包", PicMood.Fine, day, Array.Empty<string>(), new Random(1), asked: true).Count == 2, "他开口要，对得上的没有：手上有什么给什么");
-        Check(ChatPics.Choose(meals, "发个表情包", PicMood.Low, day, Array.Empty<string>(), new Random(1), asked: true).Count == 0, "她低落着：不拿不相干的凑数");
-        Check(new[] { "发个表情包", "来张表情", "表情图呢", "发几个表情看看", "斗图！", "在吗，给我发个表情包", "想看你的表情包", "换张别的表情包", "特别想看你发表情", "再来一张表情图" }.All(ChatPics.Asked)
-            && !new[] { "你什么表情", "看他的表情", "发消息给我", "", "别发表情包了", "不要发表情", "刚才那个表情包好丑", "我在做表情包", "同事群里都在斗图", "他给我发了个表情包", "我发个表情包给他", "你发的表情包真好看" }.Any(ChatPics.Asked) && !ChatPics.Asked(null), "他开口要的认得出来");
+        Check(ChatPics.Choose(meals, "发个表情包", PicMood.Fine, day, Array.Empty<string>(), new Random(1)).Count == 0 && ChatPics.Choose(meals, "发个表情包", PicMood.Fine, day, Array.Empty<string>(), new Random(1), want).Count == 2, "他开口要，对得上的没有：手上有什么给什么");
+        Check(ChatPics.Choose(meals, "发个表情包", PicMood.Low, day, Array.Empty<string>(), new Random(1), want).Count == 0, "她低落着：不拿不相干的凑数");
+
+        Console.WriteLine("[表情图] 他是不是在要");
+        string Wrong(string[] said, bool yes, bool just = false) => string.Join("｜", said.Where(t => PicCues.Asked(t, just) != yes));
+        string[] plain = { "发个表情包", "来张表情", "表情图呢", "发几个表情看看", "斗图！", "在吗，给我发个表情包", "想看你的表情包", "换张别的表情包", "特别想看你发表情", "再来一张表情图",
+            "有表情包吗", "有没有表情包", "你有表情包吗", "你有什么好玩的表情包吗", "整个表情包", "整一张表情", "配个表情", "用表情包回我", "用表情回复我", "表情包", "表情包表情包", "表情包来", "发个梗图", "跟我斗图", "来斗图", "这个表情不错，再来一张表情", "刚才那个再发一张表情", "能不能发个表情包", "发张哭的表情包" };
+        string[] others = { "你什么表情", "看他的表情", "发消息给我", "", "别发表情包了", "不要发表情", "刚才那个表情包好丑", "我在做表情包", "同事群里都在斗图", "他给我发了个表情包", "我发个表情包给他", "你发的表情包真好看",
+            "看看你的表情", "整理表情包", "我有表情包", "没有表情包", "有个表情包特别好笑", "表情包好可爱", "控制一下你的表情", "表情包来源是哪", "再来一张", "换一张", "来个开心的" };
+        Check(Wrong(plain, true) == "" && Wrong(others, false) == "" && !PicCues.Asked(null), "他开口要的认得出来，提到、不让发、说别人的不算", "没认出 " + Wrong(plain, true) + "；认错 " + Wrong(others, false));
+        string[] more = { "再来一张", "再发一个", "换一张", "换个图", "来个图", "来个开心的", "发张图给我看看", "再来一张嘛", "来张可爱的", "还有别的图吗", "哈哈，再来一个" }, notMore = { "再来一局", "再来一杯奶茶", "换个话题", "再来一首歌", "再发一遍文件", "换一个方案", "来个闹钟", "别再来一张了", "你再说一遍", "还有别的吗", "发个文件给我" };
+        Check(Wrong(more, true, true) == "" && Wrong(notMore, false, true) == "", "刚发过图：「再来一张」「来个开心的」也是要；「再来一局」「换个话题」不是", "没认出 " + Wrong(more, true, true) + "；认错 " + Wrong(notMore, false, true));
+
+        Console.WriteLine("[表情图] 指名要的、听出来的情绪");
+        PicCue Read(string? his, bool just = false) => PicCues.Read(his, just, t => LolisChat.Features.Companion.HeardCues.Of(t).Name);
+        string Named(string his, bool just = false) => string.Join(" ", Read(his, just).Named);
+        Check(Named("发张哭的表情包") == "sad" && Named("来个搞笑的表情") == "tease happy" && Named("来个可爱的", true) == "love shy happy" && Named("发个表情包") == "" && Named("笑死我了，发张生气的表情包") == "sulk", "指名了哪种，只看要图的那一小句", Named("笑死我了，发张生气的表情包"));
+        List<ChatPic> Ask(string his, PicMood mood = PicMood.Fine, int seed = 1) => ChatPics.Choose(all, his, mood, day, Array.Empty<string>(), new Random(seed), Read(his));
+        var cry = Enumerable.Range(0, 200).Select(i => Ask("发张哭的表情包", seed: i)).ToList();
+        Check(cry.All(c => c.Count == ChatPics.Offer && c.Take(2).All(p => p.Mood == "sad") && c.Distinct().Count() == c.Count), "要哭的：每次都有，排在最前", cry.Min(c => c.Count(p => p.Mood == "sad")).ToString());
+        string Felt(string? his) => string.Join(" ", Read(his).Felt);
+        var feels = new[] { ("气死我了", "sulk no"), ("笑死我了", "tease happy"), ("无语", "no wow"), ("对不起嘛", "sulk love"), ("你真棒", "proud shy"), ("今天被老板骂了，好难过", "love sad tired"), ("我考试没过", "love sad"), ("真的假的？", "wow"), ("我回来啦", "happy love"), ("项目终于上线了", "happy proud"), ("你好可爱", "proud shy"),
+            ("在吗", ""), ("帮我查一下", ""), ("不好笑", ""), ("没被骂", ""), ("说服了客户", ""), ("我去上班", ""), ("明天几点开会", "") };
+        Check(feels.All(f => Felt(f.Item1) == f.Item2) && Felt(null) == "" && Felt(new string('写', 60) + "哈哈") == "", "气话、好笑、道歉、夸她都听得出；反着说的、问事的、太长的不算", string.Join("｜", feels.Where(f => Felt(f.Item1) != f.Item2).Select(f => f.Item1 + "→" + Felt(f.Item1))));
+        Check(Felt("好累啊\n哈哈哈没事") == "tease happy" && PicCues.HeardNames.All(n => LolisChat.Features.Companion.HeardCues.Kinds.Any(k => k.Name == n)), "连着发几句：听最后那句；借来的叫法那张表里都有", Felt("好累啊\n哈哈哈没事"));
+        var mad = Enumerable.Range(0, 200).Select(i => Ask("气死我了", seed: i)).ToList();
+        Check(mad.All(c => c.Count == ChatPics.Offer && c.Take(ChatPics.OnFeel).All(p => p.Mood is "sulk" or "no") && c.GroupBy(p => p.Mood).Count() >= 5), "听出情绪：先给几张配得上的，别的心情也还有得挑");
+
+        Console.WriteLine("[表情图] 机会");
+        Check(PicCues.Chance(0, true) == 0 && PicCues.Chance(0, false) == 0 && PicCues.Chance(100, true) == 100 && PicCues.Chance(100, false) == 100 && new[] { 10d, 20, 30, 60 }.All(c => PicCues.Chance(c, true) > c * 1.4 && PicCues.Chance(c, false) < c * 0.8)
+            && Math.Round(PicCues.Chance(30, true)) == 66 && Math.Round(PicCues.Chance(30, false)) == 16, "对得上的比设的高，对不上的低；关着、每句都给的不变", $"{PicCues.Chance(30, true):0.#}／{PicCues.Chance(30, false):0.#}");
+        bool Fits(string? his) => ChatPics.Fits(all, his, Read(his));
+        string[] fit = { "没钱了", "今天又要加班", "气死我了", "想喝奶茶" }, plainTalk = { "在吗", "我积累了不少经验", "明天几点", "嗯", "住宅区那边" };
+        Check(fit.All(Fits) && !plainTalk.Any(Fits) && !Fits(null) && !Fits(new string('写', 60) + "奶茶"), "说到图上的事、听得出情绪，才算对得上", string.Join("｜", fit.Where(t => !Fits(t)).Concat(plainTalk.Where(Fits))));
+        var ownPic = Pic("比耶", ChatPics.Plain) with { Mine = true };
+        Check(ChatPics.Hits(ownPic, "来，比耶！") && !ChatPics.Hits(ownPic with { Mine = false }, "来，比耶！") && !ChatPics.Hits(ownPic with { Name = "耶" }, "耶"), "自己加的图：说到它的文件名也算说到");
+
+        Console.WriteLine("[表情图] 看 VPet 的状态");
+        Check(ChatPics.Feel(PicMood.Fine, "Ill") == PicMood.Unwell && ChatPics.Feel(PicMood.Fine, "PoorCondition") == PicMood.Unwell && ChatPics.Feel(PicMood.Hurt, "Ill") == PicMood.Hurt && ChatPics.Feel(PicMood.Low, "Happy") == PicMood.Low && ChatPics.Feel(PicMood.Asleep, "Happy") == PicMood.Asleep
+            && ChatPics.Feel(PicMood.Fine, "Happy") == PicMood.Bright && ChatPics.Feel(PicMood.Fine, "Nomal") == PicMood.Fine && ChatPics.Feel(PicMood.Fine, null) == PicMood.Fine, "心气低落、伤心着、睡着的照旧；心气还行才看状态");
+        var ill = Enumerable.Range(0, 100).Select(i => Ask("好饿，吃什么", PicMood.Unwell, i)).ToList();
+        Check(ill.All(c => c.Count == ChatPics.Offer && c.All(p => p.Mood is not ("happy" or "proud" or "tease")) && c.Any(p => p.Mood == ChatPics.Topic)) && Enumerable.Range(0, 50).All(i => Ask("发张开心的表情包", PicMood.Unwell, i).All(p => p.Mood is not ("happy" or "proud" or "tease"))), "饿着病着：没有欢快的，说到的事照给");
+        double Glad(PicMood mood) => Enumerable.Range(0, 300).Average(i => ChatPics.Choose(all, null, mood, day, Array.Empty<string>(), new Random(i)).Count(p => ChatPics.Cheers(p.Mood)));
+        Check(Glad(PicMood.Bright) >= 3 && Glad(PicMood.Bright) > Glad(PicMood.Fine) * 1.3, "状态开心：欢快的多给", $"{Glad(PicMood.Bright):0.##}／{Glad(PicMood.Fine):0.##}");
 
         Console.WriteLine("[表情图] 一轮走下来");
         var env = new Env();

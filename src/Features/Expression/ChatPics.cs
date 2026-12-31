@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using LolisChat.Core;
 
 namespace LolisChat.Features.Expression
@@ -34,13 +33,17 @@ namespace LolisChat.Features.Expression
     public sealed record OpenPhoto(string Photo, string Name, IReadOnlyCollection<string> Tags);
 
     /// <summary>她能发的一张。</summary>
-    public sealed record ChatPic(string Name, string Use, string Mood, IReadOnlyList<string> Words, (int from, int to)? Hours, (int from, int to)? Days, string Photo);
+    public sealed record ChatPic(string Name, string Use, string Mood, IReadOnlyList<string> Words, (int from, int to)? Hours, (int from, int to)? Days, string Photo)
+    {
+        /// <summary>他自己加的（<see cref="MyPics"/>），不是图库里解锁的。</summary>
+        public bool Mine { get; init; }
+    }
 
-    /// <summary>她现在怎么样：挑哪些图看它。</summary>
-    public enum PicMood { Fine, Low, Hurt, Asleep }
+    /// <summary>她现在怎么样：挑哪些图看它。Bright：VPet 的状态是开心；Unwell：心气还行，身子不舒服（饿着、病着）。</summary>
+    public enum PicMood { Fine, Bright, Unwell, Low, Hurt, Asleep }
 
     /// <summary>
-    /// 聊天里的表情图（纯逻辑）：解锁了的里头哪些能发、这一轮给她哪几张挑、什么时候给。图是 VPet 照片图库里的，
+    /// 聊天里的表情图（纯逻辑）：解锁了的里头哪些能发、这一轮给她哪几张挑、什么时候给。图是 VPet 照片图库里的，加上他自己放的（<see cref="MyPics"/>），
     /// 发不发、发哪张由她定；这里只按他说的话、她的心气、钟点挑出几张递过去，省得每轮都把一百多张念一遍。
     /// </summary>
     public static class ChatPics
@@ -49,10 +52,15 @@ namespace LolisChat.Features.Expression
         public const int Offer = 8;
         /// <summary>其中最多几张是照着他说的事挑的。</summary>
         public const int OnTopic = 4;
+        /// <summary>他指名了心情时，最多几张是那种的；听出他的情绪时，最多几张配那个的。</summary>
+        public const int OnNamed = 6, OnFeel = 3;
         /// <summary>最近发过的这么多张先不给（解锁得少就少避几张）。</summary>
         public const int Avoid = 10;
         /// <summary>图库里标了这个的才算表情图。</summary>
         public const string Tag = "表情包";
+
+        /// <summary>欢快的：她高兴时多给，难受时不给。</summary>
+        private static readonly string[] Cheerful = { "happy", "love", "proud" }, Laughing = { "happy", "proud", "tease" };
 
         /// <summary>说到那件事才给；别的心情都能拿来凑数。</summary>
         public const string Topic = "topic", Plain = "any", Sleep = "sleep";
@@ -97,7 +105,8 @@ namespace LolisChat.Features.Expression
         }
 
         /// <summary>名字要写进实况、再从她的话里认回来：带括号、顿号的认不准，「他」会被换成称呼。</summary>
-        public static bool GoodName(string name) => name.Length is > 0 and <= 12 && name.IndexOfAny("（）()[]［］【】、：:｜他\r\n".ToCharArray()) < 0 && name.Trim() == name;
+        public static bool GoodName(string name) => name.Length is > 0 and <= 12 && name.IndexOfAny(BadInName.ToCharArray()) < 0 && name.Trim() == name;
+        public const string BadInName = "（）()[]［］【】、：:｜他\r\n";
 
         public static string Key(string photo) => photo.Replace('\\', '/').Trim('/');
 
@@ -122,14 +131,10 @@ namespace LolisChat.Features.Expression
         private static bool Within((int from, int to)? span, int at, bool toIncluded) =>
             span is not var (from, to) || (from <= to ? at >= from && (toIncluded ? at <= to : at < to) : at >= from || (toIncluded ? at <= to : at < to));
 
+        /// <summary>这个钟点、这一天能不能用这张。</summary>
+        public static bool InTime(ChatPic p, DateTime now) => Within(p.Hours, now.Hour, false) && Within(p.Days, now.Month * 100 + now.Day, true);
+
         // ---------------- 什么时候给、给哪几张 ----------------
-
-        private static readonly Regex Wants = new Regex("(?:[发来换丢甩要给]|看看|想看)(?!了|过|的).{0,6}?表情(?!管理)|表情[包图](?:呢|有吗|有没有|来一[个张])|^来?斗图", RegexOptions.Compiled);
-        /// <summary>同一小句里有这些，就是在说别的：不让她发、说以前那张、说别人、说他自己在弄。</summary>
-        private static readonly Regex NotNow = new Regex("(?<!特)别(?!的)|不要|不用|不许|不准|不想|少发|刚才|刚刚|上次|那[个张]|这[个张]|(?<!其)他|她|同事|朋友|群里|(?<!给)我(?:在|正在|去|自己)?[发做存找画]", RegexOptions.Compiled);
-
-        /// <summary>他就是要她发一张：「发个表情包」「来张表情」。提到表情包、不让她发的不算。</summary>
-        public static bool Asked(string? his) => his != null && his.Split("，。！？；,.!?;\n".ToCharArray()).Any(s => Wants.IsMatch(s.Trim()) && !NotNow.IsMatch(s));
 
         /// <summary>最近发过的，新的在前；gap 是从上一张到现在她又说了几句（没发过就是很多句）。</summary>
         public static (List<string> recent, int gap) Sent(IReadOnlyList<Msg> history)
@@ -145,21 +150,43 @@ namespace LolisChat.Features.Expression
             return (recent, gap);
         }
 
+        /// <summary>心气还行时，再看 VPet 的状态档：饿着病着不笑嘻嘻的，开心时多笑笑。</summary>
+        public static PicMood Feel(PicMood mood, string? mode) => mood != PicMood.Fine ? mood : mode switch { "PoorCondition" or "Ill" => PicMood.Unwell, "Happy" => PicMood.Bright, _ => mood };
+
+        /// <summary>是不是欢快的那几种。</summary>
+        public static bool Cheers(string mood) => Cheerful.Contains(mood);
+
+        /// <summary>他这句说到了这张图的事。自己加的没写话题词，拿文件名当（一个字的不算，太容易碰上）。</summary>
+        public static bool Hits(ChatPic p, string? his) => his != null && (p.Words.Any(w => his.Contains(w, StringComparison.OrdinalIgnoreCase)) || p.Mine && p.Name.Length > 1 && his.Contains(p.Name, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>这句话有图可配：说到了哪张图的事，或者听得出情绪。说得长的不算，长了什么字都碰得上。</summary>
+        public static bool Fits(IEnumerable<ChatPic> usable, string? his, PicCue cue) => cue.Felt.Count > 0 || his is { Length: <= PicCues.Brief } && usable.Any(p => Hits(p, his));
+
         /// <param name="his">他这几句的原话；她自己开口的回合是 null。</param>
-        /// <param name="asked">他开口要的：对得上的一张都没有，就从手上有的里随便拿几张（她低落、伤心着就不凑了）。</param>
-        public static List<ChatPic> Choose(IReadOnlyList<ChatPic> usable, string? his, PicMood mood, DateTime now, IReadOnlyList<string> recent, Random rng, bool asked = false)
+        /// <param name="cue">从他话里听出来的（<see cref="PicCues.Read"/>）。他开口要、对得上的一张都没有，就从手上有的里随便拿几张（她低落、伤心着就不凑了）。</param>
+        public static List<ChatPic> Choose(IReadOnlyList<ChatPic> usable, string? his, PicMood mood, DateTime now, IReadOnlyList<string> recent, Random rng, PicCue? cue = null)
         {
+            cue ??= PicCue.None;
             var skip = recent.Take(Math.Min(Avoid, usable.Count / 2)).ToHashSet();
-            var fit = usable.Where(p => !skip.Contains(p.Name) && Within(p.Hours, now.Hour, false) && Within(p.Days, now.Month * 100 + now.Day, true) && Suits(p.Mood, mood)).OrderBy(_ => rng.Next()).ToList();
-            var chosen = fit.Where(p => his != null && p.Words.Any(w => his.Contains(w, StringComparison.OrdinalIgnoreCase))).Take(OnTopic).ToList();
-            // 剩下的每种心情轮着来一张，好让她有得挑
-            var groups = fit.Where(p => p.Mood != Topic && !chosen.Contains(p)).GroupBy(p => p.Mood).Select(g => new Queue<ChatPic>(g)).OrderBy(_ => rng.Next()).ToList();
-            while (chosen.Count < Offer && groups.Count > 0)
+            var fit = usable.Where(p => !skip.Contains(p.Name) && InTime(p, now) && Suits(p.Mood, mood)).OrderBy(p => rng.NextDouble() * (p.Mine ? 0.5 : 1)).ToList();   // 他自己加的排前面些，别淹没在一百多张里
+            var chosen = new List<ChatPic>();
+            // 每种心情轮着来一张，一共添 most 张
+            void Add(int most, Func<string, bool> which)
             {
-                foreach (var g in groups) if (chosen.Count < Offer) chosen.Add(g.Dequeue());
-                groups.RemoveAll(g => g.Count == 0);
+                int full = Math.Min(Offer, chosen.Count + most);
+                var groups = fit.Where(p => p.Mood != Topic && which(p.Mood) && !chosen.Contains(p)).GroupBy(p => p.Mood).Select(g => new Queue<ChatPic>(g))
+                    .OrderBy(g => mood == PicMood.Bright && Cheers(g.Peek().Mood) ? 0 : 1).ThenBy(_ => rng.Next()).ToList();
+                while (chosen.Count < full && groups.Count > 0)
+                {
+                    foreach (var g in groups) if (chosen.Count < full) chosen.Add(g.Dequeue());
+                    groups.RemoveAll(g => g.Count == 0);
+                }
             }
-            if (asked && chosen.Count == 0 && mood is PicMood.Fine or PicMood.Asleep) chosen = usable.Where(p => !skip.Contains(p.Name) && p.Days == null).OrderBy(_ => rng.Next()).Take(Offer).ToList();
+            Add(OnNamed, cue.Named.Contains);   // 指名要的在前，再是说到的事、配得上他情绪的，剩下的什么心情都有，好让她有得挑
+            chosen.AddRange(fit.Where(p => Hits(p, his) && !chosen.Contains(p)).Take(Math.Min(OnTopic, Offer - chosen.Count)).ToList());
+            Add(OnFeel, cue.Felt.Contains);
+            Add(Offer, _ => true);
+            if (cue.Asked && chosen.Count == 0 && mood is not (PicMood.Low or PicMood.Hurt)) chosen = usable.Where(p => !skip.Contains(p.Name) && p.Days == null).OrderBy(_ => rng.Next()).Take(Offer).ToList();
             return chosen;
         }
 
@@ -167,6 +194,7 @@ namespace LolisChat.Features.Expression
         {
             PicMood.Asleep => pic == Sleep,
             PicMood.Hurt => pic is "sad" or "sulk",
+            PicMood.Unwell => !Laughing.Contains(pic),
             PicMood.Low => pic is "sad" or "sulk" or "tired" or "no" or "ask",
             _ => true,
         };
@@ -176,13 +204,13 @@ namespace LolisChat.Features.Expression
             (asked ? "他想看你发表情图：在整句话最后写 [发图：名字]，只能从这几张里选最合适的，括号里是说明、不用写：" : "这次可以顺手发一张表情图：想发就在整句话最后写 [发图：名字]，只能从这几张里选，括号里是说明、不用写，都不合适就不发：")
             + string.Join("、", pics.Select(p => p.Name + "（" + p.Use + "）"));
 
-        /// <summary>他在桌面上跟她要，没开着聊天页。接在 <see cref="Line"/> 后面。</summary>
+        /// <summary>他在桌面上跟她要，没开着聊天页，桌面表情也没开。接在 <see cref="Line"/> 后面。</summary>
         public const string Elsewhere = "。图只在主面板的聊天页里看得到，他这会儿没开着，顺口告诉他去那儿看";
 
         /// <summary>他发来一张：告诉她这是图，接意思就行。</summary>
         public const string HeSent = "他发来的是一张表情图（括号里是图上的样子）：接图里的意思，不用念图名";
 
         /// <summary>他要，可是手上没有能发的。</summary>
-        public const string None = "他想看你发表情图，可你手上这会儿没有能发的：表情图来自 VPet 的照片图库，多解锁几张才有";
+        public const string None = "他想看你发表情图，可你手上这会儿没有能发的：表情图来自 VPet 的照片图库，多解锁几张才有，他也可以在设置「发表情」里自己加";
     }
 }

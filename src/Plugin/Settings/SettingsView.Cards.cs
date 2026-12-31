@@ -391,6 +391,24 @@ namespace LolisChat.Plugin
             return s == null ? SettingsTheme.Small($"（没有 {section}.{path} 这一项）", SettingsTheme.Bad) : Row(src, s, false, alone: true);
         }
 
+        /// <summary>手搭的一行：样子和别的行一样，右边放什么、说明写什么自己定。这几节变了就重看一遍说明；why = 用不上时一句为什么（整行变淡）。</summary>
+        public FrameworkElement RowOf(string label, FrameworkElement editor, Func<string> hint, Func<string> why, Action draw, params string[] sections)
+        {
+            var row = LabeledRow(label, "", editor, false, false, null, null);
+            var note = (TextBlock)row.Tag;
+            void Look()
+            {
+                draw?.Invoke();
+                string moot = why?.Invoke();
+                (row.IsEnabled, row.Opacity) = (moot == null, moot == null ? 1 : 0.5);
+                note.Text = moot ?? hint() ?? "";
+                note.Visibility = note.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            }
+            Look();
+            foreach (string s in sections) Watch(s, Look);
+            return row;
+        }
+
         public ISettingsSource SourceOf(SectionDescriptor section) => _sources.For(section);
         public ISettingsSource Source(string section) => _sources.For(section);
 

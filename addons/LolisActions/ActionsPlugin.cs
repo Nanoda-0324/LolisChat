@@ -20,7 +20,7 @@ namespace LolisActions
         public override void Setting()
         {
             if (MW.DynamicResources.TryGetValue(Door, out var open) && open is Action go) { go(); return; }
-            MessageBoxX.Show("动作的开关、频率和试做由 LolisChat 管。\n装上最新的 LolisChat 并允许它的代码插件，这里就能打开设置。\n没装也行：她闲着时照样会做其中 8 个动作。", "LolisActions");
+            MessageBoxX.Show("动作的开关、频率和试做由 LolisChat 管。\n装上最新的 LolisChat 并允许它的代码插件，这里就能打开设置。\n没装也行：她闲着时照样会做其中 5 个动作。", "LolisActions");
         }
     }
 }

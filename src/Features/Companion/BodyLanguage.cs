@@ -49,12 +49,14 @@ namespace LolisChat.Features.Companion
         /// <summary>读进来以后的修正。</summary>
         public static void Normalize(BodyConfig c)
         {
-            c.Off = (c.Off ?? new List<string>()).Where(name => !string.IsNullOrWhiteSpace(name) && ActCatalog.IsOurs(name)).Distinct().ToList();   // VPet 自带的没有开关：以前关过的也不算了
+            // 这个姿势单独改过名字，仍有自己的开关。并进原版的标签只迁移规矩，不能顺带禁用整个原版动作。
+            static string PoseName(string name) => name == "一直画圈" ? "一直蹲着" : name;
+            c.Off = (c.Off ?? new List<string>()).Where(name => !string.IsNullOrWhiteSpace(name)).Select(PoseName).Where(ActCatalog.IsOurs).Distinct().ToList();   // VPet 自带的没有开关：以前关过的也不算了
             // 不认识的动作名留着：多半是别的 mod 带来的，那个 mod 这会儿没装
             c.Rules = (c.Rules ?? new Dictionary<string, ActRule>()).Where(kv => kv.Value != null && ActBook.All.Any(o => o.Key == kv.Key)).ToDictionary(kv => kv.Key, kv => new ActRule
             {
                 On = kv.Value.On,
-                Acts = kv.Value.Acts?.Where(t => !string.IsNullOrWhiteSpace(t)).Distinct().ToList(),
+                Acts = kv.Value.Acts?.Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => MoodActions.Now(PoseName(t))).Distinct().ToList(),   // 并掉的旧名字换成新的
                 Gap = ActRule.LimitGap(kv.Value.Gap),
             });
         }
@@ -128,7 +130,7 @@ namespace LolisChat.Features.Companion
 
         /// <summary>
         /// 心气不低时闲着做什么（她一天里大半是这样）：偶尔是 VPet 自己的闲时动作；别的一半看心情，一半看场合——
-        /// 他忙着就探头看看、鼓个劲，早上揉眼睛，下午喝茶吃零食。他放着歌时的舞归 VPet 自己。
+        /// 他忙着就探头看看、鼓个劲，早上打哈欠，下午喝茶吃零食。他放着歌时的舞归 VPet 自己。
         /// </summary>
         /// <param name="mood">看哪条心情：「很开心」「开心」「平常」。</param>
         /// <param name="scene">他在干嘛（<see cref="LolisChat.Features.Senses"/> 里的场景名）；不知道是 null。</param>
@@ -165,7 +167,7 @@ namespace LolisChat.Features.Companion
 
         private static readonly double[] Again = { 90, 45, 20 };
 
-        /// <summary>工作、学习到一半歇一下做哪个：伸懒腰、喝茶这类；晚上多半是犯困。</summary>
+        /// <summary>工作、学习到一半歇一下做哪个：打哈欠、喝茶这类；晚上多半是犯困。</summary>
         public static string WorkBreak(int hour, Func<double> rand, Func<string, bool>? has = null, ActRules? rules = null) =>
             Pick(rand, has, (rules ?? ActRules.Usual).Acts(ActBook.Idle, hour >= 21 || hour < 6 ? "晚上干活歇一下" : "干活歇一下")) ?? Native;
 

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using LolisChat.Core;
+using LolisChat.Kernel.Budget;
 using LolisChat.Kernel.Muse;
 using LolisChat.Features.Bond;
 using LolisChat.Features.Memory;
@@ -32,6 +33,7 @@ namespace LolisChat.Plugin
             _k = host.Kernel ?? throw new InvalidOperationException("内核没建起来，日记不启动");
             _loops = new OpenLoops(LolisChatPlugin.DataFile("open_loops.json"));
             host.State.AddOneShot(() => _loops.Fragment(_k.Clock.Now));
+            host.Events.TurnCompleted += OnTurn;
             _k.Heartbeat.EveryAsync("日记", TimeSpan.FromMinutes(30), _ => WriteDueAsync(), TimeSpan.FromMinutes(1));
             _k.Journal.Added += OnReward;
             _k.Console.RegisterAsync("日记", "日记：马上看一眼最近 3 天有没有该补的日记（有就真的写）", async _ => await WriteDueAsync().ConfigureAwait(false));
@@ -41,6 +43,7 @@ namespace LolisChat.Plugin
         /// <summary>该补的日记都补上；返回写了几篇（调试台用）。同一时间只跑一次。</summary>
         private async Task<string> WriteDueAsync()
         {
+            if (_k.Hours.Wait(Matter.Write) is string wait) return wait;   // 时段内停用：过后再补
             if (Interlocked.Exchange(ref _running, 1) == 1) return "正在写";
             int written = 0;
             try
@@ -49,14 +52,14 @@ namespace LolisChat.Plugin
                 foreach (var day in Diary.PendingDays(history, _host.Memory.HasDiary, _k.Clock.Now))
                 {
                     var lines = Diary.Transcript(history, day);
-                    var r = await _k.Muse.AskAsync(new MuseRequest("diary", Diary.Material(day, lines))
+                    var r = await _k.Muse.AskAsync(new MuseRequest("diary", Diary.Material(day, lines, _loops.Known(_k.Clock.Now)))
                     {
-                        System = Diary.Instruction(_host.Rapport?.On == true), WithState = false, AllowMood = false, Thinking = true, MaxTokens = 0,
+                        System = Diary.Instruction(_host.Rapport?.On == true), WithState = false, AllowMood = false, Thinking = true, MaxTokens = 0, Matter = Matter.Write,
                     }).ConfigureAwait(false);
                     if (!r.Ok)
                     {
                         Log.Write("日记失败：" + r.Error);
-                        if (r.Skipped) break;   // 线路不通：后面几天也一样，下次再补
+                        if (r.Skipped) break;   // 线路不通、进了停用的时段：后面几天也一样，下次再补
                         continue;
                     }
                     var (diary, summary) = Diary.Parse(r.Text, day);
@@ -83,6 +86,15 @@ namespace LolisChat.Plugin
             return key => days.Count(d => d.Contains(key, StringComparison.Ordinal));
         }
 
+        /// <summary>说完一轮：聊到了记着的事就划掉，不再问第二遍。没说出口的那轮（Failed）不算。</summary>
+        private void OnTurn(TurnInfo t)
+        {
+            // 提醒、纸条和自言自语也发结束事件，有的甚至没显示。只看他发起的对话和说出口的主动搭话。
+            if (t.Failed || (!t.IsUser && (!t.Tag.StartsWith("proactive-", StringComparison.Ordinal) || Speech.IsSilent(t.Reply)))) return;
+            int n = _loops.Heard(t.Reply, t.Said, _k.Clock.Now);
+            if (n > 0) Log.Write($"小惦记：聊到了 {n} 条，{OpenLoops.TalkedDays} 天内不再问");
+        }
+
         /// <summary>别的领域在事件簿里记的奖励要她记住一件事（心愿成真……，见 <see cref="LolisChat.Kernel.Journal.Reward"/>）：记忆归记忆领域管。</summary>
         private void OnReward(LolisChat.Kernel.Journal.JournalEntry e)
         {
@@ -95,6 +107,10 @@ namespace LolisChat.Plugin
             catch (Exception ex) { Log.Write("记忆失败：奖励要记的那条记忆没记上 " + ex.Message); }
         }
 
-        public void Dispose() { if (_k != null) _k.Journal.Added -= OnReward; }
+        public void Dispose()
+        {
+            if (_host?.Events != null) _host.Events.TurnCompleted -= OnTurn;
+            if (_k != null) _k.Journal.Added -= OnReward;
+        }
     }
 }

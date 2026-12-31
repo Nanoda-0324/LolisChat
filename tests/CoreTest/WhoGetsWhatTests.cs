@@ -212,7 +212,6 @@ internal static partial class Program
         picked = ModelPresets.StillPicked(picked, "https://b.example/v1");
         picked = ModelPresets.StillPicked(picked, glm.BaseUrl);
         Check(picked == null && !ModelPresets.MayAutoSend(glm.BaseUrl, false, true, picked, null) && !ModelPresets.MayKeepQuietly(glm.BaseUrl, "b-key", true, picked, "", null), "改去别家再改回来：密钥可能是别家的，等他自己点");
-        Check(glm.NoteFor(glm.Model).Contains("免费的那个") && !glm.NoteFor("glm-5").Contains("已经填好") && glm.NoteFor("glm-5").Contains("收费"), "换成了收费的模型：不再说「已经填好免费的那个」");
-        Check(ModelPresets.All.Where(p => p != glm).All(p => p.NoteFor("别的模型") == p.CostNote), "别家的说明不受影响");
+        Check(ModelPresets.MayKeepQuietly("https://b.example/v1", "", false, null, "旧的一对", null), "没有密钥：什么也发不出去，不用问");
     }
 }

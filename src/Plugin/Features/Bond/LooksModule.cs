@@ -8,6 +8,7 @@ using LolisChat.Core;
 using LolisChat.Features.Bond;
 using LolisChat.Features.Expression;
 using LolisChat.Kernel;
+using LolisChat.Kernel.Budget;
 using LolisChat.Kernel.Journal;
 using LolisChat.Kernel.Muse;
 using LolisChat.Kernel.Settings;
@@ -226,7 +227,7 @@ namespace LolisChat.Plugin
                 Apply();
                 // 10、30、60 枚同时有个小约定，那边会说：这边只弹卡，别连着报两回
                 bool told = book.PeekUnlock() != null || book.UnlockList().Any(u => Later.Within(u.When, _k.Clock.Now, TimeSpan.FromMinutes(10)));
-                Announce(news, n, !told && !w.OnlyAsked && w.InCharge && _host.ModelReady && _k.Muse.Resting == null);
+                Announce(news, n, !told && !w.OnlyAsked && w.InCharge && _host.ModelReady && _k.Muse.RestingFor(Matter.Quest) == null);
             }
             catch (Exception ex) { Log.Write("装扮出错：" + ex.Message); }
         }
@@ -256,7 +257,7 @@ namespace LolisChat.Plugin
         /// <summary>她说一句。没说成就算了：卡片已经弹了。</summary>
         private void Tell(IReadOnlyList<LookItem> news, int stickers) => _k.Voice.Offer(new Utterance("解锁装扮", async ct =>
         {
-            var r = await _k.Muse.AskAsync(new MuseRequest(QuestPrompts.TurnTag, QuestPrompts.LooksAsk(stickers, news)) { RecentChat = 6, MaxTokens = 300 }, ct).ConfigureAwait(false);
+            var r = await _k.Muse.AskAsync(new MuseRequest(QuestPrompts.TurnTag, QuestPrompts.LooksAsk(stickers, news)) { RecentChat = 6, MaxTokens = 300, Matter = Matter.Quest }, ct).ConfigureAwait(false);
             if (!r.Ok || r.Silent) { Log.Write("装扮：她没说出来 " + (r.Ok ? "没出声" : r.Error)); return null; }
             return new SpokenLine(r.Text) { Mood = r.Mood ?? "闪亮", HistoryStub = QuestPrompts.LooksStub(news), HistoryState = r.StateLine, Tag = QuestPrompts.TurnTag };
         })

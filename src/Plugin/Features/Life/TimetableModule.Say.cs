@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using LolisChat.Core;
 using LolisChat.Features.Companion;
 using LolisChat.Features.Life;
+using LolisChat.Kernel.Budget;
 using LolisChat.Kernel.Journal;
 using LolisChat.Kernel.Muse;
 
@@ -102,7 +103,7 @@ namespace LolisChat.Plugin
         /// <summary>请她换成自己的话。</summary>
         private Func<CancellationToken, Task<(string, string?)?>> Line(TimetableItem item) => async ct =>
         {
-            var r = await _k.Muse.AskAsync(new MuseRequest(NudgeBox.PlanTag, Timetable.SayInstruction(item)) { Shape = MuseShape.Line, RecentChat = 2, MaxTokens = 300 }, ct).ConfigureAwait(false);
+            var r = await _k.Muse.AskAsync(new MuseRequest(NudgeBox.PlanTag, Timetable.SayInstruction(item)) { Shape = MuseShape.Line, RecentChat = 2, MaxTokens = 300, Matter = Matter.Always }, ct).ConfigureAwait(false);
             if (r.Ok && !r.Silent && !string.IsNullOrWhiteSpace(r.Text)) return (r.Text, r.Mood);
             Log.Write("日程：提醒那句没写成，说原话（" + (r.Error ?? "没出声") + "）");
             return null;

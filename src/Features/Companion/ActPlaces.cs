@@ -27,7 +27,7 @@ namespace LolisChat.Features.Companion
             new ActPlace("等你回应", "想击掌、抱抱、拉钩，等你点一下", "highfivereach", "highfivegot", "hugreach", "huggot", "pinkyreach", "pinkygot"),
             new ActPlace("和她玩", "猜拳、掷骰子", "rpsready", "rpsrock", "rpsscissors", "rpspaper", "dice"),
             new ActPlace("被你哄好", "低落时你哄好了她", "cheerup"),
-            new ActPlace("蹲着不走", "低落时画圈，几分钟不起来", "drawcirclestay"),
+            new ActPlace("蹲着不走", "低落时蹲下，几分钟不起来", "squatstay"),
         };
 
         /// <summary>这段动画固定用在哪；没有是 null。</summary>

@@ -204,7 +204,7 @@ namespace LolisChat.Plugin
             double? Since(string tag) { lock (_did) return _did.TryGetValue(tag, out var at) ? (now - at).TotalMinutes : null; }
             return BodyLanguage.Fresh(fits => Working(w)
                 ? BodyLanguage.WorkBreak(now.Hour, _rand.NextDouble, fits, rules)
-                : BodyLanguage.IdleAction(morale, _host.ProactiveConfig.Morale.LowStyle, now.Hour, w.Food, w.Drink, _rand.NextDouble, fits, _host.Settings.Needs.Value.AskBelow, w.Scene, rules),
+                : BodyLanguage.IdleAction(morale, _host.ProactiveConfig.Morale.LowStyle, _host.IdleHour(now), w.Food, w.Drink, _rand.NextDouble, fits, _host.Settings.Needs.Value.AskBelow, w.Scene, rules),
                 _host.Speech.CanAct, Since);
         }
 

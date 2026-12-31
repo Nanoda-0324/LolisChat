@@ -33,7 +33,7 @@ internal static partial class Program
     /// <summary>每个动作都做一份小色块；吃东西、拆礼物的带「手里的东西什么时候收起来」。</summary>
     private static void RuleClips(string pet)
     {
-        string[] sad = { "pout", "hug", "surprised", "clap", "shrug", "speechless", "sleepyrub", "meow", "aside", "yawning", "switch_down", "switch_hunger", "switch_thirsty", "meowlook", "squat", "pinch", "tennis" };
+        string[] sad = { "pout", "hug", "surprised", "clap", "shrug", "speechless", "peek", "meow", "aside", "yawning", "letdown", "switch_hunger", "switch_thirsty", "meowlook", "squat", "puff", "tennis" };
         foreach (var a in Actions())
         {
             string g = ((string[])Get(a, "Graphs"))[0];
@@ -63,6 +63,12 @@ internal static partial class Program
         void Look(IGameSave.ModeType mode) => _main.Core.Save.Mode = mode;
         void Value(double v) => Set(morale, "Value", v);
         bool Home() => _main.DisplayType.Type == GraphInfo.GraphType.Default;
+        // 做完站好了。刚站好还得再等等看：起手被她原来那段顶掉的，隔一小会儿会再播一次（ActStart），那也算这一下里的
+        async Task<bool> Settled(double seconds)
+        {
+            for (int i = 0; i < 3; i++) { if (!await Soon(Home, seconds)) return false; await Task.Delay(400); if (await Ui(Home)) return true; }
+            return false;
+        }
         void Forget()
         {
             GetField(speech, "_recentActions").GetType().GetMethod("Clear").Invoke(GetField(speech, "_recentActions"), null);
@@ -86,7 +92,7 @@ internal static partial class Program
             {
                 await Task.Run(() => (head ? _main.DisplayTouchHead : _main.DisplayTouchBody)());
                 string name = await Starts(); did.Add(name);
-                if (name.EndsWith("reach")) { await Task.Delay(700); await stand(); } else settles &= await Soon(Home, 9);   // 等着他来接的：看一眼就收，刚起手不能收（会再播一次）
+                if (name.EndsWith("reach")) { await Task.Delay(700); await stand(); } else settles &= await Settled(9);   // 等着他来接的：看一眼就收，刚起手不能收（会再播一次）
                 await Task.Delay(120);
             }
             if (head) _main.Event_TouchHead -= count; else _main.Event_TouchBody -= count;
@@ -140,7 +146,7 @@ internal static partial class Program
                 bool fine = at > seen - 120 && ended == 1 && (name == "gift" || at < seen + 700);
                 if (!fine) odd += $"{name} 在 {at:0} 毫秒换的，收尾 {ended} 次；";
                 right &= fine;
-                if (name.EndsWith("reach")) { await Task.Delay(700); await stand(); } else await Soon(Home, 9);
+                if (name.EndsWith("reach")) { await Task.Delay(700); await stand(); } else await Settled(9);
             }
             ok(right && did.All(Allowed("碰她", "收到礼物").Contains) && did.Distinct().Count() >= 3, $"收到礼物，{when}：看清了（{seen / 1000.0:0.0} 秒）才换，{Tally(did)}", odd + Tally(did) + "；" + Played());
         }
@@ -182,11 +188,11 @@ internal static partial class Program
         {
             bool Asleep() => _main.State == PetMain.WorkingState.Sleep && _main.DisplayType is { Type: GraphInfo.GraphType.Sleep, Animat: GraphInfo.AnimatType.B_Loop };
             async Task Up() { await Ui(() => { _main.State = PetMain.WorkingState.Nomal; _main.DisplayToNomal(); }); await stand(); }
-            string[] sleepy = { GraphOf("揉眼睛"), GraphOf("打哈欠") };
+            string[] sleepy = { GraphOf("打哈欠") };
             Task<bool> Sleepy() => Soon(() => sleepy.Contains(_main.DisplayType.Name), 1);
             var seen = new HashSet<string>(); string wrong = "";
             Look(IGameSave.ModeType.Nomal);
-            for (int i = 0; i < 12 && (i < 3 || seen.Count < 2); i++)
+            for (int i = 0; i < 3; i++)
             {
                 await stand(); await Task.Delay(300); await stand();   // 刚叫起来，躺着那段的下一轮可能正好又冒出来
                 await Ui(() => _main.DisplaySleep(true));
@@ -194,7 +200,7 @@ internal static partial class Program
                 if (!first || !await Soon(Asleep, 9) || !System.Text.RegularExpressions.Regex.IsMatch(Played(), did + @"\S* sleep\.A\S* sleep\.B")) wrong += _main.State + "；" + Played() + "。";
                 await Up();
             }
-            ok(wrong == "" && seen.SetEquals(sleepy), "叫她睡觉：先揉眼睛或者打哈欠（随机）再躺下，这几秒已经算睡着", string.Join("、", seen) + "；" + wrong);
+            ok(wrong == "" && seen.SetEquals(sleepy), "叫她睡觉：先打个哈欠再躺下，这几秒已经算睡着", string.Join("、", seen) + "；" + wrong);
             await Ui(() => _main.DisplaySleep(true)); await Sleepy(); int felt = 0; Action count = () => felt++; _main.Event_TouchHead += count;
             await Task.Run(() => _main.DisplayTouchHead()); _main.Event_TouchHead -= count;
             ok(felt == 1 && await Soon(Asleep, 9) && !Played().Contains("touch") && !Played().Contains("Default"), "犯着困时摸她：算一下，照样躺下", Played());
@@ -226,12 +232,12 @@ internal static partial class Program
         {
             bool asleep() => _main.State == PetMain.WorkingState.Sleep && _main.DisplayType is { Type: GraphInfo.GraphType.Sleep, Animat: GraphInfo.AnimatType.B_Loop };
             async Task up() { await Ui(() => { _main.State = PetMain.WorkingState.Nomal; _main.DisplayToNomal(); }); await stand(); }
-            string[] sleepy = { GraphOf("揉眼睛"), GraphOf("打哈欠") };
+            string[] sleepy = { GraphOf("打哈欠") };
             Set(body, "IdleActions", true); Set(body, "IdleMinutes", 120.0);
             foreach (bool night in new[] { false, true })
             {
                 var done = new HashSet<string>();
-                for (int i = 0; i < 10 && done.Count < 2; i++)
+                for (int i = 0; i < 10 && done.Count < sleepy.Length; i++)
                 {
                     Look(mode); await stand();
                     if (night) { var now = (DateTime)Get(mod, "Now"); Forward((now.Date.AddDays(now.Hour >= 22 ? 1 : 0).AddHours(22).AddMinutes(59).AddSeconds(58) - now).TotalSeconds); }
@@ -313,15 +319,16 @@ internal static partial class Program
                 await Dance();
                 Set(body, "IdleActions", true); await Bed();
                 break;
-            case 'A' - '0': await NoGap(IGameSave.ModeType.Happy, 3, 2); break;
-            case 'B' - '0': await NoGap(IGameSave.ModeType.Nomal, 2, 2); break;
-            case 'C' - '0': Heartbroken(mod, true); await NoGap(IGameSave.ModeType.PoorCondition, 1, 2); break;
+            case 'A' - '0': await NoGap(IGameSave.ModeType.Happy, 2); break;
+            case 'B' - '0': await NoGap(IGameSave.ModeType.Nomal, 2); break;
+            case 'C' - '0': Heartbroken(mod, true); await NoGap(IGameSave.ModeType.PoorCondition, 2); break;
             case 4:
                 Set(body, "IdleActions", true); Set(body, "IdleMinutes", 120.0); Set(body, "WorkBreakMinutes", 240.0);
                 await Idle("很开心 下午", 90, 15); await Idle("开心 早上", 70, 8); await Idle("平常 中午", 55, 12); await Idle("平常 晚上", 55, 20);
                 break;
             case 8:
                 Set(body, "IdleActions", true); Set(body, "IdleMinutes", 120.0);
+                Set(Get(Get(Get(mod, "Settings"), "Night"), "Value"), "Enabled", false);   // 「深夜」演的是她还醒着：不关掉，时钟一拨到 23 点她就先去睡了
                 await Idle("深夜 平常 晚上", 55, 23); await Idle("平常 你在忙 下午", 55, 15, scene: "写代码"); await Idle("饿了", 70, 15, food: 0.1, times: 3); await Idle("渴了", 70, 15, drink: 0.1, times: 3);
                 break;
             case 7:
@@ -338,7 +345,7 @@ internal static partial class Program
                     await Ui(() => _main.MsgBar.ForceClose()); await stand(); Forget(); _onAsk = () => Thread.Sleep(600); _script.Enqueue("嗯。");
                     var say = Task.Run(() => SayAs(mod, like)); string first = await Starts(); await say;
                     ok(may.Contains(first), $"他说「{like}」（{name}）：{first}", Played());
-                    await Soon(Home, 9);
+                    await Settled(9);
                 }
                 break;
             case 6:
@@ -351,7 +358,7 @@ internal static partial class Program
                     {
                         await stand(); string said = await Command(mod, "有事时 " + name); string first = await Starts(1.5); did.Add(first);
                         if (!may.Contains(first)) odd += said + " → " + Played() + "；";
-                        await Soon(Home, 9);
+                        await Settled(9);
                     }
                     if (sad) { Heartbroken(mod, false); Look(IGameSave.ModeType.Nomal); }
                     ok(odd == "", $"{name}：{Tally(did)}", odd);

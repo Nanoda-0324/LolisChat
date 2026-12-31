@@ -81,7 +81,8 @@ namespace LolisChat.Plugin
             else if (_host.Settings.Bubble.Value.StatusStrip && PetPlace.CanPopUp(_pet)) { _win.Show(); Place(); }
         }
 
-        private void BarChanged(object sender, DependencyPropertyChangedEventArgs e) => PetMoved(sender, EventArgs.Empty);
+        // 等这一下做完再挪：气泡刚开的时候还不知道话是不是换到我们自己的气泡里去了
+        private void BarChanged(object sender, DependencyPropertyChangedEventArgs e) => _win?.Dispatcher.BeginInvoke(new Action(() => PetMoved(sender, EventArgs.Empty)));
         private void PetResized(object sender, SizeChangedEventArgs e) => PetMoved(sender, e);
         private void PetMoved(object sender, EventArgs e) { if (_win?.IsVisible == true) Place(); }
 
@@ -192,7 +193,7 @@ namespace LolisChat.Plugin
             try
             {
                 var bar = _host.MW.Main.MsgBar as FrameworkElement;
-                if (bar != null && bar.IsVisible && bar.ActualHeight > 0)
+                if (bar != null && bar.IsVisible && !BubbleHoldModule.Covered(bar) && bar.ActualHeight > 0)
                 {
                     var b = bar.TranslatePoint(new Point(0, bar.ActualHeight), _pet);
                     double barBottom = _pet.Top + b.Y;

@@ -67,24 +67,24 @@ namespace LolisChat.Core
 
         /// <summary>
         /// 抓到列表以后，模型框里填什么、跟他说什么。框里已经有字的（他挑的、存着的、预设写好的）一律不替他换，列表里没有就说出来；
-        /// 空着才替他挑，而且只在挑哪个都差不多的那几家（<see cref="ModelPresets.Preset.MayPickForHim"/>）：有免费模型的那几家，挑错了会花他的钱。
+        /// 空着才替他挑，而且只在挑哪个都差不多的那几家（<see cref="ModelPresets.Preset.MayPickForHim"/>）：各模型价钱差得多的那几家，挑错了会花他的钱。
         /// </summary>
         /// <param name="preset">这个地址是哪一家（<see cref="ModelPresets.ByAddress"/>）；不认识的是 null。</param>
         public static (string model, string say, bool bad) AfterFetch(IReadOnlyList<string> ids, string current, ModelPresets.Preset preset)
         {
             string now = (current ?? "").Trim();
-            if (ids.Count == 0) return (now, "接口通了，但没返回模型列表，手打模型名吧", true);
-            string got = $"已抓到 {ids.Count} 个模型";
+            if (ids.Count == 0) return (now, "接口已连通，但未返回模型列表，请手动填写模型名", true);
+            string got = $"已获取 {ids.Count} 个模型";
             if (now.Length > 0)
             {
                 if (ids.Contains(now, StringComparer.OrdinalIgnoreCase)) return (now, got, false);
                 return preset is { MayPickForHim: false } && now == preset.Model
-                    ? (now, $"{got}，但里面没有{(preset.Cost == ModelPresets.Cost.Free ? "免费的" : "预先填好的")}「{now}」了。别的可能要收费，看过它的价格页再自己挑一个", true)
-                    : (now, $"{got}，里面没有「{now}」：先照你填的留着，聊不通就另挑一个", true);
+                    ? (now, $"{got}，列表中没有预填的「{now}」，不代表不可用：可先点「连通测试」确认；其他模型的费用以官网价格页为准", false)
+                    : (now, $"{got}，列表中没有「{now}」，已保留；如无法连通，请另选模型", true);
             }
-            if (preset is { MayPickForHim: false }) return ("", $"{got}，自己挑一个：{preset.CostNote}", false);
+            if (preset is { MayPickForHim: false }) return ("", $"{got}，请选择一个。{preset.CostNote}", false);
             string pick = PickDefault(ids);
-            return (pick, $"{got}，先选了 {pick}", false);
+            return (pick, $"{got}，已预选 {pick}", false);
         }
 
         /// <summary>
@@ -113,13 +113,47 @@ namespace LolisChat.Core
         /// <summary>连通测试：发一句「ping」，最多回 8 个 token。返回给人看的一行结果。</summary>
         public static async Task<(bool ok, string text)> PingAsync(ModelProfile p, CancellationToken ct)
         {
+            var r = await PingAsync(p, ThinkingSwitch.Of(p), ct).ConfigureAwait(false);
+            return (r.Ok, r.Text);
+        }
+
+        /// <summary>
+        /// 连通测试，顺手试出这个模型的思考开关怎么写（<see cref="ThinkingSwitch"/>）。档案里记着的写法管用就只发一句；
+        /// 接口不认（400、422），或者叫它别想它还是想，才换一种再发，最多五句。别的错（密钥、限流、断网）换写法也没用，马上停。
+        /// </summary>
+        /// <returns>found：该记进档案的写法；没通就是原来那种。</returns>
+        public static async Task<(bool ok, string text, ThinkingSwitch found)> FindSwitchAsync(ModelProfile p, CancellationToken ct, int moreSeconds = 20)
+        {
+            var now = ThinkingSwitch.Of(p);
+            (Pong pong, ThinkingSwitch how)? passes = null;   // 通是通了，但还是先想再答
+            Pong failed = null;
+            bool triedAll = true;
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            foreach (var how in ThinkingSwitch.ToTry(now))
+            {
+                var pong = await PingAsync(p, how, limit.Token).ConfigureAwait(false);
+                if (pong.Ok && !pong.Thought) return (true, pong.Text, how);
+                if (pong.Ok) { if (passes == null) { passes = (pong, how); limit.CancelAfter(TimeSpan.FromSeconds(moreSeconds)); } continue; }   // 已经能用了：别为了找开关让他一直等
+                failed = pong;
+                if (!pong.Refused) { triedAll = false; break; }
+            }
+            if (passes is not var (first, works)) return (false, failed.Text, now);
+            return (true, first.Text + (triedAll ? "。该模型固定先思考再回答，无法关闭，回复较慢、费用较高" : ""), works);
+        }
+
+        /// <param name="Refused">接口说请求写得不对（400、422）：可能是不认这种写法。</param>
+        /// <param name="Thought">叫它别想，它还是先想了。</param>
+        private sealed record Pong(bool Ok, string Text, bool Refused = false, bool Thought = false);
+
+        private static async Task<Pong> PingAsync(ModelProfile p, ThinkingSwitch how, CancellationToken ct)
+        {
             var body = new JsonObject
             {
                 ["model"] = p.Model,
                 ["messages"] = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = "ping，回一个字就行" }),
                 ["max_tokens"] = 8,
             };
-            if (p.ThinkingParam) body["thinking"] = new JsonObject { ["type"] = "disabled" };
+            how.Write(body, "off");
             var sw = Stopwatch.StartNew();
             try
             {
@@ -128,12 +162,22 @@ namespace LolisChat.Core
                 using var resp = await Http.SendAsync(req, ct).ConfigureAwait(false);
                 string text = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
                 sw.Stop();
-                if (!resp.IsSuccessStatusCode) return (false, $"不通：HTTP {(int)resp.StatusCode} {Txt.Brief(ErrorMessage(text), 120)}（{sw.ElapsedMilliseconds} ms）");
+                if (!resp.IsSuccessStatusCode)
+                {
+                    string message = ErrorMessage(text);
+                    var cause = ConnectTrouble.Explain(message)?.kind;
+                    bool retry = (int)resp.StatusCode is 400 or 422
+                        && cause is not (ConnectTrouble.BadKey or ConnectTrouble.NoMoney or ConnectTrouble.TooOften or ConnectTrouble.NoNet);
+                    return new Pong(false, $"测试未通过：HTTP {(int)resp.StatusCode} {Txt.Brief(message, 120)}（{sw.ElapsedMilliseconds} ms）", Refused: retry);
+                }
                 var r = DeepSeekClient.ParseResponse(text);
-                return (true, $"通了：{sw.ElapsedMilliseconds} ms，模型 {r.Model ?? p.Model}，回了「{Txt.Brief(r.Message.Content, 20)}」");
+                string said = (r.Message.Content ?? "").Trim();
+                // 有的不说自己想了：字数用光了、一个字没答，就是都拿去想了
+                bool thought = r.Usage.Reasoning > 0 || !string.IsNullOrWhiteSpace(r.Message.Reasoning) || said.StartsWith("<think>", StringComparison.OrdinalIgnoreCase) || (said.Length == 0 && r.FinishReason == "length");
+                return new Pong(true, $"测试通过：{sw.ElapsedMilliseconds} ms，模型 {r.Model ?? p.Model}" + (thought || said.Length == 0 ? "" : $"，回复「{Txt.Brief(said, 20)}」"), Thought: thought);
             }
-            catch (TaskCanceledException) { return (false, $"不通：超时（{sw.ElapsedMilliseconds} ms）"); }
-            catch (Exception ex) { return (false, "不通：" + Txt.Brief(ex.Message, 120)); }
+            catch (TaskCanceledException) { return new Pong(false, $"测试未通过：超时（{sw.ElapsedMilliseconds} ms）"); }
+            catch (Exception ex) { return new Pong(false, "测试未通过：" + Txt.Brief(ex.Message, 120)); }
         }
 
         /// <summary>报错回包里的说明；不是 JSON 就给原文，网页就不给了。</summary>

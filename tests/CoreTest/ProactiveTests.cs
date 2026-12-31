@@ -31,7 +31,7 @@ internal static partial class Program
         // 这几组测的是旧的「静默线」（开口欲只记录、不接管）；开口欲接管的在后面单独测
         LolisChat.Features.Companion.ProactiveConfig Cfg() => new LolisChat.Features.Companion.ProactiveConfig
         {
-            IdleMinutes = 30, CooldownMinutes = 60, JitterMinutes = 15, DailyCap = 0, QuietFrom = 23, QuietTo = 8,
+            IdleMinutes = 30, CooldownMinutes = 60, JitterMinutes = 15, DailyCap = 0,
             ScheduledTime = "23:00", ProactiveMinGapMinutes = 15, AllowWhenWorking = true, ActivityNudge = true,
             Drive = { Mode = "shadow" },
         };
@@ -75,9 +75,8 @@ internal static partial class Program
             var notActive = active; notActive.IsActiveApi = false;
             Check(s.Check(cfg, T(14, 0), notActive).Reason.Contains("不是 LolisChat"), "选了别的聊天接口时整套不动");
             var night = New(T(1, 0));
-            Check(night.Check(cfg, T(2, 0), active).Reason.Contains("安静时段"), "凌晨 2 点安静时段");
-            var qoff = Cfg(); qoff.QuietEnabled = false;
-            Check(!qoff.InQuietHours(T(2, 0)) && qoff.QuietFrom == 23 && cfg.InQuietHours(T(2, 0)), "安静时段关掉：不算安静，时间设置保留");
+            var hushed = active; hushed.QuietRest = "安静时段：08:00 前不主动开口";
+            Check(night.Check(cfg, T(2, 0), hushed).Reason == hushed.QuietRest && !night.Check(cfg, T(2, 0), active).Reason.Contains("安静时段"), "安静时段里不开口，说得出为什么；没设安静时段就照平常的来");
             cfg.JitterMinutes = 0;
             var sleep = active; sleep.PetState = "Sleep";
             Check(s.Check(cfg, T(14, 0), sleep).Reason.Contains("睡觉"), "桌宠在睡觉不开口");
@@ -354,7 +353,7 @@ internal static partial class Program
             w.Step(T(12, 9), dc);
             Check(Math.Abs(w.Value - 2) < 1e-9, "暖意只管一次");
 
-            var cfg = Cfg(); cfg.Drive.Mode = "on"; cfg.QuietEnabled = false;
+            var cfg = Cfg(); cfg.Drive.Mode = "on";
             var s = New(T(14, 0));
             var envNo = active; envNo.DriveWants = false;
             var envYes = active; envYes.DriveWants = true;
@@ -364,7 +363,7 @@ internal static partial class Program
             Check(!s.Check(cfg, T(14, 10), envYes).Speak, "最小间隔仍是硬闸");
             var sleepy = envYes; sleepy.PetState = "Sleep";
             Check(!s.Check(cfg, T(15, 0), sleepy).Speak, "睡着不开口");
-            cfg.QuietEnabled = true;
+            envYes.QuietRest = "安静时段：08:00 前不主动开口";
             Check(s.Check(cfg, T(2, 0).AddDays(1), envYes).Reason?.Contains("安静") == true, "安静时段是硬闸");
         }
     }

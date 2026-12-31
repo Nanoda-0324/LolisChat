@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 using LolisChat.Core;
+using LolisChat.Features.Bond;
 
 namespace LolisChat.Plugin
 {
@@ -87,12 +88,17 @@ namespace LolisChat.Plugin
             Dispatcher.BeginInvoke(new Action(() => _input.Focus()), System.Windows.Threading.DispatcherPriority.Input);
         }
 
-        public void Hidden() => _faces.Hide();
+        public void Hidden()
+        {
+            _faces.Hide();
+            _head.Today.Hide();
+        }
 
         /// <summary>主面板关了：退订、停定时器。</summary>
         public void Detach()
         {
             _faces.Close();
+            _head.Today.Hide();
             _host.Events.TurnCompleted -= _onTurn;
             _host.Agent.StepStarted -= _onStep;
             _host.Agent.ToolCallStarted -= _onTool;
@@ -141,7 +147,7 @@ namespace LolisChat.Plugin
 
         private void RefreshStatus()
         {
-            if (_sample is { } x) { _head.Show(new ChatFace(x.Morale, x.MoraleLevel, null, "想吃「" + x.Wish + "」", null, "委托：" + x.Quest, null, x.Status), line: true); return; }
+            if (_sample is { } x) { _head.Show(new ChatFace(x.Morale, x.MoraleLevel, null, x.Quests, x.Wish, x.Status), line: true); return; }
             var cfg = _host.Settings.Bubble.Value;
             string numbers = null;
             if (cfg.ChatNumbers)
@@ -152,12 +158,10 @@ namespace LolisChat.Plugin
             bool mood = m != null && _host.ProactiveConfig.Morale.Enabled;
             string tip = !mood ? null : $"心气 {m.Value:0}" + (string.IsNullOrEmpty(m.Reason) ? "" : " · " + m.Reason)
                 + (m.IsHurt ? "\n她低落着，不会自己好：夸她、道歉、摸摸抱抱、喂她、陪她玩，还差 " + m.ComfortsLeft(_host.ProactiveConfig.Morale) + " 下" : "") + (m.ContentNote() is string calm ? "\n" + calm : "");
-            string quest = null;
-            (string Short, string Full)? wish = null;
-            try { quest = _host.QuestLine?.Invoke(); wish = _host.WishLine?.Invoke(); } catch (Exception ex) { Log.Write("聊天顶上的委托、心愿没读到：" + ex.Message); }
-            _head.Show(new ChatFace(mood ? m.Value : 0, mood ? m.Level : "", tip,
-                wish?.Short ?? "", wish == null ? null : $"她的心愿：{wish.Value.Short}，{wish.Value.Full}\n你买给她、她吃到之后心气会涨，越难得涨得越多，还能稳住大半天",
-                string.IsNullOrEmpty(quest) ? "" : "委托：" + quest, "委托：" + quest + "\n她给你的小委托：系统看得见的自己算，讲笑话、喝水这类由她判定", numbers), cfg.ChatTopBar);
+            IReadOnlyList<TodayRow> quests = null;
+            TodayRow wish = null;
+            try { quests = _host.QuestsToday?.Invoke(); wish = _host.WishToday?.Invoke(); } catch (Exception ex) { Log.Write("今日委托、心愿没读到：" + ex.Message); }
+            _head.Show(new ChatFace(mood ? m.Value : 0, mood ? m.Level : "", tip, quests, wish, numbers), cfg.ChatTopBar);
         }
 
         private void Send()
@@ -248,7 +252,15 @@ namespace LolisChat.Plugin
             bubble.SetBinding(MaxWidthProperty, new System.Windows.Data.Binding(nameof(ActualWidth)) { Source = _list, Converter = Skin.Turned(w => Math.Clamp((double)w * BubbleShare, 160, BubbleWidth)) });
             return ChatRows.Said(l, bubble,
                 above: dress?.Cap != null && !l.IsUser && (parts & TalkParts.Cap) != 0 ? 6 : 0, below: dress?.Hang != null && (parts & TalkParts.Hang) != 0 ? 6 : 0,
-                pic: l.Pic != null ? _host.Pics?.Frame(l.Pic) : null);
+                pic: l.Pic != null ? _host.Pics?.Frame(l.Pic) : null, link: l.ToLooks ? LooksLink() : null);
+        }
+
+        /// <summary>她说新装扮到手的那句下面：「去小铺看看 ›」，点了到小铺的「已拥有」（小铺关着是回忆册）。</summary>
+        private Button LooksLink()
+        {
+            var link = SettingsTheme.GoLink(MainPanel.LooksLink(_host) + " ›", 12);
+            link.Click += (_, _) => { if (_sample == null) MainPanel.OpenLooks(_host); };
+            return link;
         }
     }
 }

@@ -72,6 +72,7 @@ namespace LolisChat.Plugin
             // 陪伴
             Add(P.Companion, "找你说话", 1, BlockPlace.Bottom, DriveNow);
             Add(P.Companion, "心气", 1, BlockPlace.Bottom, MoraleNow);
+            Add(P.Companion, "作息", 3, BlockPlace.Bottom, QuietLink, keywords: "安静时段 夜间");
             Add(P.Companion, "专心计时", 4, BlockPlace.Top, FocusNow, keywords: "番茄钟 专心 计时 倒计时 pomodoro");
             // 她的生活
             Add(P.Life, "自己找事做", 1, BlockPlace.Bottom, v => Note(v.Host.WorkPassStatus?.Invoke() ?? "（自理没启动）"), keywords: "日程表 套餐 工作 学习");
@@ -86,9 +87,11 @@ namespace LolisChat.Plugin
             Add(P.Us, "心愿簿", 1, BlockPlace.Bottom, v => Buttons(("打开回忆册", () => MainPanel.Open(v.Host, MainPanel.Album))));
             // 表现；动作（从概览「搭配的 mod」、VPet 的 mod 设置进）
             Add(P.Look, "她身边", 1, BlockPlace.Bottom, ActsLink);
+            Add(P.Look, "发表情", 1.05, BlockPlace.Bottom, MyPicsNow, keywords: "自己的图 自定义 表情包 GIF 文件夹 添加");
+            Add(P.Look, "桌面表情", 1.06, BlockPlace.Bottom, DeskPicTry, keywords: "预览 看看");
             Add(P.Acts, "她的动作", 1, BlockPlace.Top, ActsNow, keywords: "动作 LolisActions 动作包 低落");
             Rules(ActBook.Touch, "触发 规则 预设 摸头 摸身体 礼物 喂她");
-            Rules(ActBook.Idle, "触发 规则 预设 频率 睡觉前 揉眼睛");
+            Rules(ActBook.Idle, "触发 规则 预设 频率 睡觉前 揉眼睛 打哈欠");
             Rules(ActBook.Heard, "触发 规则 预设 打招呼 晚安");
             Rules(ActBook.Cue, "触发 规则 预设 间隔 回来");
             Add(P.Acts, "说话时", 8, BlockPlace.Bottom, v => new ActPlacesPanel(v, ActPlacesPanel.Talk).Root, keywords: "标签 挑动作");
@@ -107,6 +110,7 @@ namespace LolisChat.Plugin
             Add(P.Connection, "看图接口", 2.2, BlockPlace.Bottom, VisionLine, keywords: "看图 视觉 vision 密钥 连通测试");
             Add(P.Connection, "搜索服务", 2.4, BlockPlace.Bottom, SearchLine, keywords: "联网 搜索 tavily 博查 bocha brave searxng bing 密钥");
             Add(P.Connection, "预算", 3, BlockPlace.Bottom, BudgetToday);
+            Add(P.Connection, HoursEditor.Card, 3.5, BlockPlace.Bottom, v => new HoursEditor(v).Root, keywords: "时段 几点 DeepSeek 高峰 低谷 自理 间隔 频率 常态 档案 安静时段 安静模式");
             Add(P.Connection, "用量", 9, BlockPlace.Top, v => RecordPanels.Usage(v.Host), "", "用量 账单 token 花费 费用 钱 缓存");
             // 记忆与记录
             Add(P.Records, "记忆", 0.5, BlockPlace.Top, Memory, "她记住的事，可以搜、改、删。", "记忆 核心 常用 档案 remember recall");

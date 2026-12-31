@@ -87,6 +87,8 @@ namespace LolisChat.Features.Dialogue
         public IReadOnlyList<ITool> Tools => _tools.Tools;
         /// <summary>上一轮她回复开头的表情标签（已从正文里拆掉）；没有为 null。</summary>
         public string LastMood { get; private set; }
+        /// <summary>上一轮她话后面带的表情图的名字；没带为 null。</summary>
+        public string LastPic { get; private set; }
         /// <summary>她能不能在话后面带表情图（<see cref="PicTag"/>，聊天用）。关着时不去认那个记号。</summary>
         public bool Pics { get; set; }
         private int _turnToolCalls;
@@ -322,6 +324,7 @@ namespace LolisChat.Features.Dialogue
                     res.Message.Mood = mood;
                     res.Message.Doing = Doing();
                     LastMood = mood;
+                    LastPic = res.Message.Pic;
                     return text ?? "";
                 }
 
@@ -367,7 +370,7 @@ namespace LolisChat.Features.Dialogue
 
             string giveUp = "（步数用完了，先停在这。）";
             LastEnd = TurnEnd.OutOfSteps;
-            LastMood = null;   // 那是上一轮的
+            LastMood = LastPic = null;   // 那是上一轮的
             _history.Add(Msg.Assistant(giveUp));
             return giveUp;
         }

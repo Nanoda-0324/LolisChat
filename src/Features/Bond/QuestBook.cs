@@ -64,6 +64,9 @@ namespace LolisChat.Features.Bond
             State = r.Value ?? new QuestState();
             State.Active ??= new List<Quest>();
             State.History ??= new List<Quest>();
+            // 以前出的能拖到第二天凌晨 4 点：改成当天结。早点睡说好了几点，照说好的算
+            foreach (var q in State.Active)
+                if (q is { Open: true } && q.Kind != QuestKind.Sleep && q.Deadline > QuestGen.DayEnd(q.IssuedAt)) q.Deadline = QuestGen.DayEnd(q.IssuedAt);
             // 只核对从盘上读回的完成项，避免和刚完成、正在发奖的委托撞在一起。
             _loadedRewards = State.Active.Concat(State.History).Where(q => q?.Done == true).ToList();
             State.Recent ??= new List<QuestKind>();
@@ -102,7 +105,7 @@ namespace LolisChat.Features.Bond
                 if (State.LastDailyDay == QuestGen.DayKey(now) || State.Active.Any(q => q.Open && q.Daily)) return false;
                 // 回拨后最后一次签发可能在未来。按记录认这一天，历史裁过的还有贴纸。
                 return !State.Active.Concat(State.History).Any(q => q.Daily && Today(q.IssuedAt))
-                    && !State.Stickers.Any(s => s.Daily && Today(s.At));
+                    && !State.Stickers.Any(s => s.Daily && Today(s.At) && Today(IssuedLocked(s)));
             }
         }
 
@@ -120,9 +123,12 @@ namespace LolisChat.Features.Bond
             return roll < p;
         }
 
-        public bool SleepAskedTonight(DateTime now) { lock (_sync) return State.LastSleepDay == QuestGen.DayKey(now); }
+        /// <summary>这枚贴纸算哪天的：委托是哪天出的就算哪天（以前过了零点还能做昨天那件）。历史裁掉了的看贴上的时刻。</summary>
+        private DateTime IssuedLocked(Sticker s) => Find(s.QuestId)?.IssuedAt ?? s.At;
 
-        /// <summary>今天（凌晨 4 点起）出过几句随口一句。</summary>
+        public bool SleepAskedTonight(DateTime now) { lock (_sync) return State.LastSleepDay == QuestGen.NightKey(now); }
+
+        /// <summary>今天（零点起）出过几句随口一句。</summary>
         public int QuickToday(DateTime now)
         {
             var start = QuestGen.DayStart(now);
@@ -137,7 +143,7 @@ namespace LolisChat.Features.Bond
                 State.Active.Add(q);
                 if (q.Daily) State.LastDailyDay = QuestGen.DayKey(q.IssuedAt);
                 else State.LastQuickAt = q.IssuedAt;
-                if (q.Kind == QuestKind.Sleep) State.LastSleepDay = QuestGen.DayKey(q.IssuedAt);
+                if (q.Kind == QuestKind.Sleep) State.LastSleepDay = QuestGen.NightKey(q.IssuedAt);
                 State.Recent.Insert(0, q.Kind);
                 if (State.Recent.Count > 6) State.Recent.RemoveRange(6, State.Recent.Count - 6);
                 SaveLocked();
@@ -154,9 +160,16 @@ namespace LolisChat.Features.Bond
         /// <summary>贴贴成功的奖励。</summary>
         public static Reward CuddleReward => new Reward { Morale = 5, Why = MoraleWhy.Cuddle, Hearts = 30, Mood = "比心" };
 
-        /// <summary>委托过期时的奖惩：今日委托和「她管你的」不扣，其余随口一句心气 -3；不扣返回 null。</summary>
-        public static Reward ExpiredReward(Quest q) =>
-            !q.Daily && !q.Care ? new Reward { Morale = -3, Why = MoraleWhy.QuestGone } : null;
+        /// <summary>
+        /// 委托过期时的奖惩：今日委托和「她管你的」不扣，其余随口一句心气 -3；不扣返回 null。
+        /// 隔了天才结的（那会儿 VPet 关着）也不扣：昨天的账不算到今天头上。
+        /// </summary>
+        /// <param name="now">什么时候结的；不写 = 到点就结。</param>
+        public static Reward ExpiredReward(Quest q, DateTime? now = null) =>
+            !q.Daily && !q.Care && !(now is DateTime at && SettledLate(q, at)) ? new Reward { Morale = -3, Why = MoraleWhy.QuestGone } : null;
+
+        /// <summary>隔了天才结：截止在前一天，而且不是刚过零点这一两拍。</summary>
+        private static bool SettledLate(Quest q, DateTime now) => q.Deadline.Date != now.Date && now - q.Deadline > TimeSpan.FromMinutes(5);
 
         private Quest Find(string id) => State.Active.FirstOrDefault(x => x.Id == id) ?? State.History.FirstOrDefault(x => x.Id == id);
 
@@ -228,7 +241,7 @@ namespace LolisChat.Features.Bond
         public string Fragment(DateTime now)
         {
             List<Quest> open;
-            lock (_sync) open = State.Active.Where(q => q.Open && q.Announced).ToList();
+            lock (_sync) open = State.Active.Where(q => q.Open && q.Announced && now <= q.Deadline).ToList();
             if (open.Count == 0) return null;
             var parts = open.Select(q =>
             {
@@ -250,12 +263,23 @@ namespace LolisChat.Features.Bond
                 return string.CompareOrdinal(State.StreakDay, QuestGen.DayKey(now.AddDays(-1))) >= 0 ? State.Streak : 0;
         }
 
-        /// <summary>聊天记录顶栏：开着的委托（今日委托在前）；没有返回 null。</summary>
-        public string Line(DateTime now)
+        /// <summary>按完成时间认前三份，包括旧版昨晚出、今晨才完成的委托。</summary>
+        public HashSet<string> SmallPrizes(DateTime now)
         {
-            List<Quest> open;
-            lock (_sync) open = State.Active.Where(q => q.Open && q.Announced).OrderByDescending(q => q.Daily).ToList();
-            return open.Count == 0 ? null : string.Join("　", open.Select(q => QuestText.Line(q, now)));
+            lock (_sync)
+                return State.Stickers.Where(s => !s.Daily && s.At.Date == now.Date).OrderBy(s => s.At)
+                    .Take(Stars.SmallPerDay).Select(s => s.QuestId).ToHashSet();
+        }
+
+        /// <summary>今天的委托（副本）：今天出的、说出口了的，做完的、没赶上的也在，撤回的不算。今日委托在前，再是还能做的（先到点的在前），做完的、没赶上的在后。</summary>
+        public List<Quest> Today(DateTime now)
+        {
+            string day = QuestGen.DayKey(now);
+            lock (_sync)
+                return State.Active.Concat(State.History)
+                    .Where(q => q.Announced && !q.Withdrawn && (QuestGen.DayKey(q.IssuedAt) == day || q.Open && now <= q.Deadline))
+                    .Select(q => q.Copy())
+                    .OrderByDescending(q => q.Daily).ThenBy(q => QuestText.Mark(q, now)).ThenBy(q => q.Open ? q.Deadline : q.DoneAt ?? q.Deadline).ToList();
         }
 
         /// <summary>存盘（拿着锁调）。没读到原来的委托簿时不存；留上一版 .bak。返回存没存上。</summary>

@@ -3,6 +3,7 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using LolisChat.Core;
+using LolisChat.Kernel.Budget;
 using LolisChat.Kernel.Settings;
 
 namespace LolisChat.Features.Companion
@@ -40,13 +41,6 @@ namespace LolisChat.Features.Companion
         /// <summary>普通搭话每日上限；≤0 = 不限。</summary>
         [Setting("每天最多几次", Hint = "0 = 不限", Level = SettingLevel.Tune, Min = 0, Max = 100)]
         public int DailyCap { get; set; } = 0;
-        /// <summary>安静时段总开关：关了就不看 quietFrom/quietTo（时间保留，下次打开还是原来那段）。</summary>
-        [Setting("安静时段", Card = "作息", Hint = "这段时间她不主动找你")]
-        public bool QuietEnabled { get; set; } = true;
-        [Setting("安静：从几点", Card = "作息", Unit = "点", Min = 0, Max = 23)]
-        public int QuietFrom { get; set; } = 23;
-        [Setting("安静：到几点", Card = "作息", Unit = "点", Min = 0, Max = 23)]
-        public int QuietTo { get; set; } = 8;
         /// <summary>定点时刻 HH:mm；空 = 关。不受安静时段、静默、睡觉限制（睡着时迷迷糊糊说一句、接着睡），不占每日上限。</summary>
         [Setting("每天定点说一句", Card = "作息", Hint = "比如 22:30，空着就不说", Format = SettingFormat.OptionalTime, Keywords = "定点那句 晚安")]
         public string ScheduledTime { get; set; } = "";
@@ -75,6 +69,21 @@ namespace LolisChat.Features.Companion
         /// <summary>文件不在就写一份默认的；解析失败抛出，由调用方决定沿用旧值。</summary>
         public static ProactiveConfig LoadOrCreate(string path) => ConfigFile.LoadOrCreate<ProactiveConfig>(path, Normalize);
 
+        /// <summary>时段内（分时段设置）用的那份：两个间隔换成时段内的。不在时段里、没填就是自己。</summary>
+        public ProactiveConfig During(HourProfile h)
+        {
+            if (h == null || h.TalkGapMinutes == null && h.MutterGapMinutes == null) return this;
+            var c = (ProactiveConfig)MemberwiseClone();
+            c._scheduledGap = ScheduledGapMinutes;
+            c.ProactiveMinGapMinutes = h.TalkGapMinutes ?? ProactiveMinGapMinutes;
+            c.Monologue = Monologue.Every(h.MutterGapMinutes ?? Monologue.MinGapMinutes);
+            return c;
+        }
+
+        /// <summary>定点那句前面至少隔多久：他自己定的时间，不跟着时段变。</summary>
+        internal double ScheduledGapMinutes => _scheduledGap ?? ProactiveMinGapMinutes;
+        private double? _scheduledGap;
+
         /// <summary>读进来以后的修正（越界的拉回来、空的补上）。从 settings.json 读也走这一步，所以要能反复调。</summary>
         public static void Normalize(ProactiveConfig c)
         {
@@ -90,14 +99,6 @@ namespace LolisChat.Features.Companion
             c.Morale.AngerWords ??= new System.Collections.Generic.List<string>();
             c.Morale.PraiseWords ??= new System.Collections.Generic.List<string>();
             c.Morale.SootheWords ??= new System.Collections.Generic.List<string>();
-        }
-
-        public bool InQuietHours(DateTime now)
-        {
-            if (!QuietEnabled) return false;
-            int from = ((QuietFrom % 24) + 24) % 24, to = ((QuietTo % 24) + 24) % 24, h = now.Hour;
-            if (from == to) return false;
-            return from < to ? h >= from && h < to : h >= from || h < to;
         }
 
         /// <summary>解析 ScheduledTime；格式不对或为空返回 false（= 关闭）。</summary>

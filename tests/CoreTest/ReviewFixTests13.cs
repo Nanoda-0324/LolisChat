@@ -122,7 +122,9 @@ internal static partial class Program
         string code = Plugin13("Features/Bond/QuestModule.cs");
         Check(code.Contains("!CanNote() || !_book.BeginNote(reason)") &&
             code.Contains("!_k.MayLead || !_book.BeginUnlock(at)") &&
-            code.Contains("if (!CanNote()) return;") && code.Contains("if (w.OnlyAsked || !_k.MayLead)"),
+            code.Contains("Give(reason, text, state, CanNote)") && code.Contains("Can() && Give(reason, text,") &&
+            code.IndexOf("if (!can()) return;", StringComparison.Ordinal) is > 0 and var look && look < code.IndexOf("CornerCards.Show(QuestBookParts.NoteCard", StringComparison.Ordinal) &&
+            code.Contains("if (w.OnlyAsked || !_k.MayLead)"),
             "小委托在领取付费任务和显示纸条前复核当前模式");
     }
 

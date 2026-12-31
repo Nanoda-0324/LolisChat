@@ -32,6 +32,8 @@ namespace LolisChat.Core
         public bool IsProactive;
         /// <summary>她写给他的小纸条：不是说出口的话，聊天页里是中间的一张纸。</summary>
         public bool IsLetter;
+        /// <summary>她在说新装扮到手了（攒贴纸解锁的、过节送的）：话下面放一个去小铺的链接。</summary>
+        public bool ToLooks;
         /// <summary>谁说出口的一句话（不是小事，也不是小纸条）。</summary>
         public bool IsSpoken => !IsNote && !IsLetter;
         /// <summary>她说这句时手上在做什么（「学习：学书法」）；没记的为 null。</summary>
@@ -62,12 +64,19 @@ namespace LolisChat.Core
         /// <summary>小纸条在历史里的占位句，后面跟着为什么写。</summary>
         public const string LetterStub = "［系统·委托｜你给他写了张小纸条";
 
+        /// <summary>攒贴纸解锁了装扮的占位句，后面跟着是哪几件。</summary>
+        public const string LooksStub = "［系统·委托｜你们攒贴纸得了";
+        /// <summary>过节的占位句里，提到装扮到手的那半句，后面跟着是哪几件。</summary>
+        public const string GiftsMark = "你告诉他专属装扮到手了：";
+        private const string DayStub = "［系统·过节｜";
+
         public static List<ChatLine> Visible(IEnumerable<Msg> history, int max = 200)
         {
             var list = new List<ChatLine>();
             bool mutter = false;   // 上一条 user 是自言自语的短版 → 下一句有内容的 assistant 是嘀咕
             bool own = false;      // 上一条 user 是主动搭话的提示 → 下一句是她主动说的
             bool letter = false;   // 上一条 user 是写纸条的占位句 → 下一句是纸条上的字
+            bool looks = false;    // 上一条 user 是装扮到手的占位句 → 下一句带去小铺的链接
             foreach (var m in history)
             {
                 if (m == null || string.IsNullOrWhiteSpace(m.Content)) continue;
@@ -76,6 +85,7 @@ namespace LolisChat.Core
                     string t = StripState(m.Content);
                     mutter = t.StartsWith("［系统·自言自语");
                     letter = t.StartsWith(LetterStub, StringComparison.Ordinal);
+                    looks = t.StartsWith(LooksStub, StringComparison.Ordinal) || t.StartsWith(DayStub, StringComparison.Ordinal) && t.Contains(GiftsMark, StringComparison.Ordinal);
                     own = t.StartsWith("［系统·主动搭话") || t.StartsWith("［系统·定点搭话") || t.StartsWith("［系统·搭话机会") || t.StartsWith("［系统·陪写代码");
                     if (t.StartsWith("［系统·搭话机会"))
                     {
@@ -99,9 +109,9 @@ namespace LolisChat.Core
                 else if (m.Role == "assistant")
                 {
                     if (m.HasToolCalls && string.IsNullOrWhiteSpace(MoodTag.Parse(m.Content).text)) continue;
-                    list.Add(new ChatLine { IsUser = false, Text = MoodTag.Parse(m.Content.Trim()).text.Trim(), At = m.At, IsMonologue = mutter, IsProactive = own && !mutter, IsLetter = letter, Doing = m.Doing, Pic = m.Pic });
+                    list.Add(new ChatLine { IsUser = false, Text = MoodTag.Parse(m.Content.Trim()).text.Trim(), At = m.At, IsMonologue = mutter, IsProactive = own && !mutter, IsLetter = letter, ToLooks = looks && !m.HasToolCalls, Doing = m.Doing, Pic = m.Pic });
                     mutter = letter = false;
-                    if (!m.HasToolCalls) own = false;
+                    if (!m.HasToolCalls) own = looks = false;   // 工具的过渡话不带链接，等本轮最后一句
                 }
             }
             return list.Count > max ? list.GetRange(list.Count - max, max) : list;

@@ -43,6 +43,7 @@ namespace LolisChat.Plugin
 
         public string Name => "成果";
         string ICraft.Name => Craft;
+        Matter ICraft.Matter => Matter.Research;
 
         public void Start(LolisChatPlugin host)
         {
@@ -137,7 +138,7 @@ namespace LolisChat.Plugin
         /// <summary>灵感服务的办事请求：人设 + 「做功课」的规矩，不开思考；回复拆掉表情标签。没成抛异常（各步自己接）。</summary>
         private async Task<string> AskAsync(string instruction, int maxTokens)
         {
-            var r = await _k.Muse.AskAsync(MuseRequest.Errand(Research.TurnTag, Research.Task, instruction, maxTokens, withPersona: true)).ConfigureAwait(false);
+            var r = await _k.Muse.AskAsync(MuseRequest.Errand(Research.TurnTag, Research.Task, instruction, maxTokens, withPersona: true, matter: Matter.Always)).ConfigureAwait(false);
             if (!r.Ok) throw new InvalidOperationException(r.Error ?? "没回话");
             return MoodTag.Parse(r.Text).text;
         }

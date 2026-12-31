@@ -20,6 +20,8 @@ namespace LolisChat.Plugin
         internal Func<bool> OwnActivityRunning { get; set; }
         /// <summary>正要开、刚开的这件活是不是她自己挑的（自理模块挂；开工事件里用）。</summary>
         internal Func<bool> OwnActivityStarting { get; set; }
+        /// <summary>这件是不是没人点头、也不在日程上，她自己就去了（自理模块挂；开工事件里用）。</summary>
+        internal Func<bool> AloneActivityStarting { get; set; }
         /// <summary>自理能干的活和她现在的等级（自理模块挂；UI 线程上调）。小计划定计划用。</summary>
         internal Func<(List<ActOption> options, int level)> ActivityOptions { get; set; }
         /// <summary>所有的活（没签套餐的、等级不够的也在内）和她现在的等级（自理模块挂；UI 线程上调）。排日程时选。</summary>
@@ -76,13 +78,19 @@ namespace LolisChat.Plugin
         internal NewYearModule NewYear { get; set; }
         /// <summary>那一刻她是不是为了跨年先不睡。</summary>
         internal bool StaysUp(DateTime at) => NewYear?.StaysUp(at) == true;
+        /// <summary>跨年夜她陪着他熬夜，照平常那样来说话：安静时段、深夜话少都先不算。</summary>
+        internal bool ChatsLate(DateTime at) => LolisChat.Features.Calendar.NewYear.Chatty(at) && StaysUp(at);
+        /// <summary>挑闲时动作时当成几点：跨年夜她还精神着，照晚上的来，不犯困。</summary>
+        internal int IdleHour(DateTime at) => at.Hour is >= 23 or < 6 && LolisChat.Features.Calendar.NewYear.Perky(at) && StaysUp(at) ? 22 : at.Hour;
         /// <summary>她正盯着跨年的倒数：闲时的小动作先停一停。</summary>
         internal bool CountingDown(DateTime at) => LolisChat.Features.Calendar.NewYear.AllEyes(at) && StaysUp(at);
+        /// <summary>跨年零点那几分钟，小委托先不结算、不派发、不开口（跟「跨年」的开关）。</summary>
+        internal bool QuestsWait(DateTime at) => LolisChat.Features.Calendar.NewYear.QuestsWait(at) && StaysUp(at);
         /// <summary>那一刻算不算她睡觉的夜里：跨年夜陪着他的时候不算。要问「她该不该在睡」都问这里。</summary>
         internal bool NightAt(DateTime at) => Settings.Night.Value.InWindow(at) && !StaysUp(at);
         /// <summary>她睡着时回绝要她起身的事。</summary>
         internal AsleepModule Asleep { get; set; }
-        /// <summary>躺下之前先揉揉眼睛、打个哈欠；没启动是 null。</summary>
+        /// <summary>躺下之前先打个哈欠；没启动是 null。</summary>
         internal BedtimeModule Bedtime { get; set; }
         /// <summary>他摸她时她做什么（<see cref="BodyLanguageModule"/> 挂的）；没启动是 null。</summary>
         internal TouchSwap Touch { get; set; }
@@ -113,10 +121,10 @@ namespace LolisChat.Plugin
         internal List<Func<StatusPill>> StatusPills { get; } = new List<Func<StatusPill>>();
         /// <summary>她开口了但 VPet 不会播说话动作（在忙、或没动作可播）：表现模块挂上，头顶冒个小表情。参数是表情标签（可能为 null）。UI 线程上调。</summary>
         internal Action<string> BusyEmote { get; set; }
-        /// <summary>聊天记录顶上那行心愿单（心愿单模块挂；没有心愿返回 null）。</summary>
-        internal Func<(string Short, string Full)?> WishLine { get; set; }
-        /// <summary>聊天记录顶栏那行小委托（委托模块挂；没有开着的返回 null）。</summary>
-        internal Func<string> QuestLine { get; set; }
+        /// <summary>聊天页「委托与心愿」里她的心愿（心愿单模块挂；没有心愿返回 null）。</summary>
+        internal Func<LolisChat.Features.Bond.TodayRow> WishToday { get; set; }
+        /// <summary>聊天页「委托与心愿」里今天的委托（委托模块挂；委托关着返回 null）。</summary>
+        internal Func<IReadOnlyList<LolisChat.Features.Bond.TodayRow>> QuestsToday { get; set; }
         /// <summary>书架上在读的：（书的文件，第几页，0 起）；书架关着或空的返回 (null, -1)（书架模块挂）。</summary>
         internal Func<(string file, int page)> CurrentBook { get; set; }
         /// <summary>手艺台（手艺模块建，画画、研究在上面登记）。</summary>

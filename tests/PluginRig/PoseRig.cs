@@ -47,13 +47,13 @@ internal static partial class Program
     private static Main RealPet(GameCore core)
     {
         string pet = Path.Combine(_root, "pet");
-        if ((RulesPart || LibraryPart) && RealPack != null)   // 真的 VPet 动画，加真的动作包
+        if (WithCore)   // 真的 VPet 动画，加真的动作包
         {
-            GraphCore.CachePath = Directory.CreateDirectory(Path.Combine(_root, "..", "..", "真动画的缓存")).FullName;
+            GraphCore.CachePath = Directory.CreateDirectory(Path.Combine(_root, "..", "..", "真动画的缓存")).FullName; TakeCache();
             var all = new PetLoader(new LpsDocument("pet#vup:|intor#x:|path#x:|petname#小测:|\ntouchhead:|px#159:|py#16:|sw#189:|sh#178:|\ntouchbody:|px#166:|py#206:|sw#163:|sh#136:|\nraisepoint:|happy_x#290:|happy_y#128:|\n"), new DirectoryInfo(_root));
             all.path.Clear();
             all.path.Add(Path.Combine(Pack, "pet", "vup"));
-            return Open(core, all, 250, also: g => { foreach (string part in LibraryPart ? AllParts : CoreParts.Append(@"WORK\Study")) PetLoader.LoadGraph(g, new DirectoryInfo(Path.Combine(CoreArt, part)), CoreArt); });
+            return Open(core, all, 250, also: g => { foreach (string part in LibraryPart ? AllParts : CoreParts.Append(@"WORK\Study").Concat(CutParts)) PetLoader.LoadGraph(g, new DirectoryInfo(Path.Combine(CoreArt, part)), CoreArt); });
         }
         Clip(pet, @"Default\Nomal\1");
         foreach (string three in new[] { @"State\StateONE", @"State\StateTWO", "Sleep", "Think", "Touch_Head", @"Say\Self", @"Say\Shy", @"Say\Serious", @"Say\Shining", @"WORK\Study", @"Music", @"MOVE\walk" })
@@ -72,6 +72,8 @@ internal static partial class Program
             if (Part == "页") Clip(Pack, @"pet\vup\Common\giggle\Nomal");
             if (Part is "忙" or "应") BusyClips();
             if (Part == "事") Clip(pet, @"IDEL\pinch");
+            if (Part is "零点动作" or "零点不做")   // VPet 自己升级那段的真图，和真的一样放在 pet\vup 里
+                foreach (var f in new DirectoryInfo(Path.Combine(CoreArt, "LevelUP", "Happy")).GetFiles("*.png")) f.CopyTo(Path.Combine(Directory.CreateDirectory(Path.Combine(Pack, "pet", "vup", "LevelUP", "Happy")).FullName, f.Name), true);
             if (Part == "过节") Clip(Pack, @"pet\vup\Common\cheer\Nomal", 6, 100);
             if (RulesPart) { RuleClips(pet); Clip(Pack, @"pet\vup\Common\sleeppeek\Nomal", 4); }
             if (Part is "待" or "起") StayClips();
@@ -83,7 +85,7 @@ internal static partial class Program
         loader.path.Clear();
         loader.path.Add(pet);
         if (!NoPack) loader.path.Add(Path.Combine(Pack, "pet", "vup"));
-        return Open(core, loader, RealPack == null ? 100 : 250);
+        return Open(core, loader, RealPack != null || Part is "零点动作" or "零点不做" ? 250 : 100);
     }
 
     /// <summary>真的主控件，放在屏幕外面。</summary>
@@ -143,12 +145,12 @@ internal static partial class Program
         async Task Match(string what, string pattern, double seconds = 20)
         {
             var want = new Regex(@"^((Default|StateONE\.B|StateTWO\.B)\+? )*" + pattern.Replace(".", @"\.").Replace(" ", C + " ") + C + "( |$)");
-            // 起手时赶上她原来那段动画正好播完，会再起手（最多两次）：当一次看。干着活、跟着音乐跳时，顶掉它的是那一段
-            string Once() => Regex.Replace(Regex.Replace(Played(), @"(\S+\.[AC])(?: (?:StateONE\.B|StateTWO\.B|Default)\+? \1)+", "$1"), @"\b(proud|wavehi)(?: (?:study|music|walk)\.B\+? \1){1,2}(?= |$)", "$1");
+            // 起手时赶上她原来那段动画（站着、坐着、睡着）正好播完，会再起手（最多两次）：当一次看。干着活、跟着音乐跳时，顶掉它的是那一段
+            string Once() => Regex.Replace(Regex.Replace(Played(), @"(\S+\.[AC])(?: (?:StateONE\.B|StateTWO\.B|sleep\.B|Default)\+? \1)+", "$1"), @"\b(proud|wavehi)(?: (?:study|music|walk)\.B\+? \1){1,2}(?= |$)", "$1");
             bool ok = await Till(() => want.IsMatch(Once()), seconds);
             Ok(ok, what, Played() + (ok ? "" : "\n    时间：" + Timeline()));
         }
-        await Home();
+        await Home(); await FreeCache();
 
         if (NoPack)
         {
@@ -168,23 +170,52 @@ internal static partial class Program
         else if (Part == "睡") await Sleeping();
         else if (Part == "举") await Showing();
         else if (Part == "说") await Receipts();
+        else if (Part == "让路")
+        {
+            await Stand();
+            var ask = new Ask();
+            var sent = Midway(() =>
+            {
+                _main.NowWork = new GraphHelper.Work { Type = GraphHelper.Work.WorkType.Study, Name = "虚构活", Graph = "study", Time = 60 };
+                _main.State = PetMain.WorkingState.Work; _main.DisplayToNomal();
+                Shoved();
+            });
+            const string work = "起手被干活和摸头接连打断。";
+            await Task.Run(() => Call(Get(mod, "Speech"), "Say", work, null, ask.Receipt));
+            bool began = await sent;
+            await Task.Delay(1200);
+            Ok(began && Played().Contains("study") && Played().Contains("touch_head") && Opens(work) == 0, "干活后还未补气泡就被别的动作打断：不再补", Played());
+            await Stand();
+            await Ui(() => Set(Get(Get(Get(mod, "Settings"), "Bubble"), "Value"), "OwnBubble", true));
+            var cancel = new Ask { Last = false };
+            const string text = "这句最终取消。";
+            await Task.Run(() => Call(Get(mod, "Speech"), "Say", text, null, cancel.Receipt));
+            bool dropped = await Till(() => cancel.Said == "问 再问");
+            var bar = (MessageBar)_main.MsgBar;
+            await Ui(() => bar.Show("别人", new string(text.AsSpan()), null, null));
+            await Task.Delay(450);
+            Ok(dropped && await Ui(() => Pixels(bar) > 1000), "取消后其他模组说出相同文字：原气泡仍然可见", await Ui(() => Pixels(bar).ToString()));
+        }
         else if (Part == "低落") await Downcast();
         else if (Part == "伸手") await Reaching(mod, Stand, Sit, async text => { if (text.Length == 0) await Ui(() => input.Text = ""); else await Type(text); }, Match, (good, what, got) => Ok(good, what, got));
         else if (Part == "事") await Cues(mod, Stand, (good, what, got) => Ok(good, what, got));
         else if (Part == "页") await ActsPage(mod, Stand, (good, what, got) => Ok(good, what, got));
         else if (Part == "试") await CueCommand(mod, Stand, (good, what, got) => Ok(good, what, got));
-        else if (Part == "饿") await Hungry(mod, Stand, (good, what, got) => Ok(good, what, got));
+        else if (Part is "饿" or "插话") await Hungry(mod, Stand, (good, what, got) => Ok(good, what, got));
         else if (Part == "想") await Thoughts(mod, Stand, Sit, Match, (good, what, got) => Ok(good, what, got));
         else if (Part == "忙") await Busy(mod, Stand, Match, (good, what, got) => Ok(good, what, got));
         else if (Part == "应") await Answering(mod, Stand, Sit, Match, (good, what, got) => Ok(good, what, got));
         else if (Part is "待" or "起") await Staying(mod, Stand, async text => { if (text.Length == 0) await Ui(() => input.Text = ""); else await Type(text); }, Match, (good, what, got) => Ok(good, what, got));
         else if (Part == "账") await Ledger(mod, Stand, (when, seconds) => Till(when, seconds), (good, what, got) => Ok(good, what, got));
         else if (RulesPart) await Rules(mod, Stand, (good, what, got) => Ok(good, what, got));
+        else if (CutsPart) await Cuts(mod, Stand, SayAndSit, (good, what, got) => Ok(good, what, got));
         else if (LibraryPart) await WholeLibrary(mod, (good, what, got) => Ok(good, what, got));
         else if (Part is "真包4" or "真包5" or "真包6" or "真包7") await RealFine(mod, Stand, (good, what, got) => Ok(good, what, got));
         else if (RealPack != null) await RealLow(mod, Stand, Type, (good, what, got) => Ok(good, what, got));
         else throw new ArgumentException("PART 要给一段");
         await Done();
+
+        async Task SayAndSit(string text) { await Sit(); await Say(text); }
 
         async Task Sitting()
         {
@@ -244,9 +275,14 @@ internal static partial class Program
             await Type("重新写一句"); await Till(() => In("listen", GraphInfo.AnimatType.B_Loop)); Slow(); _script.Enqueue("听到啦。");
             await Ui(() => input.Text = ""); await SayAs(mod, "重新写一句");
             await Match("发出去：从听直接接到想，不先站直", "listen.A listen.B think.A think.B think.C self.A self.B");
+            string log = System.IO.Path.Combine(_root, "data", "logs", "log.txt");
+            int Noted(string name) => Regex.Matches(ReadShared(log), "姿势：做了「" + name + "」").Count;
+            Ok(Noted("听你说") > 0, "听他打字：日志里记了", Noted("听你说") + " 次");
+            int sat = Noted("坐着聊");
             await Sit(); await Type("坐着听吗"); await Till(() => In("sittalkhold", GraphInfo.AnimatType.B_Loop)); Slow(300); _script.Enqueue("坐着听呢。");
             await Ui(() => input.Text = ""); await SayAs(mod, "坐着听吗");
             await Match("坐着听、坐着答：一次起手到底", "sittalk.A sittalkhold.B sittalk.B sittalkhold.B sittalk.C StateONE.B");
+            Ok(Noted("坐着聊") == sat + 1, "…日志里只记一次", Noted("坐着聊") - sat + " 次");
 
             // 一开口就断线：「开始想」还排着队，「不想了」就来了
             await Stand(); var think = Get(mod, "Think");
@@ -301,7 +337,7 @@ internal static partial class Program
             await Stand();
             Ok(await Do("点头") && await Till(() => Played().Contains("nod")), "平常：包里的动作照做", Played());
             await Stand(); Mood(IGameSave.ModeType.PoorCondition);
-            Ok(!await Do("叹气") && await Do("委屈") && Call(speech, "LowNote") == null, "饿久了身体差、没伤心：低落专用的不做，有低落那份画的照做，也不告诉她「你低落着」", Played());
+            Ok(!await Do("捂耳朵") && await Do("委屈") && Call(speech, "LowNote") == null, "饿久了身体差、没伤心：低落专用的不做，有低落那份画的照做，也不告诉她「你低落着」", Played());
             Heartbroken(mod, true); await Stand();
             Ok(!await Do("点头") && !await Do("喝茶") && !Played().Contains("nod") && !Played().Contains("tea"), "低落：没有为低落画过的不做，只放了一张占位的也不算", Played());
             Ok(await Do("委屈") && await Till(() => Played().Contains("pout")) && _main.DisplayType.Name == "pout", "低落：画过低落那份的照做", Played());
@@ -355,6 +391,17 @@ internal static partial class Program
             var patted = Midway(() => Task.Run(() => _main.DisplayTouchHead())); await Tell("正张嘴时被摸了一下。", a);
             Ok(await patted && await Till(() => a.Said == "问 再问 画了") && felt == 1 && !Played().Contains("touch"), "起手播到一半时他摸她：算摸到了，话照说", $"{a.Said}，{felt} 下；{Played()}");
             _main.Event_TouchHead -= pat;
+
+            // 正要开口就被叫去干活（自己到点、他派的、会派活的 mod）：嘴让给干活，话照样冒出来
+            await Stand(); a = new Ask(); const string called = "刚要开口就去干活了。";
+            var sent = Midway(() => { _main.NowWork = new GraphHelper.Work { Type = GraphHelper.Work.WorkType.Study, Name = "虚构活", Graph = "study", Time = 60 }; _main.State = PetMain.WorkingState.Work; _main.DisplayToNomal(); });
+            await Tell(called, a);
+            Ok(await sent && await Till(() => a.Log.Count == 3) && a.Said == "问 再问 画了" && await Till(() => Bubble() == called), "起手播到一半去干活了：这句照样冒气泡", a.Said + "；" + await Ui(Bubble));
+            await Task.Delay(2200);   // 等到字打完、VPet 要她收嘴那一下以后
+            Ok(Opens(called) == 1 && await Ui(() => _main.State == PetMain.WorkingState.Work && At(GraphInfo.GraphType.Work)) && Regex.IsMatch(Played(), @"^(self|shy|serious|shining)\.A study\S*( study\S*)*$"), "…气泡只开一次，手里的活不停，不回头张嘴", Opens(called) + " 次；" + Played());
+            await Stand(); a = new Ask { Last = false };
+            sent = Midway(() => { _main.State = PetMain.WorkingState.Work; _main.DisplayToNomal(); }); await Tell("去干活了，也不用说了。", a);
+            Ok(await sent && await Till(() => a.Log.Count >= 2) && a.Said == "问 再问" && !await Till(() => Bubble().StartsWith("去干活"), 1), "…这时候已经不用说了的：不冒", a.Said);
 
             // 起手刚换上，她原来那段闲着的动画正好也播完，VPet 在后台接着播下一段：晚一点点（起手已经换上去了）就把起手停掉，气泡本来就一直不来了
             foreach (int late in new[] { 60, 0 })
@@ -458,11 +505,35 @@ internal static partial class Program
             a = await AfterStream("别人的话");
             Ok(a.Said == "问 再问 画了", "旧的流式气泡先写了别的字，她的字随后出来：算说过", a.Said);
 
+            // 「交流优化 2」换掉了打字的计时器：一次一个字从「还没打的字」里拿，直接接到气泡上，不记打了几个
+            var bar = (MessageBar)_main.MsgBar;
+            object Hid(string name) => typeof(MessageBar).GetField(name, Any).GetValue(bar);
+            var plain = bar.ShowTimer; var typing = new System.Timers.Timer(85);
+            typing.Elapsed += (_, __) =>
+            {
+                var left = (List<char>)Hid("outputtext");
+                if (left.Count == 0) { typing.Stop(); return; }
+                char c = left[0]; left.RemoveAt(0);
+                _main.Dispatcher.Invoke(() => bar.TText.Text += c);
+            };
+            await Stand(); await Ui(() => bar.ShowTimer = typing); a = new Ask(); await Tell("打字的计时器被别的 mod 换掉了。", a);
+            Ok(await Till(() => a.Log.Count == 3, 14) && a.Said == "问 再问 画了" && a.Text.StartsWith("打"), "别的 mod 换掉了打字的计时器：说出来了就算说过", a.Said + "；" + a.Text);
+            await Stand(); a = new Ask { OnLast = () => _main.Dispatcher.BeginInvoke(DispatcherPriority.Send, new Action(() => bar.Show("别人", "被别人的一句换掉了", null, null))) }; await Tell("还没出字就被顶掉。", a);
+            await Till(() => a.Log.Count == 3); Ok(a.Said == "问 再问 没画", "…还没出字就被别人换掉：照样记成没说", a.Said);
+            await Ui(() => { bar.ForceClose(); typing.Stop(); bar.ShowTimer = plain; });
+
             await Sit(); a = new Ask(); await Tell("坐着说的一句。", a);
             Ok(await Till(() => a.Log.Count == 3) && a.Said == "问 再问 画了" && Played().Contains("sittalk"), "坐着说：一样", a.Said + "；" + Played());
             await Ui(() => Set(Get(Get(Get(mod, "Settings"), "Bubble"), "Value"), "OwnBubble", true));
             await Stand(); a = new Ask(); await Tell("用她自己的气泡说。", a);
             Ok(await Till(() => a.Log.Count == 3) && a.Said == "问 再问 画了" && a.Own.StartsWith("用她"), "换成她自己的气泡：一样，回的时候字已经在里面了", a.Said + "；" + a.Own);
+            // VPet 的气泡：读出声的 mod 看着是开着、字正在打，屏幕上看不见，也不挡鼠标
+            int Dots() => Pixels(bar);
+            bool Hit() { var p = bar.TranslatePoint(new Point(bar.ActualWidth / 2, bar.ActualHeight - 20), _main); return _main.InputHitTest(p) is DependencyObject d && Up(d).Contains(bar); }
+            Ok(await Ui(() => bar.Visibility == Visibility.Visible && bar.ShowTimer.Enabled && "用她自己的气泡说。".StartsWith(bar.TText.Text) && bar.ActualHeight > 0), "…VPet 那个照样开着、照样打字：读出声的 mod 认得出来", await Ui(() => $"{bar.Visibility}，{bar.ShowTimer.Enabled}，{bar.TText.Text}"));
+            Ok(await Ui(() => Dots() == 0 && !Hit()), "…但屏幕上看不见，也不挡鼠标", await Ui(() => $"{Dots()} 点，{Hit()}"));
+            await Ui(() => bar.Show("别人", "别的 mod 说的一句", null, null)); await Task.Delay(400);
+            Ok(await Ui(() => Dots() > 1000 && Hit()), "…接着别人说一句：VPet 的气泡照常看得见、点得着", await Ui(() => $"{Dots()} 点，{Hit()}"));
             await Stand(); a = new Ask { OnLast = () => _main.Dispatcher.BeginInvoke(DispatcherPriority.Send, new Action(() => ((MessageBar)_main.MsgBar).Show("别人", new SayInfoWithStream { CurrentText = new System.Text.StringBuilder("插一句") }))) };
             await Tell("用她自己的气泡说，别人插了一句。", a);
             await Till(() => a.Log.Count == 3); await Task.Delay(600);
@@ -527,6 +598,20 @@ internal static partial class Program
             return m.Name != "Before" || !yes || ask.Last;
         }
     }
+
+    /// <summary>这样东西在屏幕上占了多少个看得见的点（连它身上裁掉的一起算）。</summary>
+    private static int Pixels(FrameworkElement what)
+    {
+        what.UpdateLayout();
+        var shot = new System.Windows.Media.Imaging.RenderTargetBitmap((int)Math.Ceiling(what.ActualWidth), (int)Math.Ceiling(what.ActualHeight), 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+        var sheet = new System.Windows.Media.DrawingVisual();
+        using (var draw = sheet.RenderOpen()) draw.DrawRectangle(new System.Windows.Media.VisualBrush(what) { Stretch = System.Windows.Media.Stretch.None }, null, new Rect(0, 0, what.ActualWidth, what.ActualHeight));
+        shot.Render(sheet);
+        var raw = new int[shot.PixelWidth * shot.PixelHeight]; shot.CopyPixels(raw, shot.PixelWidth * 4, 0);
+        return raw.Count(x => x != 0);
+    }
+
+    private static IEnumerable<DependencyObject> Up(DependencyObject d) { for (; d != null; d = System.Windows.Media.VisualTreeHelper.GetParent(d)) yield return d; }
 
     private static IEnumerable<FieldInfo> Fields(Type t) => t == null ? Enumerable.Empty<FieldInfo>() : t.GetFields(Any | BindingFlags.DeclaredOnly).Concat(Fields(t.BaseType));
     private static void Set(object o, string name, object value) => o.GetType().GetProperty(name, Any).SetValue(o, value);
