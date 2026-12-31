@@ -134,7 +134,7 @@ internal static partial class Program
             try { store.ReplaceAll(new JsonObject()); }
             catch (IOException ex) { why = ex.Message; }
         }
-        Check(why.Contains("暂时读不到") && why.Contains("没能留底") && File.ReadAllText(path) == "{bad",
+        Check(why.Contains("暂时无法读取") && why.Contains("未能备份") && File.ReadAllText(path) == "{bad",
             "重读时坏档被占用：提示没能留底，保留原件");
     }
 }

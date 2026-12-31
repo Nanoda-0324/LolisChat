@@ -42,7 +42,7 @@ internal static partial class Program
         if (!asks)
         {
             await Day();
-            ok((await Plan("加 25:00 虚构散步")).Contains("钟点") && (await Plan("加 15:00 没有的活")).Contains("没有"), "日程：写错的加不上", null);
+            ok((await Plan("加 25:00 虚构散步")).Contains("时间写成") && (await Plan("加 15:00 没有的活")).Contains("没有"), "日程：写错的加不上", null);
             string added = await Plan("加 " + In(20) + " 随手画画");
             ok(added.Contains("随手画画（只在今天）：还没到"), "加一条：看得到", added);
             await SayAs(mod, "在吗");
@@ -53,17 +53,17 @@ internal static partial class Program
             Forward(21 * 60);
             ok(await Till(() => doing() == "随手画画", 40), "到点了：没有套餐也自己去随手画画", doing() + log("日程："));
             string shown = await Plan("");
-            for (int i = 0; i < 40 && !shown.Contains("：在做"); i++) { await Task.Delay(100); shown = await Plan(""); }   // 她先动起来，那条随后才记
-            ok(shown.Contains("：在做") && !_buff.IsScheduleOn, "…写着「在做」，玩耍不抽成", shown);
+            for (int i = 0; i < 40 && !shown.Contains("：进行中"); i++) { await Task.Delay(100); shown = await Plan(""); }   // 她先动起来，那条随后才记
+            ok(shown.Contains("：进行中") && !_buff.IsScheduleOn, "…写着「在做」，玩耍不抽成", shown);
             await Ui(() => _main.WorkTimer.Stop(null, WorkTimer.FinishWorkInfo.StopReason.TimeFinish));
-            ok(await Till(() => Plan("").Result.Contains("做完了")), "做到时间：做完了", await Plan(""));
+            ok(await Till(() => Plan("").Result.Contains("已完成")), "做到时间：做完了", await Plan(""));
 
             // 忙着就等，等过头算错过
             await Clear(); await Day();
             await Ui(() => _main.StartWork((Job)_main.Core.Graph.GraphConfig.Works.First(w => w.Name == "虚构散步").Clone()));
             await Plan("加 " + In(1) + " 翻资料");
             Forward(90); await Task.Delay(20000);
-            ok(doing() == "虚构散步" && (await Plan("")).Contains("等她腾出空"), "到点时她在忙：等着，不打断", doing() + await Plan(""));
+            ok(doing() == "虚构散步" && (await Plan("")).Contains("等她空下来"), "到点时她在忙：等着，不打断", doing() + await Plan(""));
             await Ui(() => _main.WorkTimer.Stop(null, WorkTimer.FinishWorkInfo.StopReason.MenualStop));
             ok(await Till(() => doing() == "翻资料", 40), "忙完了：接着去", doing() + log("日程："));
             await Clear(); await Day();
@@ -81,7 +81,7 @@ internal static partial class Program
         await Plan("加 " + In(1) + " 虚构书法"); Forward(90);
         ok(await Till(() => card() != null, 50) && Heard().Contains("给你排好的日程到点了") && doing() == "Nomal", "学习没签套餐：到点先来问，没有自己开工", words() + Tail(Heard()));
         await press("去吧");
-        ok(await Till(() => doing() == "虚构书法" && Plan("").Result.Contains("在做"), 20), "点「去吧」：去了", doing() + await Plan(""));
+        ok(await Till(() => doing() == "虚构书法" && Plan("").Result.Contains("进行中"), 20), "点「去吧」：去了", doing() + await Plan(""));
         await Clear(); await Day();
         await Plan("加 " + In(1) + " 虚构书法"); Forward(90);
         ok(await Till(() => card() != null, 50), "再排一条", log("日程："));

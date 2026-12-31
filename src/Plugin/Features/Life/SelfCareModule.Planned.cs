@@ -29,7 +29,7 @@ namespace LolisChat.Plugin
         private string? Busy()
         {
             if (VPetTravel.Now(MW)?.Unfinished == true) return "她在旅行";   // 停在半路、等他看故事也算：她开了活，他就接不上了
-            if (MW.ScheduleTask?.IsOn == true) return "VPet 的日程表开着";
+            if (MW.ScheduleTask?.IsOn == true) return "VPet 的日程表已开启";
             if (MW.Core.Save?.Mode == IGameSave.ModeType.Ill) return "她病了";   // 硬开，VPet 会弹一个窗口出来
             return MW.Main.State switch
             {
@@ -54,15 +54,15 @@ namespace LolisChat.Plugin
         private (Going, string?) GoPlanned(string name, string slot, Func<bool> still, out Task<(Going, string?)>? asking)
         {
             asking = null;
-            if (!still()) return (Going.Wait, "日程上没有这条了");
+            if (!still()) return (Going.Wait, "日程里已经没有这一条");
             var now = _k.Clock.Now;
             var save = MW.Core.Save!;
             var o = Options().FirstOrDefault(x => x.Name == name);
-            if (o == null) return (Going.No, "现在没有这件活");
+            if (o == null) return (Going.No, "现在没有这项活动");
             if (_host.Pet.Current is { } doing && DisplayName(doing) == name) return (Going.Went, null);   // 正好在做：就算这条
             if (Busy() is string busy) return (Going.Wait, busy);
-            if (o.LevelLimit > save.Level) return (Going.No, $"要 {o.LevelLimit} 级");   // 等级不够硬开，VPet 也会弹窗口
-            if (save.StrengthFood < save.StrengthMax * _cfg.HungerFloor || save.StrengthDrink < save.StrengthMax * _cfg.HungerFloor) return (Going.Wait, "她饿着、渴着");
+            if (o.LevelLimit > save.Level) return (Going.No, $"需要 {o.LevelLimit} 级");   // 等级不够硬开，VPet 也会弹窗口
+            if (save.StrengthFood < save.StrengthMax * _cfg.HungerFloor || save.StrengthDrink < save.StrengthMax * _cfg.HungerFloor) return (Going.Wait, "她饿了或渴了");
             if (_host.Play?.Playing == true) return (Going.Wait, "你们在玩游戏");
             if (_host.Agent.Busy || !_logic.Quiet(_cfg, now)) return (Going.Wait, "你们在说话");
 
@@ -70,15 +70,15 @@ namespace LolisChat.Plugin
             bool nodded = Nodded(slot);
             if (!nodded && SchedulePass.Read(MW).WhyNot(o.Kind, o.LevelLimit) is string no)
             {
-                if (_ask.Asking != null || _ask.Resting(now) || !Askable()) return (Going.Wait, no + "，没问成你");
+                if (_ask.Asking != null || _ask.Resting(now) || !Askable()) return (Going.Wait, no + "，没能来问你");
                 var done = new TaskCompletionSource<(Going, string?)>(TaskCreationOptions.RunContinuationsAsynchronously);
                 _planned = (o, slot, done, still);   // 先记下再问：问完马上有结果也接得住
-                if (!Ask(o, now, planned: true)) { _planned = null; return (Going.Wait, no + "，没问成你"); }
+                if (!Ask(o, now, planned: true)) { _planned = null; return (Going.Wait, no + "，没能来问你"); }
                 asking = done.Task;
                 Log.Write($"日程：「{o.Name}」到点了（{no}），来问他");
                 return default;
             }
-            if (!StartOption(o, nodded ? ActSource.Agreed : ActSource.Planned, out string how)) return (Going.Wait, "VPet 没让她开工");
+            if (!StartOption(o, nodded ? ActSource.Agreed : ActSource.Planned, out string how)) return (Going.Wait, "VPet 没有让她开始");
             _nodded = null;
             _logic.ResetRests();
             Log.Write($"日程：到点了，去{SelfCareLogic.KindName(o.Kind)}「{o.Name}」{how}");

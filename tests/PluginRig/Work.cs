@@ -84,7 +84,7 @@ internal static partial class Program
         // ---- 从聊天带来 ----
         Script("""open_workbench {"task":"整理虚构文件"}""", "工作台打开了，按发送就开始。");
         await SayAs(mod, "帮我把那几个虚构文件整理一下");
-        Ok(await Ui(() => ((TextBox)GetField(Bench(), "_input")).Text) == "整理虚构文件" && await LineNow() is "这件活是从聊天带来的，写文件、跑命令、用外来工具前会先问你　[以后照平常]", "她从聊天带来：任务填好，输入框上面说清楚会先问", await LineNow());
+        Ok(await Ui(() => ((TextBox)GetField(Bench(), "_input")).Text) == "整理虚构文件" && await LineNow() is "这个任务是从聊天带来的，写文件、执行命令、使用外部工具前会先问你　[按普通任务处理]", "她从聊天带来：任务填好，输入框上面说清楚会先问", await LineNow());
 
         Script(Write("一.txt", "甲"), Write("二.txt", "乙"), Write("三.txt", "丙"), Cmd("echo 平常的"), Cmd("rd /s /q 一.txt"), "干完了。");
         await Send();
@@ -100,7 +100,7 @@ internal static partial class Program
         (text, buttons) = await Read();
         Ok(File.Exists(At("三.txt")) && text.Contains("她想执行命令") && text.Contains("危险：") && text.Contains("rd /s /q 一.txt") && buttons == "不允许｜允许这一次", "点「这一轮不再问」：平常的命令直接跑，危险的照样弹，没有第三个按钮", text + "\n" + buttons);
         Ok((await LineNow()).StartsWith("这一轮已经允许"), "…上面那行跟着变", await LineNow());
-        await Ui(() => Press("停下", Win(BenchTitle)));
+        await Ui(() => Press("停止", Win(BenchTitle)));
         Ok(await Soon(async () => !await Asking()), "问着的时候按「停下」：确认窗口跟着关");
         await Idle();
         Ok(File.Exists(At("一.txt")), "…命令没跑");

@@ -16,22 +16,22 @@ namespace LolisChat.Features.Abilities
     /// 看图：开关、图最大多少字节放在「能力与安全」；走哪个接口（地址、模型、回复最多多少 token）放在「连接与花费 · 看图接口」，密钥是 vision.key。
     /// 都不填 = 让对话模型自己看（模型得带视觉）；填了就改用填的，见 <see cref="SeeImageTool.Route(LolisConfig, VisionConfig, string, IEnumerable{ModelProfile})"/>。
     /// </summary>
-    [SettingsSection("vision", "能力与安全", "看图与联网", Summary = "聊天时让她自己看图、上网，要先打开「小助手」。", Order = 2)]
-    [SettingCard("看图接口", Page = "连接与花费", Order = 2.2, Summary = "不填就让对话模型自己看。")]
+    [SettingsSection("vision", "能力与安全", "看图与联网", Summary = "聊天时让她自己看图、上网，需要先开启「小助手」。", Order = 2)]
+    [SettingCard("看图接口", Page = "连接与花费", Order = 2.2, Summary = "不填时，由对话模型直接看图。")]
     public sealed class VisionConfig
     {
-        [Setting("看图", Hint = "关掉她就看不了图")]
+        [Setting("看图", Hint = "关闭后她无法看图")]
         public bool Enabled { get; set; } = true;
         /// <summary>单独的看图接口地址；空 = 跟着对话的模型档案走。</summary>
-        [Setting("看图地址", Card = "看图接口", Hint = "空着就用对话的接口")]
+        [Setting("看图地址", Card = "看图接口", Hint = "不填时，使用对话的接口")]
         public string Endpoint { get; set; } = "";
         /// <summary>看图用的模型，空 = 当前对话的模型。没填地址时：填的模型在某份档案里，就走那份档案的地址和密钥。</summary>
-        [Setting("看图模型", Card = "看图接口", Hint = "空着就用对话的模型")]
+        [Setting("看图模型", Card = "看图接口", Hint = "不填时，使用对话的模型")]
         public string Model { get; set; } = "";
-        [Setting("图最大", Unit = "字节", Min = 100000, Max = 50000000, Level = SettingLevel.Tune, Hint = "单位是字节，1048576 是 1 MB")]
+        [Setting("图片大小上限", Unit = "字节", Min = 100000, Max = 50000000, Level = SettingLevel.Tune, Hint = "单位是字节，1048576 是 1 MB", Keywords = "图最大")]
         public long MaxBytes { get; set; } = 10L * 1024 * 1024;
         /// <summary>给小了会被 thinking 吃光、正文变空。</summary>
-        [Setting("看图回复最多", Card = "看图接口", Unit = "token", Hint = "太小的话她会答不出来", Min = 200, Max = 16000, Level = SettingLevel.Tune)]
+        [Setting("看图回复的长度上限", Card = "看图接口", Unit = "token", Hint = "数值太小时，她可能无法回复", Min = 200, Max = 16000, Level = SettingLevel.Tune, Keywords = "看图回复最多")]
         public int MaxTokens { get; set; } = 2000;
 
         public static VisionConfig LoadOrCreate(string path) => ConfigFile.LoadOrCreate<VisionConfig>(path, Normalize);
@@ -143,16 +143,16 @@ namespace LolisChat.Features.Abilities
 
         private (LolisConfig cfg, string why) Ready(VisionConfig v)
         {
-            if (!v.Enabled) return (null, Who.T("看图被关掉了（设置 → 能力与安全 → 看图与联网）。"));
+            if (!v.Enabled) return (null, Who.T("看图功能已关闭（设置 → 能力与安全 → 看图与联网）。"));
             var cur = _cfg();
             string baseUrl = VisionConfig.BaseUrl(v.Endpoint);
             var cfg = Route(cur, v, _ownKey?.Invoke(baseUrl), _profiles?.Invoke());
             if (string.IsNullOrWhiteSpace(cfg.ApiKey))
                 return (null, Who.T(baseUrl.Length > 0 && !PrivacyGuard.SameHost(baseUrl, cur.ApiBaseUrl)
-                    ? "这个接口要单独填密钥（看图地址和对话线路的协议、主机或端口不同，去设置 → 连接与花费 → 看图接口里填）。"
-                    : "没有 API 密钥：让他在设置 → 连接与花费里填对话线路或看图接口的密钥。"));
+                    ? "这个接口需要单独填写密钥（看图地址和对话线路的协议、主机或端口不同，在设置 → 连接与花费 → 看图接口里填写）。"
+                    : "没有 API 密钥：需要在设置 → 连接与花费里填写对话线路或看图接口的密钥。"));
             if (DeepSeekClient.Privacy?.BlockImagesFor(cfg.ChatEndpoint) == true)
-                return (null, Who.T("隐私防护不允许向这个接口传图。要看就让他在设置 → 能力与安全 → 隐私防护里关掉「禁止传图」。"));
+                return (null, Who.T("隐私防护不允许向这个接口传图。要看图，需要在设置 → 能力与安全 → 隐私防护里关闭「禁止传图」。"));
             return (cfg, null);
         }
 
@@ -160,11 +160,11 @@ namespace LolisChat.Features.Abilities
         public async Task<(bool ok, string text)> SeeAsync(string full, string ask, CancellationToken ct)
         {
             var v = _vision();
-            if (!v.Enabled) return (false, Who.T("看图被关掉了（设置 → 能力与安全 → 看图与联网）。"));
+            if (!v.Enabled) return (false, Who.T("看图功能已关闭（设置 → 能力与安全 → 看图与联网）。"));
             if (Directory.Exists(full)) return (false, "这是文件夹，不是图片：" + full);
             if (!File.Exists(full)) return (false, "找不到文件：" + full);
             string mime = MimeOf(Path.GetExtension(full));
-            if (mime == null) return (false, "不认这个格式，只支持 png/jpg/jpeg/gif/webp/bmp。");
+            if (mime == null) return (false, "不支持这个格式，只支持 png/jpg/jpeg/gif/webp/bmp。");
             long len = new FileInfo(full).Length;
             if (len == 0) return (false, "文件是空的：" + full);
             if (len > v.MaxBytes) return (false, $"图片太大（{len / 1048576.0:0.#} MB），上限 {v.MaxBytes / 1048576.0:0.#} MB。");
@@ -200,7 +200,7 @@ namespace LolisChat.Features.Abilities
             catch (Exception ex)
             {
                 resp?.Dispose();
-                if (ex is OperationCanceledException && !ct.IsCancellationRequested) return (false, "看图失败：接口太久没回话。");
+                if (ex is OperationCanceledException && !ct.IsCancellationRequested) return (false, "看图失败：接口太久没有回应。");
                 throw;
             }
             using var _ = resp;
@@ -213,7 +213,7 @@ namespace LolisChat.Features.Abilities
             res.Model ??= cfg.Model;
             _ledger?.Record(res, "vision");
             string answer = string.IsNullOrWhiteSpace(res.Message.Content) ? res.Message.Reasoning : res.Message.Content;
-            if (string.IsNullOrWhiteSpace(answer)) return (false, "模型没返回内容（可能「看图回复最多」设得太小，全花在思考上了）。");
+            if (string.IsNullOrWhiteSpace(answer)) return (false, "模型没有返回内容（可能是「看图回复的长度上限」设得太小，都用在思考上了）。");
             Log.Write($"see_image：{Path.GetFileName(full)}（{bytes.Length / 1024} KB），tokens 入 {res.Usage.Prompt} / 出 {res.Usage.Completion}");
             return (true, answer.Trim());
         }

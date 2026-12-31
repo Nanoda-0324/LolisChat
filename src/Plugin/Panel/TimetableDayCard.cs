@@ -78,13 +78,13 @@ namespace LolisChat.Plugin
                 bool ahead = x.State == RowState.Ahead;
                 string? state = Day == _face.Today || !ahead ? Timetable.StateText(x, now) : null;
                 (string, string, Action)[] links = x.Own
-                    ? new (string, string, Action)[] { ("改", "改这一条", () => _editor.Edit(item, "改这一条")), ("删", "不要这一条了", () => _face.Change(b => b.Remove(TimetablePlace.On(Day), item, _face.Now))) }
-                    : new (string, string, Action)[] { ("只改这天", $"「{used?.Name}」不动，这天换成别的", () => _editor.Edit(item, "只改这天的这一条")), ("这天不做", $"「{used?.Name}」不动，这天不做", () => _face.Change(b => b.Skip(Day, item, true, _face.Now))) };
+                    ? new (string, string, Action)[] { ("改", "改这一条", () => _editor.Edit(item, "改这一条")), ("删", "删除这一条", () => _face.Change(b => b.Remove(TimetablePlace.On(Day), item, _face.Now))) }
+                    : new (string, string, Action)[] { ("只改这天", $"「{used?.Name}」不变，这天换成其他的", () => _editor.Edit(item, "只改这天的这一条")), ("这天不做", $"「{used?.Name}」不变，这天不做", () => _face.Change(b => b.Skip(Day, item, true, _face.Now))) };
                 _rows.Children.Add(TimetableParts.Row(_face, item, (x.Own && used != null ? "只在这天" + (state == null ? "" : "　") : "") + state, x.State == RowState.Done, ahead ? _face.Worry(item, items, Day) : null, false, links));
             }
-            if (slots.Count == 0) _rows.Children.Add(SettingsTheme.Small(s.Plans.Count == 0 ? "这天还没排。" : "这天没排。右上角可以选一套。"));
+            if (slots.Count == 0) _rows.Children.Add(SettingsTheme.Small(s.Plans.Count == 0 ? "这天还没有安排。" : "这天没有安排，可以在右上角选择一套日程。"));
             foreach (var i in Timetable.Skipped(s, Day))
-                _rows.Children.Add(TimetableParts.Row(_face, i, "这天不做", false, null, true, ("恢复", "这天还是做", () => _face.Change(b => b.Skip(Day, i, false, _face.Now)))));
+                _rows.Children.Add(TimetableParts.Row(_face, i, "这天不做", false, null, true, ("恢复", "恢复这天的安排", () => _face.Change(b => b.Skip(Day, i, false, _face.Now)))));
             if (_face.Passes(slots.Where(x => x.State == RowState.Ahead).Select(x => x.Item), Day) is string passes) _rows.Children.Add(TimetableParts.Warn(passes));
             if (_editor.Editing is { } old && !items.Any(i => i.Row == old.Row)) _editor.Stop();   // 正在改的那条没了
         }

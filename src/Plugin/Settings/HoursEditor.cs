@@ -62,7 +62,7 @@ namespace LolisChat.Plugin
                 _list.Children.Clear();
                 foreach (var x in order) _list.Children.Add(x);
             }
-            var hours = _v.Host.Kernel?.Hours;
+            var hours = _v.Host.Kernel?.Hours.ForDisplay();
             for (int i = 0; i < all.Count; i++) _rows[all[i].Id].Show(all[i], first: i == 0, last: i == all.Count - 1, behind: hours?.Behind(all[i].Id));
             _add.IsEnabled = all.Count < HoursSettings.MostProfiles;
             string? status = Blocked(_v.Host) ?? (hours?.Status() is { } s ? "当前：" + s : null);

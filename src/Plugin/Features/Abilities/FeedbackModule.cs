@@ -47,9 +47,9 @@ namespace LolisChat.Plugin
         private bool TryHandle(string text)
         {
             if (!FeedbackCommand.TryParse(text, out int? score, out string talk)) return false;
-            if (score is not int sc) { _host.Say("（用法：/5 8 打分；分数后面接话就当平常聊天）"); return true; }
+            if (score is not int sc) { _host.Say("（用法：/5 8 表示打 8 分。分数后面的话会当作普通聊天发给她）"); return true; }
             var line = LastLine();
-            if (line == null) { _host.Say("（还没有能评的话）"); return true; }
+            if (line == null) { _host.Say("（还没有可以打分的话）"); return true; }
 
             if (!Append(md => SpeechNotebook.InsertScore(md, _host.Now, sc, line.Text, line.Situation()))) return true;
             Log.Write($"发言本：{sc} 分 ←「{Txt.Brief(line.Text, 30)}」");
@@ -65,14 +65,14 @@ namespace LolisChat.Plugin
             {
                 // 只打分：不回话，下一轮实况里告诉她一次
                 lock (_sync) _pendingNote = scored + "，记进发言本了；照平常接他这句就好";
-                _host.Say($"（记下了：{sc} 分）");
+                _host.Say($"（已记录：{sc} 分）");
                 return true;
             }
 
             // 分数后面接了话：分数照记，那句话当平常聊天；只有他说的跟这个分数有关才接打分的茬
             lock (_sync) _pendingNote = scored + "；他这句要是在说这个分数就顺着聊，不是就照常接他的话";
             var box = _host.TalkBox;
-            if (box == null) { _host.Say($"（记下了：{sc} 分）"); return true; }
+            if (box == null) { _host.Say($"（已记录：{sc} 分）"); return true; }
             box.Chat(talk.Trim());
             return true;
         }
@@ -115,7 +115,7 @@ namespace LolisChat.Plugin
             catch (Exception ex)
             {
                 Log.Write("发言本写入失败：" + ex.Message);
-                _host.Say("（没记上：" + ex.Message + "）");
+                _host.Say("（没能记录：" + ex.Message + "）");
                 return false;
             }
         }

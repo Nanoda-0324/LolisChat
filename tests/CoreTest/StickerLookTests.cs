@@ -72,7 +72,7 @@ internal static partial class Program
         List<GuideRow> Guide(DateTime at, IEnumerable<string> have, params StarBuy[] got) => LookGuide.Rows(Looks.All, have.ToList(), got, 12, at, On, Day).ToList();
         var guide = Guide(now, new[] { "heartstar", "cream", "xmas-bubble", "sea" }, bought);
         string How(string id) => guide.Single(g => g.Look.Id == id).How;
-        Check(How("cream") == "攒到 10 枚贴纸得的" && How("p-nest") == "15 枚贴纸，还差 3" && How("xmas-bubble") == "12-25 圣诞节送的" && How("sea") == "12-24 用 100 颗换的" && How("p-sea") == "120 颗", "图鉴：有的写怎么来的，没有的写怎么得", string.Join("；", guide.Select(g => g.Look.Id + " " + g.How)));
+        Check(How("cream") == "攒到 10 枚贴纸获得" && How("p-nest") == "15 枚贴纸，还差 3" && How("xmas-bubble") == "12-25 圣诞节赠送" && How("sea") == "12-24 用 100 颗星糖兑换" && How("p-sea") == "120 颗", "图鉴：有的写怎么来的，没有的写怎么得", string.Join("；", guide.Select(g => g.Look.Id + " " + g.How)));
         Check(guide.Count(g => g.Have) == 4 && guide.Where(g => !g.Have).All(g => g.Look.Id is not ("cream" or "sea")), "有没有分得清");
         Check(!guide.Any(g => g.Look.Days.Contains("newyear")) && Guide(new DateTime(2026, 12, 24, 23, 0, 0), Array.Empty<string>()).All(g => g.Look.Days.Length == 0), "还没到的节日：一件都不列，图、名字都不漏");
         Check(Guide(new DateTime(2027, 1, 1, 12, 0, 0), Array.Empty<string>()).Single(g => g.Look.Id == "xmas-panel").How == "圣诞节专属，140 颗", "过去了的：写是哪个节的、几颗", Guide(new DateTime(2027, 1, 1, 12, 0, 0), Array.Empty<string>()).Single(g => g.Look.Id == "xmas-panel").How);

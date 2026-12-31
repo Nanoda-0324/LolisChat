@@ -86,7 +86,7 @@ internal static partial class Program
             using (Hold(bp, FileShare.None))
             {
                 b1 = new BudgetBook(bp, clock, () => bs);
-                Check(!b1.TryUse(CostKind.Side, "测试", out string why) && why.Contains("读不到"), "预算：账本读不到时不放行");
+                Check(!b1.TryUse(CostKind.Side, "测试", out string why) && why.Contains("无法读取"), "预算：账本读不到时不放行");
             }
             Check(!b1.TryUse(CostKind.Side, "测试", out _), "预算：读到以后按账本算，用满了照样拦");
             string bp2 = Path.Combine(dir, "budget2.json");
@@ -94,7 +94,7 @@ internal static partial class Program
             b2.Used(CostKind.Side);   // 先建出文件
             File.WriteAllText(bp2, JsonSerializer.Serialize(new { day = BudgetBook.DayKey(clock.Now) }));
             using (Hold(bp2, FileShare.Read))
-                Check(!b2.TryUse(CostKind.Side, "测试", out string why2) && why2.Contains("存不上") && b2.Used(CostKind.Side) == 0, "预算：这一次记不进账本就不放行、不算数");
+                Check(!b2.TryUse(CostKind.Side, "测试", out string why2) && why2.Contains("未能保存") && b2.Used(CostKind.Side) == 0, "预算：这一次记不进账本就不放行、不算数");
 
             // 附注 A：设置文件启动时读不到：不写盘；解开后刷新读回原来的
             string sp = Path.Combine(dir, "settings.json");

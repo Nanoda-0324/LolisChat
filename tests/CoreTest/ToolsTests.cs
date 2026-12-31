@@ -208,7 +208,7 @@ internal static partial class Program
                 && sent["messages"][0]["content"][0]["text"].GetValue<string>().Contains("写了啥"), "请求：同一接口、视觉模型、base64 图片、带问题");
             Check((await see.ExecuteAsync(Args("{\"path\":\"a.txt\"}"), CancellationToken.None)).StartsWith("找不到"), "文件不存在");
             File.WriteAllText(Path.Combine(dir, "a.txt"), "x");
-            Check((await see.ExecuteAsync(Args("{\"path\":\"a.txt\"}"), CancellationToken.None)).StartsWith("不认这个格式"), "非图片格式拒绝");
+            Check((await see.ExecuteAsync(Args("{\"path\":\"a.txt\"}"), CancellationToken.None)).StartsWith("不支持这个格式"), "非图片格式拒绝");
 
             // ---- write_file / edit_file ----
             var write = new LolisChat.Features.Abilities.WriteFileTool(() => dir);

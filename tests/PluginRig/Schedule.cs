@@ -49,7 +49,7 @@ internal static partial class Program
         string Log(string word) => string.Join("\n", ReadShared(Path.Combine(_root, "data", "logs", "log.txt")).Split('\n').Where(l => l.Contains(word)));
         string Asked() { lock (Bodies) return Bodies.Count == 0 ? "" : string.Join("\n", System.Text.Json.Nodes.JsonNode.Parse(Bodies[^1])["messages"].AsArray().Select(m => (string)m["content"])); }
         T UiNow<T>(Func<T> f) => Application.Current.Dispatcher.Invoke(f);
-        Window Card() => UiNow(() => Application.Current.Windows.OfType<Window>().FirstOrDefault(x => x.Title == "LolisChat 想去干活" && x.IsVisible));
+        Window Card() => UiNow(() => Application.Current.Windows.OfType<Window>().FirstOrDefault(x => x.Title == "LolisChat 想去工作" && x.IsVisible));
         string Words() => UiNow(() => Card() is { } c ? string.Join("｜", Inside(c).OfType<TextBlock>().Select(t => t.Text)) : "");
         Task Press(string text) => Ui(() => Inside(Card()).OfType<Button>().First(b => (b.Content as string) == text).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)));
         string Doing() => _main.State == Going.Work ? _main.NowWork.Name : _main.State.ToString();

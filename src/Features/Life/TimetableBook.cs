@@ -81,7 +81,7 @@ namespace LolisChat.Features.Life
         /// <summary>新建一套（copyOf：照着哪一套抄）。</summary>
         public (TimetablePlan? plan, string? why) New(DateTime now, int copyOf = 0)
         {
-            if (_s.Plans.Count >= MaxPlans) return (null, $"最多存 {MaxPlans} 套");
+            if (_s.Plans.Count >= MaxPlans) return (null, $"最多保存 {MaxPlans} 套日程");
             var from = Find(copyOf);
             string stem = from?.Name ?? "日程";
             if (stem.Length > NameChars - 3) stem = stem.Substring(0, NameChars - 3);
@@ -100,17 +100,17 @@ namespace LolisChat.Features.Life
         {
             name = Txt.OneLine(name);
             if (Find(id) is not { } p) return Gone;
-            if (name.Length == 0) return "起个名字";
+            if (name.Length == 0) return "请填写名字";
             if (name.Length > NameChars) return $"名字最多 {NameChars} 个字";
-            if (_s.Plans.Any(x => x != p && x.Name == name)) return $"已经有一套叫「{name}」";
-            return Did($"「{p.Name}」改叫「{name}」", now, () => p.Name = name);
+            if (_s.Plans.Any(x => x != p && x.Name == name)) return $"已经有一套日程叫「{name}」";
+            return Did($"「{p.Name}」改名为「{name}」", now, () => p.Name = name);
         }
 
         /// <summary>删掉一套：今天起用着它的日子就空着（只在那天的几条还在）。</summary>
         public string? Drop(int id, DateTime now)
         {
             if (Find(id) is not { } p) return Gone;
-            return Did($"删了「{p.Name}」", now, () =>
+            return Did($"删除了「{p.Name}」", now, () =>
             {
                 _s.Plans.Remove(p);
                 foreach (var d in _s.Days.Where(d => d.Plan == id)) Pick(d, 0);
@@ -125,15 +125,15 @@ namespace LolisChat.Features.Life
         /// </summary>
         public string? Put(TimetablePlace to, TimetableItem item, DateTime now, TimetableItem? old = null)
         {
-            if (Timetable.Clock(item.At) is not { } at) return "钟点写成 15:00 这样";
+            if (Timetable.Clock(item.At) is not { } at) return "请把时间写成 15:00 这样";
             string say = Txt.OneLine(item.Say);
-            if (item.IsSay && say.Length == 0) return "写上到点要她说什么";
+            if (item.IsSay && say.Length == 0) return "请填写到时间时要她说什么";
             if (say.Length > SayChars) return $"一句最多 {SayChars} 个字";
             var made = new TimetableItem { At = at.ToString(@"hh\:mm"), Do = item.IsSay ? "" : item.Do.Trim(), Say = item.IsSay ? say : "", Hers = item.IsSay && item.Hers };
 
             var plan = Find(to.Plan);
             if (to.Plan > 0 && plan == null) return Gone;
-            if (to.Plan == 0 && !Allowed(to.Day, now)) return $"只能排今天到 {Last(now):MM-dd} 的";
+            if (to.Plan == 0 && !Allowed(to.Day, now)) return $"只能安排今天到 {Last(now):MM-dd} 的日程";
             var day = to.Plan > 0 ? null : Timetable.DayOf(_s, to.Day);
             var list = plan?.Items ?? day?.Extra ?? new List<TimetableItem>();
             var under = to.Plan > 0 ? null : Timetable.PlanOf(_s, to.Day)?.Items;   // 往某一天加：那天用的那套
@@ -146,7 +146,7 @@ namespace LolisChat.Features.Life
 
             string where = plan != null ? $"「{plan.Name}」" : $"{to.Day:MM-dd} ";
             string over = !made.IsSay && under?.FirstOrDefault(i => i != below && !i.IsSay && i.At == made.At && day?.Skip.Contains(i.Row) != true) is { } hit ? $"，这天不做「{hit.Do}」了" : "";
-            return Did(where + (old == null ? "加了" : "改了") + $" {made.At} {Txt.Brief(made.What, 12)}{over}", now, () =>
+            return Did(where + (old == null ? "增加了" : "修改了") + $" {made.At} {Txt.Brief(made.What, 12)}{over}", now, () =>
             {
                 if (to.Plan == 0 && day == null) _s.Days.Add(day = new TimetableDay { Date = Timetable.DateKey(to.Day), Extra = list });
                 if (was != null) list.Remove(was);
@@ -160,7 +160,7 @@ namespace LolisChat.Features.Life
             var plan = Find(from.Plan);
             var list = from.Plan > 0 ? plan?.Items : Timetable.DayOf(_s, from.Day)?.Extra;
             if (list?.FirstOrDefault(i => i.Row == item.Row) is not { } was) return RowGone;
-            return Did((plan != null ? $"「{plan.Name}」" : $"{from.Day:MM-dd} ") + $"删了 {was.At} {Txt.Brief(was.What, 12)}", now, () => list.Remove(was));
+            return Did((plan != null ? $"「{plan.Name}」" : $"{from.Day:MM-dd} ") + $"删除了 {was.At} {Txt.Brief(was.What, 12)}", now, () => list.Remove(was));
         }
 
         /// <summary>那套里的这一条，只有这天不做 / 又做了。</summary>
@@ -168,7 +168,7 @@ namespace LolisChat.Features.Life
         {
             if (Timetable.DayOf(_s, day) is not { } d || Timetable.PlanOf(_s, day)?.Items.Any(i => i.Row == item.Row) != true) return RowGone;
             if (d.Skip.Contains(item.Row) == skip) return null;
-            return Did($"{day:MM-dd} {(skip ? "不做" : "又做")} {item.At} {Txt.Brief(item.What, 12)}", now, () => { if (skip) d.Skip.Add(item.Row); else d.Skip.Remove(item.Row); });
+            return Did($"{day:MM-dd} {(skip ? "不做" : "恢复了")} {item.At} {Txt.Brief(item.What, 12)}", now, () => { if (skip) d.Skip.Add(item.Row); else d.Skip.Remove(item.Row); });
         }
 
         // ---------------- 套用 ----------------
@@ -190,7 +190,7 @@ namespace LolisChat.Features.Life
             int cleared = all.Count - set;
             string what = string.Join("，", new[]
             {
-                set > 0 ? $"「{Find(plan)!.Name}」套到了 {set} 天" : "", replaced > 0 ? $"换掉了 {replaced} 天原来的" : "", cleared > 0 ? $"{cleared} 天不排了" : "",
+                set > 0 ? $"「{Find(plan)!.Name}」套用到了 {set} 天" : "", replaced > 0 ? $"替换了 {replaced} 天原来的安排" : "", cleared > 0 ? $"清空了 {cleared} 天的安排" : "",
             }.Where(x => x.Length > 0));
             Did(what, now, () =>
             {
@@ -221,7 +221,7 @@ namespace LolisChat.Features.Life
                 if (plan > 0) picks[d] = plan;
             }
             if (picks.Count == 0) return 0;
-            Did($"照前一周接着排了 {picks.Count} 天", now, () =>
+            Did($"按前一周的安排，接着排了 {picks.Count} 天", now, () =>
             {
                 foreach (var (day, plan) in picks)
                 {
@@ -254,7 +254,7 @@ namespace LolisChat.Features.Life
         /// <summary>退回到刚才那一下之前（能连着退）。走到哪了的记号不动。</summary>
         public string? Undo(DateTime now)
         {
-            if (_undo.Last?.Value is not { } u) return "没有能撤销的了";
+            if (_undo.Last?.Value is not { } u) return "没有可以撤销的操作";
             _undo.RemoveLast();
             var pending = Timetable.Pending(_s, now);
             var waiting = (now - u.at).TotalMinutes is >= 0 and < OopsMinutes ? Timetable.Pending(u.was, now).Select(s => s.Key).ToHashSet() : new HashSet<string>();   // 这几分钟里到点的也算

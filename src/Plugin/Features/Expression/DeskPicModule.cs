@@ -52,7 +52,7 @@ namespace LolisChat.Plugin
             host.State.AddFragment(() => _last is { } l && Later.Within(l.At, host.Now, Remember) ? $"你刚在桌面上冒了一张表情图「{l.Name}」（{l.Use}）" : null);
             host.Settings.Bubble.Changed += (was, c) =>
             {
-                if (c.DeskPics && !was.DeskPics) _ = Try();   // 刚打开：当场来一张，看得见是什么样
+                if (c.DeskPics && !was.DeskPics) _ = Now(null, asked: true, onEnable: true);   // 刚打开：当场来一张，看得见是什么样
                 else if (!c.DeskPics) host.MW.Dispatcher.BeginInvoke(new Action(_pop.Gone));
             };
             k.Console.Register("桌面表情", "桌面表情 [名字]：马上在她头边冒一张；不写名字就照她现在的心情挑（设置里关着也冒，看看样子）", args => { _ = Now(args.Length > 0 ? string.Join(" ", args) : null, asked: true); return "来了，没冒出来的话原因在日志里"; });
@@ -99,15 +99,17 @@ namespace LolisChat.Plugin
             if (_next == null || _pace != c.DeskPicMinutes) (_next, _pace) = (DeskPics.Next(w.Now, c.DeskPicMinutes, _rng), c.DeskPicMinutes);
             if (!Later.Due(_next.Value, w.Now, DeskPics.Longest(c.DeskPicMinutes)) || DeskPics.Hold(w) != null) return;   // 到点了可是这会儿不行：等行了再冒，只欠一张
             if (await _host.MW.Dispatcher.InvokeAsync(Taken)) return;
-            if (await Now(null).ConfigureAwait(false) != null && await _host.MW.Dispatcher.InvokeAsync(Taken)) return;   // 取图的工夫她头边又有了别的：这张还欠着
+            if (await Now(null).ConfigureAwait(false) != null && await _host.MW.Dispatcher.InvokeAsync(() => !CanPop())) return;   // 取图期间需要让路，仍留一张
             _next = DeskPics.Next(_host.Now, c.DeskPicMinutes, _rng);
         }
+
+        private bool CanPop() => Cfg.DeskPics && Cfg.DeskPicMinutes > 0 && _host.Kernel?.World.Current is { } w && DeskPics.Hold(w) == null && !Taken();
 
         /// <summary>她头边正有别的：气泡、菜单、小卡片，或者正吃着东西。UI 线程。</summary>
         private bool Taken() => _pop.IsOpen || BubbleWatch.Open(_host) || SideCard.AnyOpen || FoodShow.On(_host.MW.Main) || _host.MW.Main.ToolBar?.Visibility == Visibility.Visible;
 
         /// <summary>马上来一张：写了名字就是那张，不写照心情挑。</summary>
-        private async Task<string?> Now(string? name, bool asked = false)
+        private async Task<string?> Now(string? name, bool asked = false, bool onEnable = false)
         {
             const string Failed = "显示失败，原因见日志";
             try
@@ -123,7 +125,7 @@ namespace LolisChat.Plugin
                     if (pick == null) { Log.Write($"桌面表情：没有合适的（能用 {usable.Count} 张）"); return "暂无可用图片。请在 VPet 图库中解锁，或自行添加"; }
                     name = pick.Name;
                 }
-                if (!await Put(name, asked ? null : () => Cfg.DeskPics && !Taken()).ConfigureAwait(false)) return await _host.MW.Dispatcher.InvokeAsync(() => PetPlace.CanPopUp(PetPlace.Pet(_host))) ? Failed : "她不在桌面上，或你正在全屏，无法显示";
+                if (!await Put(name, onEnable ? () => Cfg.DeskPics : asked ? null : CanPop).ConfigureAwait(false)) return await _host.MW.Dispatcher.InvokeAsync(() => PetPlace.CanPopUp(PetPlace.Pet(_host))) ? Failed : "她不在桌面上，或你正在全屏，无法显示";
                 string use = usable.FirstOrDefault(p => p.Name == name)?.Use ?? "";
                 _last = new Popped(name, use, _host.Now);
                 Log.Write("桌面表情：冒了「" + name + "」");

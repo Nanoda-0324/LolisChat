@@ -6,7 +6,7 @@ namespace LolisChat.Features.Companion
 {
     /// <summary>陪写代码的设置（settings.json 的「codemate」节）。</summary>
     [SettingsSection("codemate", "能力与安全", "陪写代码", Order = 2.3,
-        Summary = "你写代码停手的时候，她偶尔说一句。")]
+        Summary = "你写代码停下来时，她偶尔说一句话。")]
     public sealed class CodemateConfig
     {
         [Setting("陪写代码", Switch = true, Keywords = "编程 项目 编辑器 VS Code 陪伴",
@@ -14,11 +14,11 @@ namespace LolisChat.Features.Companion
         public bool Enabled { get; set; } = false;
 
         [Setting("编辑器", Level = SettingLevel.Tune, Keywords = "VS Code Cursor Rider 路径",
-            Hint = @"写 .exe 的路径，空着就用 VS Code")]
+            Hint = @"填写 .exe 路径，不填时默认为 VS Code")]
         public string Editor { get; set; } = "";
 
         [Setting("可以提项目名", Level = SettingLevel.Tune,
-            Hint = "关掉就只说你写了多久")]
+            Hint = "关闭后，只提你写了多久代码")]
         public bool ShareProject { get; set; } = false;
 
         /// <summary>读进来以后的修正，要能反复调。</summary>

@@ -48,7 +48,7 @@ namespace LolisChat.Features.Abilities
         {
             var p = CurrentProject;
             return string.IsNullOrWhiteSpace(p.Dir) || exists(p.Dir) ? null
-                : $"项目「{p.Name}」的文件夹找不到了：{p.Dir}。在左边右键这个项目选「换文件夹…」，或者换一个项目";
+                : $"找不到项目「{p.Name}」的文件夹：{p.Dir}。请在左边右键这个项目，选「换文件夹…」，或者换一个项目";
         }
 
         /// <summary>按文件夹加一个项目；名字重复就加序号。返回新项目。</summary>

@@ -37,6 +37,7 @@ using VPet_Simulator.Windows.Interface;
 ///   PluginRig shop &lt;装着 LolisChat.dll 的文件夹&gt; &lt;工作文件夹&gt;                     小铺：星糖的账、换、过节送、别人的内容包（Shop.cs）
 ///   PluginRig schedule &lt;装着 LolisChat.dll 的文件夹&gt; &lt;工作文件夹&gt;                 日程套餐：没签先来问，签了自己去、照套餐抽成（Schedule.cs）
 ///   PluginRig days &lt;装着 LolisChat.dll 的文件夹&gt; &lt;工作文件夹&gt;                     快几十倍过完一天：数她做了多少动作（Days.cs）
+///   PluginRig chat &lt;装着 LolisChat.dll 的文件夹&gt; &lt;工作文件夹&gt;                     连着发几条：问几次、回几句、聊天页上什么样（Chatting.cs）
 /// 同一个工作文件夹再开一次 = 重启。固定住的：时钟、前台窗口、键鼠空闲、人设、记忆、历史、模型配置；虚构的内容都写在 <see cref="Seed"/> 里。
 /// 旧提交的 dll 也能装：内部名字对不上的地方就地分辨。
 /// </summary>
@@ -60,7 +61,7 @@ internal static partial class Program
         if (args[0] == "deliver") return Deliver(args[1], args[2], args.Skip(3).ToArray());
         bool errands = args[0] is "errands" or "talk";
         string[] lines = args.Skip(3).ToArray();
-        if (errands || args[0] is "paint" or "panel" or "work" or "codemate" or "pose" or "first" or "marks" or "floats" or "play" or "cards" or "travel" or "schedule" or "growth" or "panes" or "pics" or "festive" or "mods" or "load" or "looks" or "shop" or "days") args = new[] { args[1], args[2], args[0], args[2] };
+        if (errands || args[0] is "paint" or "panel" or "work" or "codemate" or "pose" or "first" or "marks" or "floats" or "play" or "cards" or "travel" or "schedule" or "growth" or "panes" or "pics" or "festive" or "mods" or "load" or "looks" or "shop" or "days" or "chat") args = new[] { args[1], args[2], args[0], args[2] };
         string root = Path.GetFullPath(args[1]), state = args[2], outDir = Path.GetFullPath(args[3]);
         bool deliver = state.StartsWith("deliver:", StringComparison.Ordinal);
         _root = root;
@@ -92,8 +93,9 @@ internal static partial class Program
         if (state is "talk" or "paint") _talkFrom = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "LolisChat");
         if (state is "work" or "codemate") HookWork();
         if (state == "codemate") HookCodemate();
-        if (state is "pose" or "first" or "marks" or "floats" or "play" or "cards" or "travel" or "schedule" or "growth" or "panes" or "pics" or "festive" or "mods" or "looks" or "shop" or "days" or "load") { _ticking = true; _alsoSet = Hushed; }
+        if (state is "pose" or "first" or "marks" or "floats" or "play" or "cards" or "travel" or "schedule" or "growth" or "panes" or "pics" or "festive" or "mods" or "looks" or "shop" or "days" or "load" or "chat") { _ticking = true; _alsoSet = Hushed; }
         if (state == "schedule" && Part == "日程排") _alsoSet = OldRows;
+        if (state == "chat") HookChat();
         if (state == "marks") HookMarks();
         if (state is "play" or "mods") HookPlay();
         if (state == "cards") HookCards();
@@ -108,9 +110,9 @@ internal static partial class Program
         if (deliver) BeforeStart(state, outDir);
 
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        if (state == "first" || (state == "panel" && Environment.GetEnvironmentVariable("LOLIS_RIG_SHOTS") != null)) Dress(app.Resources);
+        if (state == "first" || (state is "panel" or "chat" && Environment.GetEnvironmentVariable("LOLIS_RIG_SHOTS") != null)) Dress(app.Resources);
         else app.Resources["SecondaryButtonStyle"] = new Style(typeof(System.Windows.Controls.Button));   // VPet 的输入框要这个样式
-        var host = FakeWindow.Create(Dispatcher.CurrentDispatcher, state == "days" ? WholePet : state is "pose" or "first" or "floats" or "play" or "travel" or "schedule" or "panes" or "pics" or "festive" or "mods" or "looks" or "shop" or "load" ? RealPet : null, state == "pose" && WithCore ? new List<DirectoryInfo> { CoreMod, new DirectoryInfo(Pack) } : new List<DirectoryInfo> { new DirectoryInfo(Pack) });
+        var host = FakeWindow.Create(Dispatcher.CurrentDispatcher, state == "days" ? WholePet : state is "pose" or "first" or "floats" or "play" or "travel" or "schedule" or "panes" or "pics" or "festive" or "mods" or "looks" or "shop" or "load" or "chat" ? RealPet : null, state == "pose" && WithCore ? new List<DirectoryInfo> { CoreMod, new DirectoryInfo(Pack) } : new List<DirectoryInfo> { new DirectoryInfo(Pack) });
         if (state == "floats") ReadyFloats(host);
         if (state == "travel") ReadyTravel(host);
         if (state == "schedule") ReadySchedule(host);
@@ -130,7 +132,7 @@ internal static partial class Program
         int code = 1;
         Task.Run(async () =>
         {
-            try { await (deliver ? Act(mod) : state == "errands" ? Errands(mod) : state == "talk" ? Talk(mod, lines) : state == "paint" ? TryPaint(mod, lines) : state == "panel" ? Panel(mod) : state == "panes" ? Panes(mod) : state == "pics" ? Pics(mod) : state == "festive" ? Festive(mod) : state == "looks" ? Dressing(mod, again) : state == "shop" ? Shopping(mod) : state == "days" ? Days(mod) : state == "load" ? Load(mod) : state == "mods" ? Mods(mod) : state == "work" ? Work(mod) : state == "codemate" ? Coding(mod) : state == "pose" ? Pose(mod) : state == "first" ? First(mod) : state == "marks" ? Marks(mod, again) : state == "floats" ? Floats(mod) : state == "play" ? Play(mod) : state == "cards" ? Cards(mod) : state == "travel" ? Travel(mod) : state == "schedule" ? Schedule(mod) : state == "growth" ? Growing(mod, again) : Run(mod, state, outDir)); code = 0; }
+            try { await (deliver ? Act(mod) : state == "errands" ? Errands(mod) : state == "talk" ? Talk(mod, lines) : state == "paint" ? TryPaint(mod, lines) : state == "panel" ? Panel(mod) : state == "panes" ? Panes(mod) : state == "pics" ? Pics(mod) : state == "festive" ? Festive(mod) : state == "looks" ? Dressing(mod, again) : state == "shop" ? Shopping(mod) : state == "days" ? Days(mod) : state == "chat" ? Chatting(mod) : state == "load" ? Load(mod) : state == "mods" ? Mods(mod) : state == "work" ? Work(mod) : state == "codemate" ? Coding(mod) : state == "pose" ? Pose(mod) : state == "first" ? First(mod) : state == "marks" ? Marks(mod, again) : state == "floats" ? Floats(mod) : state == "play" ? Play(mod) : state == "cards" ? Cards(mod) : state == "travel" ? Travel(mod) : state == "schedule" ? Schedule(mod) : state == "growth" ? Growing(mod, again) : Run(mod, state, outDir)); code = 0; }
             catch (Exception ex) { Console.WriteLine(ex); }
             finally { _ = app.Dispatcher.BeginInvoke(new Action(() => { try { mod.EndGame(); } catch (Exception ex) { Console.WriteLine("收尾：" + ex.Message); } app.Shutdown(); })); }
         });

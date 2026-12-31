@@ -191,11 +191,11 @@ namespace LolisChat.Kernel
             if (File.Exists(bak))
             {
                 try { good = Read(bak) ?? ""; value = parse(good); }
-                catch (Exception ex) when (IsTransient(ex)) { return new ReadResult<T> { State = ReadState.Unavailable, Error = "主文件坏了，备份暂时读不到：" + ex.Message }; }
+                catch (Exception ex) when (IsTransient(ex)) { return new ReadResult<T> { State = ReadState.Unavailable, Error = "主文件已损坏，备份暂时无法读取：" + ex.Message }; }
                 catch (JsonException) { kept &= TryKeepBad(bak, out _, out string? e); keepError ??= e; }
             }
             // 坏的没能另存（盘满了、没权限）：先不许覆盖，里面可能还有能救的
-            if (!kept) return new ReadResult<T> { Value = value, State = ReadState.Unavailable, Error = $"坏了（{error}），坏的那份没能另存：{keepError}" };
+            if (!kept) return new ReadResult<T> { Value = value, State = ReadState.Unavailable, Error = $"已损坏（{error}），损坏的文件没能另存：{keepError}" };
             if (value == null) return new ReadResult<T> { State = ReadState.Damaged, Error = error };
             TryWrite(path, good, false, out _);   // 写不回去也不要紧：BadMain 还记着，下次存盘不会拿坏的盖掉这份 .bak
             return new ReadResult<T> { Value = value, State = ReadState.FromBackup, Error = error };

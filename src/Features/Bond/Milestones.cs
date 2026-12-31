@@ -161,7 +161,7 @@ namespace LolisChat.Features.Bond
                 if (top != null) rows.Add(new Milestone { Name = line.Name(top.At), Reached = true, Tip = Day(top.Day) is DateTime d ? $"{d:yyyy-MM-dd} 达成" : "已经达成" });
                 if (line.Count(c) is not int n) continue;   // 这会儿数不出来：到过的照列，不说还差多少
                 if (line.Next(Math.Max(n, top?.At ?? 0)) is not int next || line.Key == Years && Lines[0].Next(c.Days) != null) continue;
-                string left = OnDay(line.Key, next, Day(s.FirstDay)) is DateTime at ? $"{at:yyyy-MM-dd} 那天到，还有 {(at - today).Days} 天" : $"还差 {next - n} {line.Unit}";
+                string left = OnDay(line.Key, next, Day(s.FirstDay)) is DateTime at ? $"将在 {at:yyyy-MM-dd} 达成，还有 {(at - today).Days} 天" : $"还差 {next - n} {line.Unit}";
                 rows.Add(new Milestone { Name = line.Name(next), Reached = false, Tip = left });
             }
             return rows;

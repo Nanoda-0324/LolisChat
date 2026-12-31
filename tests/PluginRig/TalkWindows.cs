@@ -122,7 +122,7 @@ internal static partial class Program
         await Ui(Unfold);
         Ok(await Ui(Look) == "聊天窗口：桌宠式、Agent 式、✓关闭", "聊天窗口：她身上什么都没摆，选着的是「关闭」", await Ui(Look));
         await Ui(() => Click("桌宠式"));
-        Ok(await Ui(() => Look() + Body()) == "聊天窗口 · 没换成：桌宠式、Agent 式、✓关闭", "找不到 VPet 的设置窗口：说没换成，选着的不变", await Ui(() => Look() + Body()));
+        Ok(await Ui(() => Look() + Body()) == "聊天窗口 · 切换失败：桌宠式、Agent 式、✓关闭", "找不到 VPet 的设置窗口：说没换成，选着的不变", await Ui(() => Look() + Body()));
 
         PretendSetting set = null;
         await Ui(() =>

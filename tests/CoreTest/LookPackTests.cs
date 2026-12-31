@@ -92,7 +92,7 @@ internal static partial class Program
             var p = Read("\"looks\": [ " + look + ", { \"id\": \"ok\", \"kind\": \"chat\", \"name\": \"好的\", \"fill\": \"#FFFFFF\", \"edge\": \"#AABBCC\" } ]", files);
             Check(p.Looks.Count == 1 && p.Looks[0].Id == "demo/ok" && p.Problems.Any(x => x.Contains(word)), what + "：只跳过这一件，说清楚为什么", string.Join("；", p.Problems));
         }
-        Bad("{ \"id\": \"x\", \"kind\": \"hat\", \"name\": \"帽子\" }", "不认识", "种类没有");
+        Bad("{ \"id\": \"x\", \"kind\": \"hat\", \"name\": \"帽子\" }", "无法识别", "种类没有");
         Bad("{ \"id\": \"x\", \"kind\": \"pat\", \"name\": \"图\", \"art\": [{ \"file\": \"art/no.svg\" }] }", "没找到", "图不在");
         Bad("{ \"id\": \"x\", \"kind\": \"pat\", \"name\": \"图\", \"art\": [{ \"file\": \"art/huge.svg\" }] }", "太大", "图太大");
         Bad("{ \"id\": \"x\", \"kind\": \"pat\", \"name\": \"图\", \"art\": [{ \"file\": \"art/a.exe\" }] }", "要是", "不是图", "art/a.exe");
@@ -101,14 +101,14 @@ internal static partial class Program
         Bad("{ \"id\": \"x\", \"kind\": \"bubble\", \"name\": \"名字实在太长了\", \"fill\": \"#fff\", \"edge\": \"#ccc\" }", "最多 6 个字", "名字太长");
         Bad("{ \"id\": \"x\", \"kind\": \"bubble\", \"name\": \"颜色\", \"fill\": \"粉\", \"edge\": \"#ccc\" }", "#RRGGBB", "颜色写错");
         Bad("{ \"id\": \"x\", \"kind\": \"bubble\", \"name\": \"价钱\", \"price\": \"100\", \"fill\": \"#fff\", \"edge\": \"#ccc\" }", "数字", "价钱带了引号");
-        Bad("{ \"id\": \"x\", \"kind\": \"routine\", \"name\": \"旧的\", \"acts\": [\"点头\", \"鼓掌\"] }", "不认识", "撤下的成套动作");
+        Bad("{ \"id\": \"x\", \"kind\": \"routine\", \"name\": \"旧的\", \"acts\": [\"点头\", \"鼓掌\"] }", "无法识别", "撤下的成套动作");
         Bad("{ \"id\": \"x\", \"kind\": \"panel\", \"name\": \"侧栏\", \"fill\": \"#fff\", \"edge\": \"#ccc\", \"side\": \"蓝\" }", "#RRGGBB", "侧栏的颜色写错");
         Bad("{ \"id\": \"x\", \"kind\": \"panel\", \"name\": \"花纹\", \"fill\": \"#fff\", \"edge\": \"#ccc\", \"tile\": \"art/t.png\" }", "要是 .svg", "铺开的花纹用了 png", "art/t.png");
         Bad("{ \"id\": \"x\", \"kind\": \"panel\", \"name\": \"花边\", \"fill\": \"#fff\", \"edge\": \"#ccc\", \"trim\": \"art/no.svg\" }", "没找到", "花边的图不在");
         Bad("5", "大括号", "不是一件东西");
         Bad("{ \"id\": \"ok\", \"kind\": \"chat\", \"name\": \"先来\", \"fill\": \"#fff\", \"edge\": \"#ccc\", \"mark\": \"art/no.png\" }", "没找到", "角上的图不在");
         string Why(string json) { try { LookPacks.Read(json, World()); return "没抛"; } catch (FormatException ex) { return ex.Message; } }
-        Check(Why("{ \"id\": \"demo\"\n \"name\": 1 }").Contains("第 2 行") && Why("[]").Contains("大括号") && Why("{ \"id\": \"大写A\" }").Contains("id") && Why("{ \"id\": \"demo\", \"format\": 9 }").Contains("更新") && Why("{ \"id\": \"demo\", \"id\": \"demo2\" }").Contains("两遍"), "整个文件不对：说第几行、哪不对", Why("{ \"id\": \"demo\"\n \"name\": 1 }"));
+        Check(Why("{ \"id\": \"demo\"\n \"name\": 1 }").Contains("第 2 行") && Why("[]").Contains("大括号") && Why("{ \"id\": \"大写A\" }").Contains("id") && Why("{ \"id\": \"demo\", \"format\": 9 }").Contains("更新") && Why("{ \"id\": \"demo\", \"id\": \"demo2\" }").Contains("重复"), "整个文件不对：说第几行、哪不对", Why("{ \"id\": \"demo\"\n \"name\": 1 }"));
         Check(Why(new string('[', 5000)).Length > 0 && Why("{ \"id\": \"demo\", // 注释\n }") == "没抛", "套几千层的不会把程序弄垮；注释和多出来的逗号能写");
         Check(Read("\"looks\": [" + string.Join(",", Enumerable.Range(0, 80).Select(i => $"{{ \"id\": \"k{i}\", \"kind\": \"chat\", \"name\": \"第{i}\", \"fill\": \"#fff\", \"edge\": \"#ccc\" }}")) + "]") is { Looks.Count: LookPacks.MaxLooks, Problems.Count: 1 }, "一个包最多那么多件");
 

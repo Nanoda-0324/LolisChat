@@ -16,14 +16,14 @@ namespace LolisChat.Plugin
         private const string Thrifty = "省钱";
 
         public static readonly PlayStyleTable All = new PlayStyleTable(
-                new PlayStyle(Thrifty, "少找你一点，模型画画和研究先关掉，花钱的事一天做得少"),
-                new PlayStyle("陪伴", "隔一阵来找你，偶尔自己嘀咕"),
-                new PlayStyle("热闹", "更常来找你、更爱嘀咕，小委托也多；花得多一些"))
+                new PlayStyle(Thrifty, "减少主动搭话，关闭模型画画和研究，每天产生的费用较少"),
+                new PlayStyle("陪伴", "间隔一段时间主动搭话，偶尔自言自语"),
+                new PlayStyle("热闹", "更常主动搭话、自言自语，小委托也更多，费用更高"))
             //                                             省钱                 陪伴   热闹
             .Value<BudgetSettings>("level", BudgetLevel.Thrifty, null, null)
             .Level<ProactiveConfig>("黏人程度", 2, 3, 4)
             // 省钱不降嘀咕：嘀咕和搭话二选一，嘀咕便宜得多，降了反而更贵
-            .Group<ProactiveConfig>("嘀咕的几率（心气低 / 平常 / 高）", new[] { "monologue.chanceLow", "monologue.chanceMid", "monologue.chanceHigh" }, null, null, new object[] { 0.25, 0.55, 0.8 })
+            .Group<ProactiveConfig>("自言自语的概率（心气低 / 平常 / 高）", new[] { "monologue.chanceLow", "monologue.chanceMid", "monologue.chanceHigh" }, null, null, new object[] { 0.25, 0.55, 0.8 })
             .Level<QuestConfig>("委托频率", 2, 3, 4)
             .Level<NeedsConfig>("自理程度", 2, 3, 4)
             // 会花钱的几样只关不开

@@ -17,6 +17,8 @@ namespace LolisChat.Plugin
 
         /// <summary>线路看护：主线路连不上时改走备用。</summary>
         internal LineGuard Line { get; private set; }
+        /// <summary>看着模型有没有老是写不完。</summary>
+        internal AnswerWatch Answers { get; private set; }
         /// <summary>断线这件事已经当面告诉他了（报错气泡里写了），线路模块不用再冒一句。</summary>
         internal Action LineTold { get; set; }
 

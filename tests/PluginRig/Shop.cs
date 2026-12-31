@@ -100,12 +100,12 @@ internal static partial class Program
             return Color.FromRgb(px[2], px[1], px[0]);
         });
         Task<Color> Rail() => Ui(() => ((SolidColorBrush)((Border)GetField(Panel(), "_railBox")).Background).Color);
-        static bool Worn(string page, string name) => Regex.IsMatch(page, name + "｜[^｜]*｜用着");   // 名字、一句话、用着
+        static bool Worn(string page, string name) => Regex.IsMatch(page, name + "｜[^｜]*｜使用中");   // 名字、一句话、使用中
         Color Hex(string c) => (Color)ColorConverter.ConvertFromString(c);
         // 架上写着这个名字的那一格
         Border Tile(string name) => Inside(Tab("小铺")).OfType<Border>().LastOrDefault(b => b.Child is StackPanel p && p.Children.OfType<TextBlock>().Any(t => t.Text == name) && p.Children.OfType<DockPanel>().Any());
         Task Push(string name, int nth) => Ui(() => Inside(Tile(name)).OfType<Button>().ElementAt(nth).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)));
-        Task<string> Price(string name) => Ui(() => Tile(name) is { } t ? ((StackPanel)t.Child).Children.OfType<DockPanel>().Single().Children[0] is Button b ? (string)b.Content : ((TextBlock)((StackPanel)t.Child).Children.OfType<DockPanel>().Single().Children[0]).Text : "没有这一格");   // 价钱先放进去，「试一试」在后；换不起的只是一行字
+        Task<string> Price(string name) => Ui(() => Tile(name) is { } t ? ((StackPanel)t.Child).Children.OfType<DockPanel>().Single().Children[0] is Button b ? (string)b.Content : ((TextBlock)((StackPanel)t.Child).Children.OfType<DockPanel>().Single().Children[0]).Text : "没有这一格");   // 价钱先放进去，「试用」在后；换不起的只是一行字
         async Task Buy(string name) { await Push(name, 0); await Push(name, 0); await Task.Delay(300); }
         Window Card() => Application.Current.Windows.OfType<Window>().FirstOrDefault(w => w.IsVisible && w.Content is FrameworkElement b && Inside(b).OfType<TextBlock>().Any(t => t.Text.Contains("专属，给你留着了")));
         string Face() => Card() is { } c ? string.Join("｜", Inside(c).OfType<TextBlock>().Select(t => t.Text).Where(t => t.Length > 0)) : "没有卡片";
@@ -166,14 +166,14 @@ internal static partial class Program
             string own = await Turn(2); await Shot(() => Whole("小铺"), "小铺_已拥有");
             Ok(own.Contains("爱心配星星") && own.Contains("奶油") && !Regex.IsMatch(own, "还差|海盐|还没到|颗星糖"), "已拥有：只有到手的", own);
             string guide = await Turn(3); await Shot(() => Whole("小铺"), "小铺_图鉴");
-            Ok(new[] { "攒到 10 枚贴纸得的", "猫窝", "15 枚贴纸，还差 3", "海盐", "100 颗" }.All(guide.Contains) && Regex.IsMatch(guide, @"图鉴 3/\d+") && Regex.Matches(guide, "还没到").Count == 2, "图鉴：全部样子，写着怎么来的、怎么得；还没到的只有一格「还没到」", guide);
+            Ok(new[] { "攒到 10 枚贴纸获得", "猫窝", "15 枚贴纸，还差 3", "海盐", "100 颗" }.All(guide.Contains) && Regex.IsMatch(guide, @"图鉴 3/\d+") && Regex.Matches(guide, "还没到").Count == 2, "图鉴：全部样子，写着怎么来的、怎么得；还没到的只有一格「还没到」", guide);
             await Turn(1);
             Ok(!Regex.IsMatch(page + own + guide + await Command(mod, "星糖") + await Command(mod, "装扮") + await Command(mod, "装扮 试 没有这个") + await Command(mod, "内容包") + Log("星糖"), "雪夜|圣诞|铃铛|雪屋|小烟花|烟火|元旦|红绿格|金边|灯火") && await Command(mod, "装扮 试 雪夜") == await Command(mod, "装扮 试 没有这个"), "还没到的节日是什么，哪儿都不说：界面、调试命令、日志");
 
             await Push("海盐", 0); string sure = await Price("海盐"); await Task.Delay(4300);
-            Ok(sure == "确定换？" && await Price("海盐") == "100 颗" && Have() == 170, "点一下先问；四秒不点变回去，没扣", sure + " → " + await Price("海盐"));
+            Ok(sure == "确定兑换？" && await Price("海盐") == "100 颗" && Have() == 170, "点一下先问；四秒不点变回去，没扣", sure + " → " + await Price("海盐"));
             await Push("信笺", 1);
-            Ok(await Soon(() => Back() == (Color)ColorConverter.ConvertFromString("#FFFCF5"), 3) && !Mine("letter"), "「试一试」：气泡先穿上看看", (await Ui(Back)).ToString());
+            Ok(await Soon(() => Back() == (Color)ColorConverter.ConvertFromString("#FFFCF5"), 3) && !Mine("letter"), "「试用」：气泡先穿上看看", (await Ui(Back)).ToString());
             await Push("音符", 1);
             Ok((string)GetOrNull(mod, "PatLook") == "note" && await Ui(Back) == was, "再试别的：前一件脱下来", (string)GetOrNull(mod, "PatLook"));
             await Push("海边", 1);
@@ -185,8 +185,8 @@ internal static partial class Program
             await Buy("海盐");
             Ok(Mine("sea") && Have() == 70 && await Soon(() => Back() == sea, 3) && Journal().Last().Contains("海盐"), "换到手：扣 100，当场穿上，事件簿记一条", $"{Have()} {await Ui(Back)} {string.Join("、", Journal())}");
             page = await Page("小铺"); own = await Turn(2); guide = await Turn(3); await Turn(1);
-            Ok(await Price("海盐") == "没有这一格" && page.Contains("100 颗，还差 30") && Worn(own, "海盐") && guide.Contains("12-22 用 100 颗换的"), "架上没有它了，在「已拥有」里写着用着，图鉴里写着哪天换的；不够的写还差几颗", page + "\n" + own + "\n" + guide);
-            Ok(Have() == 70 && !Mine("letter") && await Ui(() => Inside(Tile("信笺")).OfType<Button>().All(b => (string)b.Content == "试一试")), "不够：没有价钱可点，还能试一试");
+            Ok(await Price("海盐") == "没有这一格" && page.Contains("100 颗，还差 30") && Worn(own, "海盐") && guide.Contains("12-22 用 100 颗星糖兑换"), "架上没有它了，在「已拥有」里写着使用中，图鉴里写着哪天换的；不够的写还差几颗", page + "\n" + own + "\n" + guide);
+            Ok(Have() == 70 && !Mine("letter") && await Ui(() => Inside(Tile("信笺")).OfType<Button>().All(b => (string)b.Content == "试用")), "不够：没有价钱可点，还能试用");
             Ok((await Ui(() => Call(stars, "Buy", "letter"))).ToString() == "Short" && (await Ui(() => Call(stars, "Buy", "sea"))).ToString() == "Have" && (await Ui(() => Call(stars, "Buy", "cream"))).ToString() == "NotNow" && (await Ui(() => Call(stars, "Buy", "xmas-pat"))).ToString() == "NotNow" && Have() == 70, "绕过界面也换不到：不够的、有了的、攒贴纸的、没到的节日");
             await Buy("方格纸"); Happen("bond.wish", "再看一场雪", "reward.level", "0.95"); await Settled(110); await Task.Delay(300); await Buy("抹茶");
             Ok(Mine("grid") && Mine("matcha") && Have() == 10, "贴纸样式、对话框也换得到", Have().ToString());
@@ -246,14 +246,14 @@ internal static partial class Program
             await Power(false);
             Did("off1", "daily"); await Pass();
             page = await Page("小铺");
-            Ok(Have() == 90 && page.Contains("装扮") && Worn(page, "海盐") && !page.Contains("能换的") && !page.Contains("小铺"), "关掉：没有那一栏，不记账；换到的还穿着，装扮回到回忆册", page.Substring(0, Math.Min(400, page.Length)));
+            Ok(Have() == 90 && page.Contains("装扮") && Worn(page, "海盐") && !page.Contains("可兑换") && !page.Contains("小铺"), "关掉：没有那一栏，不记账；换到的还穿着，装扮回到回忆册", page.Substring(0, Math.Min(400, page.Length)));
             // 装扮在回忆册里时：换一种纸，这一页上的贴纸当场换
             Task<bool> Squared() => Ui(() => { Panel().UpdateLayout(); return Inside(Tab("回忆册")).OfType<Border>().Any(b => b.ActualWidth > 150 && b.Child is Border { Background: DrawingBrush }); });   // 「装扮」里的小样窄，不算
             async Task Paper(string id) { await Ui(() => Call(looks, "Wear", Enum.Parse(T("LolisChat.Features.Bond.LookKind"), "Paper"), id)); await Ui(() => { }); }
             await Page("回忆册"); await Paper(null); bool white = !await Squared(); await Paper("grid"); bool grid = await Squared(); await Paper(null);
             Ok(white && grid && !await Squared(), "回忆册开着时换贴纸样式：纸当场换", $"{white} {grid}");
             await Power(true); await Pass(); Did("on1", "daily");
-            Ok(await Settled(100) && (await Page("小铺")).Contains("能换的"), "再打开：关着时做的不补，之后的照算", Have().ToString());
+            Ok(await Settled(100) && (await Page("小铺")).Contains("可兑换"), "再打开：关着时做的不补，之后的照算", Have().ToString());
         }
 
         // ---------------- 重启 ----------------
@@ -291,11 +291,11 @@ internal static partial class Program
             Task<bool> Striped() => Ui(() => { Card().UpdateLayout(); return Inside(Card()).OfType<Border>().Any(b => b.Background is LinearGradientBrush && b.ActualWidth > 300); });
             bool before = await Striped(); await Paper("xmas-paper"); bool dressed = await Striped(); await Shot(() => (FrameworkElement)VisualTreeHelper.GetParent((FrameworkElement)Card().Content), "过节_卡片_红绿格"); await Paper(null);
             Ok(!before && dressed && !await Striped(), "开着的卡片跟着贴纸样式换，换回来也跟着", $"{before} {dressed}");
-            Ok(Count() == asked && Journal().Count(j => j.StartsWith("过节到手")) == 5, "没有请求，事件簿五条", string.Join("、", Journal()));
+            Ok(Count() == asked && Journal().Count(j => j.StartsWith("节日赠送")) == 5, "没有请求，事件簿五条", string.Join("、", Journal()));
             await Ui(() => T("LolisChat.Plugin.CornerCards").GetMethod("CloseAll", Any).Invoke(null, null)); await Pass(); await Pass();
             Ok(await Ui(Card) == null, "不弹第二遍");
             string page = await Page("小铺"), own = await Turn(2), guide = await Turn(3);
-            Ok(own.Contains("雪夜") && own.Contains("雪屋") && guide.Contains("12-25 圣诞节送的") && Regex.Matches(page, "还没到").Count == 1 && !Regex.IsMatch(page + own + guide, "元旦|小烟花|烟火"), "小铺：到手的在「已拥有」里，元旦的还是「还没到」", page + "\n" + own + "\n" + guide);
+            Ok(own.Contains("雪夜") && own.Contains("雪屋") && guide.Contains("12-25 圣诞节赠送") && Regex.Matches(page, "还没到").Count == 1 && !Regex.IsMatch(page + own + guide, "元旦|小烟花|烟火"), "小铺：到手的在「已拥有」里，元旦的还是「还没到」", page + "\n" + own + "\n" + guide);
             await Shot(() => Whole("小铺"), "过节_图鉴"); await Turn(2);
             await Ui(() => Call(looks, "Wear", Enum.Parse(T("LolisChat.Features.Bond.LookKind"), "Panel"), "xmas-panel")); await Ui(() => { }); await Shot(() => (FrameworkElement)Panel().Content, "过节_雪屋"); await Turn(1);
             To("2027-01-08 12:00"); await Pass(); page = await Page("小铺");
@@ -390,10 +390,10 @@ internal static partial class Program
         async Task Guests()
         {
             string list = await Command(mod, "内容包");
-            Ok(list.Contains("「秋天的小包」 · 你的名字：5 件样子、1 个日子（她那天会来祝贺）、1 份资料（聊到时她会翻）") && Regex.IsMatch(list, "mod「写坏了」：没读成\\s+第 2 行"), "示例包读得进；写坏的说第几行", list);
-            Ok(list.Contains("「没图」没用上") && list.Contains("「连着做」没用上") && list.Contains("太深") && !list.Contains("别的mod"), "半好半坏的：坏的一件跳过，不认识的种类不要，太深的调淡；没放内容包的 mod 不提", list);
+            Ok(list.Contains("「秋天的小包」 · 你的名字：5 件装扮、1 个日子（她那天会来祝贺）、1 份资料（聊到时她会查阅）") && Regex.IsMatch(list, "模组「写坏了」：无法读取\\s+第 2 行"), "示例包读得进；写坏的说第几行", list);
+            Ok(list.Contains("「没图」没有生效") && list.Contains("「连着做」没有生效") && list.Contains("太深") && !list.Contains("别的mod"), "半好半坏的：坏的一件跳过，不认识的种类不要，太深的调淡；没放内容包的 mod 不提", list);
             string about = await Ui(() => { T("LolisChat.Plugin.MainPanel").GetMethod("OpenSettings", Any).Invoke(null, new object[] { mod, "关于 LolisChat", "版本和诊断" }); return Words(Tab("设置")); });
-            Ok(about.Contains("「秋天的小包」 · 你的名字") && about.Contains("mod「写坏了」　没读成"), "设置「关于」里列着读到的包和毛病", about);
+            Ok(about.Contains("「秋天的小包」 · 你的名字") && about.Contains("模组「写坏了」　无法读取"), "设置「关于」里列着读到的包和毛病", about);
             Stick(60); await Pass(45); await Pass(); await Settled(200);
             string page = await Page("小铺");
             Ok(new[] { "枫叶", "落叶", "橡果", "丰收", "深夜", "落叶笺", "80 颗" }.All(page.Contains) && (await Page("日历")).Contains("赏枫日"), "架上有它们，上个月过去了的那天送的也标着价；日历上多一个日子", page);
@@ -413,7 +413,7 @@ internal static partial class Program
             // 自带的那份装丢了：照常启动，说清楚缺什么；放回去就好
             string own = Path.Combine(_root, "mod", "lolischat", "pack.json");
             File.Move(own, own + ".没了"); await Command(mod, "内容包"); await Turn(2); page = await Turn(1) + await Turn(2);
-            Ok(page.Contains("重新装一遍 LolisChat") && !page.Contains("海盐") && Worn(page, "枫叶") && Have() == 100, "自带的那份装丢了：说清楚，别的照用，星糖不少", page);
+            Ok(page.Contains("重新安装 LolisChat") && !page.Contains("海盐") && Worn(page, "枫叶") && Have() == 100, "自带的那份装丢了：说清楚，别的照用，星糖不少", page);
             File.Move(own + ".没了", own); await Command(mod, "内容包");
             Ok((await Turn(1)).Contains("海盐"), "放回去就都回来了");
             To("2027-11-08 10:00"); await Pass();

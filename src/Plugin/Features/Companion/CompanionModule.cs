@@ -372,8 +372,8 @@ namespace LolisChat.Plugin
             sb.Append(c.OnlyAsked ? "被动应答" : Num.Format($"开口欲 {v:0}（每分钟 {SpeakDrive.Probability(v, c.Drive):P1}）"));
             sb.Append(Num.Format($" · 心气 {Morale.Value:0} {word}"));
             if (w.Feeling >= 0) sb.Append(Num.Format($" · 心情 {w.Feeling:P0}"));
-            if (Loop.Away) sb.Append(w.Presence == UserPresence.ScreenOff ? " · 他熄屏走了" : $" · 他不在 {w.IdleSeconds / 60:0} 分钟");
-            if (!c.OnlyAsked && _k.Clock.Now < Drive.ColdUntil) sb.Append($" · 懒得开口到 {Drive.ColdUntil:HH:mm}");
+            if (Loop.Away) sb.Append(w.Presence == UserPresence.ScreenOff ? " · 你已熄屏离开" : $" · 你离开了 {w.IdleSeconds / 60:0} 分钟");
+            if (!c.OnlyAsked && _k.Clock.Now < Drive.ColdUntil) sb.Append($" · {Drive.ColdUntil:HH:mm} 前不太想开口");
             if (_host.Focus?.Describe() is string focus) sb.Append(" · " + focus);
             else if (w.HushUntil is DateTime hush) sb.Append($" · 安静到 {hush:HH:mm}");
             string? line = _host.Line?.Text();

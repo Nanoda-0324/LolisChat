@@ -45,7 +45,7 @@ namespace LolisChat.Plugin
             _k.Console.Register("心愿", "心愿：她现在惦记什么、什么时候换", _ =>
             {
                 var n = _wish.Now;
-                if (!Enabled) return "心愿单在设置里关着";
+                if (!Enabled) return "心愿单已在设置里关闭";
                 if (string.IsNullOrEmpty(n.Name))
                     return string.IsNullOrEmpty(n.LastFulfilled) ? "还没有心愿（每小时看一次）"
                         : $"刚实现「{n.LastFulfilled}」（{n.FulfilledAt:MM-dd HH:mm}），歇到 {n.FulfilledAt.AddDays(Wishlist.RestDaysAfterFulfilled):MM-dd HH:mm} 再馋下一件";

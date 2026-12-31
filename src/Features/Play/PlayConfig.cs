@@ -5,7 +5,7 @@ namespace LolisChat.Features.Play
 {
     /// <summary>小游戏的设置（settings.json 的「play」节）。</summary>
     [SettingsSection("play", "我们之间", "小游戏", Order = 3,
-        Summary = "菜单「自定 → 小功能」里开始，或者跟她说「来猜拳」。")]
+        Summary = "从菜单「自定 → 小功能」开始，或者对她说「来猜拳」。")]
     public sealed class PlayConfig
     {
         [Setting("小游戏", Level = SettingLevel.Tune, Keywords = "猜拳 石头剪刀布 掷骰子 色子 玩")]

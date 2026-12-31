@@ -21,10 +21,10 @@ namespace LolisChat.Features.Bond
         private readonly List<(Quest quest, int streak)> _retryRewards = new();
         private List<Quest> _loadedRewards;
 
-        internal void Award(JournalBook journal, Quest q)
+        internal void Award(JournalBook journal, Quest q, bool defer = false)
         {
             int streak = State.Streak;
-            if (!Post(journal, q, streak)) lock (_sync) _retryRewards.Add((q, streak));
+            if (defer || !Post(journal, q, streak)) lock (_sync) _retryRewards.Add((q, streak));
         }
 
         // 完成记录和贴纸已存上，事件可能没写完。启动后核对最近一天，不追发更早的旧档。

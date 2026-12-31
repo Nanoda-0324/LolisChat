@@ -13,7 +13,7 @@ namespace LolisChat.Features.Expression
         public static string Line(string what) => $"（她睡着了，等她醒了再{what}）";
 
         /// <param name="night">是夜间睡眠让她睡的：光叫醒，过一阵又睡回去。</param>
-        public static string Hint(bool night) => night ? "提示 · 如需执行此操作，请关闭夜间睡眠" : "提示 · 如需执行此操作，请先叫醒她";
+        public static string Hint(bool night) => night ? "提示 · 想现在让她做，请先关闭夜间睡眠" : "提示 · 想现在让她做，请先叫醒她";
 
         public static bool Due(DateTime last, DateTime now) => now < last || (now - last).TotalHours >= HintHours;
     }

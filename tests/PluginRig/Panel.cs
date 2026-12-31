@@ -83,7 +83,7 @@ internal static partial class Program
 
         // ---- 人设：换页、搜索 ----
         await Ui(() => { GoPage("她"); Holding("你叫小测").Text += "\n改了一句"; GoPage("陪伴"); });
-        Ok(await Ui(() => Asking && PageNow == "她" && Question == "「人设」改了还没存。"), "人设改了没存就换页：停下来问");
+        Ok(await Ui(() => Asking && PageNow == "她" && Question == "「人设」有修改还没有保存。"), "人设改了没存就换页：停下来问");
         await Ui(() => Press("留在这里"));
         Ok(await Ui(() => !Asking && PageNow == "她" && Holding("改了一句") != null), "留在这里：还在原来那页，字还在");
         await Ui(() => { ((TextBox)GetField(_settings, "_search")).Text = "预算"; });
@@ -125,7 +125,7 @@ internal static partial class Program
             Beside<TextBox>("摘要").Text = "爱吃面条";
             Press("新建");
         });
-        Ok(await Ui(() => Asking && Beside<TextBox>("摘要").Text == "爱吃面条" && Question == "「记忆」改了还没存。"), "记忆改了没存就新建：先问");
+        Ok(await Ui(() => Asking && Beside<TextBox>("摘要").Text == "爱吃面条" && Question == "「记忆」有修改还没有保存。"), "记忆改了没存就新建：先问");
         await Ui(() => Press("留在这里"));
         await Ui(() => { Inside(PageBody).OfType<TextBox>().First(t => (t.ToolTip as string)?.StartsWith("按字搜") == true).Text = "找不到的字"; });
         Ok(await Ui(() => Asking), "…没存就搜字：先问");
@@ -162,7 +162,7 @@ internal static partial class Program
         await Ui(() => { Beside<PasswordBox>("API 密钥").Password = "sk-another"; });
         await Task.Delay(1500);
         Ok(TakeDid() == "", "刚填的密钥、没动过的旧地址：不自动发");
-        await Ui(() => Press("抓取模型"));
+        await Ui(() => Press("抓取模型", Beside<ComboBox>("模型").Parent));
         await Task.Delay(500);
         Ok(TakeDid() == "抓模型 Bearer sk-another", "…点了「抓取模型」才发");
         await Ui(() => { Beside<PasswordBox>("API 密钥").Password = ""; Beside<TextBox>("接口地址").Text = "http://127.0.0.1:1/v1"; });

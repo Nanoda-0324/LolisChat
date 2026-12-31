@@ -97,12 +97,30 @@ internal static partial class Program
         async Task Is(string want, string what) { string got = await Now(); Ok(got == want, what, got); }
         await Open("聊天");
         await Is(" 停", "原来的样子：什么都不动");
+        // 淡字和光标对齐：VPet 给所有输入框都留了内边距，光标会比淡字靠右，压在第一个字上
+        string Off(DependencyObject under)
+        {
+            var typed = Inside(under).OfType<TextBox>().First(t => t.IsVisible && !t.IsReadOnly);
+            var water = ((Grid)typed.Parent).Children.OfType<TextBlock>().First();
+            var caret = typed.TranslatePoint(typed.GetRectFromCharacterIndex(0).TopLeft, water);
+            return Math.Abs(caret.X) <= 0.6 && Math.Abs(caret.Y) <= 0.6 ? null : $"光标比淡字偏右 {caret.X:0.#}、偏下 {caret.Y:0.#}";
+        }
+        string off = await Ui(() => Off(Panel()));
+        Ok(off == null, "聊天页空着时：光标停在淡字前面，不压着字", off);
+        off = await Ui(() =>
+        {
+            var reply = (FrameworkElement)T("LolisChat.Plugin.PaperCard").GetMethod("Reply", Any).Invoke(null, new[] { Activator.CreateInstance(T("LolisChat.Plugin.CornerCard"), true), null });
+            var w = new Window { Content = reply, Width = 300, Height = 100, ShowActivated = false, ShowInTaskbar = false };
+            w.Show(); w.UpdateLayout();
+            try { return Off(reply); } finally { w.Close(); }
+        });
+        Ok(off == null, "角落卡片「回她一句」也一样", off);
         string looksFile = Path.Combine(_root, "data", "state", "looks.json");
         async Task<string> Worn() => await Ui(() => (string)Call(looks, "Worn", Enum.Parse(T("LolisChat.Features.Bond.LookKind"), "Panel")));
         await Wear("Panel", "p-sea"); Ok(await Worn() == null, "没换到手的：穿不上", await Worn());
         await Wear("Panel", "p-moon");
         string lent = await Command(mod, "装扮 全开");
-        Ok(lent.StartsWith("全开了") && !Regex.IsMatch(await Command(mod, "装扮"), "小烟花|烟火人间"), "全开：都能换上试，还没到的节日不在里面", lent);
+        Ok(lent.StartsWith("已全部解锁") && !Regex.IsMatch(await Command(mod, "装扮"), "小烟花|烟火人间"), "全开：都能换上试，还没到的节日不在里面", lent);
         foreach (var (id, bits) in new[] { ("p-confetti", "Fall"), ("p-nest", "Walker"), ("p-bloom", "Fall"), ("p-wood", "Fall"), ("p-moon", "Stars"), ("p-sea", ""), ("p-notebook", "Flyer"), ("p-sunny", "Light") })
         {
             await Wear("Panel", id);

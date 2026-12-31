@@ -121,7 +121,7 @@ namespace LolisChat.Plugin
                 row.Children.Add(SettingsTheme.Body("《" + s.Title + "》"));
                 rows.Children.Add(row);
             }
-            _content.Children.Add(PanelParts.Card("我们听过的歌", "你在电脑前、歌真的在放的时候记的；同一首听过好几回，她偶尔会聊两句。", rows));
+            _content.Children.Add(PanelParts.Card("我们听过的歌", "你在电脑前听歌时会记录。同一首歌听过多次后，她偶尔会聊起。", rows));
         }
 
         // ---------------- 按月 ----------------
@@ -187,7 +187,7 @@ namespace LolisChat.Plugin
             if (paint.Works == 0 && research.Works == 0) return;
             var rows = new StackPanel();
             foreach (var s in new[] { paint, research }.Where(s => s.Works > 0)) rows.Children.Add(GrowthCard.Line(s));
-            _content.Children.Add(PanelParts.Card("熟练度", "做一件算 1 分，涂鸦和小记两件算 1 分，你点的 ♥ 一个算 2 分；画画的档位会改她画画时的提示词（从「还在学」慢慢变成「画得挺好」）。", rows));
+            _content.Children.Add(PanelParts.Card("熟练度", "每完成一件计 1 分，涂鸦和小记两件计 1 分，你点的每个 ♥ 计 2 分。画画的档位会影响她画画时的提示词，从「还在学」逐渐变成「画得挺好」。", rows));
         }
 
         /// <summary>她的画搬去「相册」了：这里留一行去那边的路。</summary>
@@ -270,7 +270,7 @@ namespace LolisChat.Plugin
                 link.Click += (_, __) => PanelParts.Open(file);
                 body.Children.Add(link);
             }
-            _content.Children.Add(PanelParts.Card("回顾", "每月初她回头看看上个月，年底回顾一整年。", body));
+            _content.Children.Add(PanelParts.Card("回顾", "每月初，她会回顾上个月，年底回顾一整年。", body));
         }
 
         /// <summary>游记：她旅行回来写的（VPet 的旅行玩法），标题、几点回来去了哪、正文；先放三篇，更早的点开。没有就不放这一栏。</summary>
@@ -348,7 +348,7 @@ namespace LolisChat.Plugin
             void Send()
             {
                 if (_book == null || string.IsNullOrWhiteSpace(input.Text)) return;
-                if (!_book.ReplyToNote(n.At, input.Text, _host.Now)) { send.Content = "没存上，再点一次"; return; }   // 写的话留在框里
+                if (!_book.ReplyToNote(n.At, input.Text, _host.Now)) { send.Content = "没有保存，请再点一次"; return; }   // 写的话留在框里
                 LolisChat.Core.Log.Write($"回忆册：在 {n.At:MM-dd} 那张纸条下面回了一句");
                 Reload();
             }

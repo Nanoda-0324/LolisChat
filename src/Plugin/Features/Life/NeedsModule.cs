@@ -52,7 +52,7 @@ namespace LolisChat.Plugin
                 if (rehearse) args = args[1..];
                 string want = args.Length > 0 && args[0] is Needs.Hungry or Needs.Thirsty or Needs.Lonely ? args[0] : Needs.Want(ShopGate.Levels(host), Cfg) ?? Needs.Hungry;
                 var ask = new NeedAsk(want, args.Length > 1 && int.TryParse(args[1], out int before) ? Math.Max(0, before) : 0);
-                if (rehearse) return host.Rehearse("讨吃的 " + want, Request(ask, ShopGate.Levels(host)));
+                if (rehearse) return host.Rehearse("讨吃的 " + want, Request(ask, ShopGate.Levels(host), byUser: true));
                 Offer(ask, ShopGate.Levels(host), _k.Clock.Now, real: false);
                 return Task.FromResult("交给开口仲裁了，几秒后看气泡");
             });
@@ -85,19 +85,19 @@ namespace LolisChat.Plugin
             return new NeedMoment(w.Now, home, w.CanSee, !w.MayStart || busy);
         }
 
-        private MuseRequest Request(NeedAsk ask, NeedLevels v) =>
-            new MuseRequest(AskTag, Needs.AskInstruction(ask, v, ask.Want == Needs.Lonely ? null : _host.Rapport?.Usual(drink: ask.Want == Needs.Thirsty))) { Shape = MuseShape.Line, RecentChat = 4, MaxTokens = 300, Matter = Matter.Needs };
+        private MuseRequest Request(NeedAsk ask, NeedLevels v, bool byUser = false) =>
+            new MuseRequest(AskTag, Needs.AskInstruction(ask, v, ask.Want == Needs.Lonely ? null : _host.Rapport?.Usual(drink: ask.Want == Needs.Thirsty))) { Shape = MuseShape.Line, RecentChat = 4, MaxTokens = 300, Matter = Matter.Needs, ByUser = byUser };
 
         /// <summary>来找他：对他说的一句，留在对话历史里（他回「给你买」时她知道在说什么）。</summary>
         /// <param name="real">真的缺了才来的；false = 调试命令叫的，不记次数，说之前也不再看缺不缺。</param>
         private void Offer(NeedAsk ask, NeedLevels v, DateTime now, bool real)
         {
-            bool silent = false;   // 她自己选了不出声：这一次算来过，不还次数
+            bool silent = false;   // 她自己选了不出声、模型没写完：这一次算来过，不还次数
             SpeakLog.Write($"来找他：她{ask.Want}了（饱腹 {v.Food:P0}、口渴 {v.Drink:P0}、心情 {v.Feeling:P0}）" + (ask.Before > 0 ? $"，之前找过 {ask.Before} 次" : ""));
             _k.Voice.Offer(new Utterance("来找他", async ct =>
             {
                 var r = await _k.Muse.AskAsync(Request(ask, v), ct).ConfigureAwait(false);
-                if (!r.Ok) { SpeakLog.Write("来找他：没说成 " + r.Error); return null; }
+                if (!r.Ok) { silent = r.Unfinished; SpeakLog.Write("来找他：没说成 " + r.Error); return null; }
                 if (r.Silent) { silent = true; SpeakLog.Write("来找他：她没出声"); return null; }
                 SpeakLog.Write($"来找他：「{Txt.Brief(r.Text, 40)}」");
                 // 她没挑动作就配一个（形象里有的话）

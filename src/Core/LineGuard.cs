@@ -51,7 +51,7 @@ namespace LolisChat.Core
 
         public Line Current { get { lock (_sync) return Shown()?.State ?? Line.Ok; } }
 
-        /// <summary>给他看的一句：「「A」16:58 起连不上（超时），先用「B」」；线路正常返回 null。</summary>
+        /// <summary>给他看的一句：「「A」16:58 起无法连接（超时），先用「B」」；线路正常返回 null。</summary>
         public string Text() { lock (_sync) return Describe(Shown()); }
 
         /// <summary>两条线路都不通、还没到再试的时候：返回一句「几点再试」；能试返回 null。她自己发起的请求发之前先问，占次数、拼实况都放在后面。</summary>
@@ -59,7 +59,7 @@ namespace LolisChat.Core
         {
             lock (_sync)
                 return main != null && _tracks.TryGetValue(KeyOf(main), out var t) && t.State == Line.Down && Clock() < t.RetryAt
-                    ? $"线路不通，{t.RetryAt:HH:mm} 再试" : null;
+                    ? $"线路无法连接，{t.RetryAt:HH:mm} 再试" : null;
         }
 
         /// <summary>他换了接口、或者测通了：之前的判断作废，下一次先试主线路。还在路上的旧请求改不了新的状态。</summary>
@@ -75,8 +75,8 @@ namespace LolisChat.Core
         private static string Describe(Track t)
         {
             if (t == null || t.State == Line.Ok) return null;
-            string head = $"「{t.Name}」{t.Since:HH:mm} 起连不上（{t.Why}）";
-            return t.State == Line.Backup ? head + $"，先用「{t.Backup}」" : head + (t.Backup == null ? "，没设备用线路" : $"，备用「{t.Backup}」也不通");
+            string head = $"「{t.Name}」{t.Since:HH:mm} 起无法连接（{t.Why}）";
+            return t.State == Line.Backup ? head + $"，暂时使用「{t.Backup}」" : head + (t.Backup == null ? "，没有设置备用线路" : $"，备用「{t.Backup}」也无法连接");
         }
 
         /// <summary>给他看的那条（锁里调）。</summary>
@@ -122,6 +122,16 @@ namespace LolisChat.Core
                 _backup = line?.ResolveBackup(_main);
             }
 
+            // 这次只允许在原主线路重问。换了档案、密钥、线路，或线路已重置、离线时都停在首答。
+            internal bool CanRepeat(LolisConfig sent, LineGuard line, LolisConfig now)
+            {
+                if (!ReferenceEquals(sent, _main) || !ReferenceEquals(line, _line) || now == null
+                    || sent.Profile != now.Profile || sent.ApiBaseUrl != now.ApiBaseUrl || sent.Model != now.Model
+                    || string.IsNullOrWhiteSpace(now.ApiKey) || sent.ApiKey != now.ApiKey) return false;
+                if (line == null) return true;
+                lock (line._sync) return line._tracks.TryGetValue(KeyOf(sent), out var t) && t.State == Line.Ok;
+            }
+
             internal Task<ChatResult> SendAsync(Func<LolisConfig, Task<ChatResult>> send, CancellationToken ct, Func<bool> canSwitch)
             {
                 if (_chosen != null || _line == null) return send(_chosen ?? _main);
@@ -165,7 +175,7 @@ namespace LolisChat.Core
             if (backup == null)
             {
                 Trouble(track, Line.Down, null, why, seen);
-                throw new HttpRequestException($"「{NameOf(main)}」连不上（{Reason(why)}）", why, (why as HttpRequestException)?.StatusCode);
+                throw new HttpRequestException($"「{NameOf(main)}」无法连接（{Reason(why)}）", why, (why as HttpRequestException)?.StatusCode);
             }
 
             try
@@ -189,7 +199,7 @@ namespace LolisChat.Core
                     catch (Exception again) when (Unreachable(again, ct) && canSwitch()) { why = again; }
                 }
                 Trouble(track, Line.Down, backup, why, seen);
-                throw new HttpRequestException($"「{NameOf(main)}」连不上（{Reason(why)}），备用「{NameOf(backup)}」也不行（{Reason(ex)}）", ex);
+                throw new HttpRequestException($"「{NameOf(main)}」无法连接（{Reason(why)}），备用「{NameOf(backup)}」也无法连接（{Reason(ex)}）", ex);
             }
         }
 
@@ -205,7 +215,7 @@ namespace LolisChat.Core
         /// <summary>原因说成一句人话。</summary>
         public static string Reason(Exception ex)
         {
-            if (ex == null) return "之前就不通";
+            if (ex == null) return "之前已经无法连接";
             if (ex is OperationCanceledException || ex is TimeoutException) return "超时";
             if (ex is HttpRequestException { StatusCode: { } status })
             {
@@ -214,9 +224,9 @@ namespace LolisChat.Core
                 {
                     var redirect = System.Text.RegularExpressions.Regex.Match(ex.Message,
                         StayHome.Turned + @" (?:https?://)?[a-zA-Z0-9.\-:\[\]]+(?=，没跟过去)");
-                    if (redirect.Success) return $"接口报 {(int)status}，{redirect.Value}，没跟过去";
+                    if (redirect.Success) return $"接口返回 {(int)status}，{redirect.Value}，没有跳转";
                 }
-                return "接口报 " + (int)status;
+                return "接口返回 " + (int)status;
             }
             var e = ex;
             while (e.InnerException != null) e = e.InnerException;

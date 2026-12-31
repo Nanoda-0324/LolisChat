@@ -124,7 +124,7 @@ internal static partial class Program
             Check(raw != null && raw.Count == 1 && raw.ContainsKey("vision"), "也认直接拷过来的 settings.json（不是对象的项丢掉）");
             Check(SettingsTransfer.Import("不是 json", out err) == null && err.StartsWith("不是 JSON")
                 && SettingsTransfer.Import("{\"kind\":\"别家\",\"settings\":{}}", out err) == null && err.Contains("不是 LolisChat")
-                && SettingsTransfer.Import("{}", out err) == null && err == "里面没有设置" && SettingsTransfer.Import("[1]", out err) == null,
+                && SettingsTransfer.Import("{}", out err) == null && err == "文件中没有设置项" && SettingsTransfer.Import("[1]", out err) == null,
                 "读不懂、别家的、空的、不是对象的：不导入，写明原因");
 
             int changed = 0;

@@ -59,13 +59,13 @@ namespace LolisChat.Plugin
         {
             var p = Page("认识" + Who.Name, "她是住在你桌面上的 VPet 桌宠。LolisChat 让她能跟你聊天，也有一点自己的生活：");
             p.Children.Add(Point("聊天", "在她头上的输入框打字，或者在主面板的「聊天」里说。", SettingsTheme.BlueGray));
-            p.Children.Add(Point("主动找你", "她攒够了想说的话会来找你，心情好时也会自己嘀咕两句；不想被打扰可以让她安静一会儿。", SettingsTheme.GrayPurple));
-            p.Children.Add(Point("自己找事做", "闲着时自己去玩，想去工作、学习先来问你；研究会写成笔记，接上绘画接口以后学画画会真的画一张，都收进回忆册。", SettingsTheme.GrayGreen));
+            p.Children.Add(Point("主动搭话", "她攒够了想说的话，就会主动搭话，心情好时也会自言自语。不想被打扰时，可以让她安静一会儿。", SettingsTheme.GrayPurple));
+            p.Children.Add(Point("自己找事做", "闲着时自己去玩，想去工作、学习时会先来问你。研究会写成笔记，接上绘画接口后，学画画会真的画一张，都收进回忆册。", SettingsTheme.GrayGreen));
             p.Children.Add(Point("记得你们的事", "聊过的事记在她的记忆里，每天还会补写一篇日记。", SettingsTheme.PaleGold));
-            p.Children.Add(Point("小委托", "她会向你要些小事：摸摸头、一起听歌、喝口水……做到了攒贴纸，解锁小约定。", SettingsTheme.GrayPink));
-            var privacy = SettingsTheme.Small("密钥加密存在本机。对话会带上你在用的程序。默认对所有模型接口隐藏窗口标题，遮住能识别的敏感内容。调用模型可能收费。", SettingsTheme.Faint);
+            p.Children.Add(Point("小委托", "她会向你提一些小请求：摸摸头、一起听歌、喝口水……完成后可以攒贴纸，解锁小约定。", SettingsTheme.GrayPink));
+            var privacy = SettingsTheme.Small("密钥加密保存在本机。对话会带上你正在用的程序。默认对所有模型接口隐藏窗口标题，遮住能识别的敏感内容。使用模型可能产生费用。", SettingsTheme.Faint);
             privacy.Margin = new Thickness(0, 8, 0, 0);
-            p.Children.Add(Box(ChoiceRow("address", "pronoun", "她提到你时用哪个字", "写给模型的背景说明里怎么称呼你；她对你说话还是叫「你」「主人」。以后在设置「她 · 人设」的细调里改")));
+            p.Children.Add(Box(ChoiceRow("address", "pronoun", "她提到你时用哪个字", "写给模型的背景说明里怎么称呼你。她对你说话时仍会叫「你」「主人」。以后可以在设置「她 · 人设」的细调里修改")));
             p.Children.Add(privacy);
             return p;
         }
@@ -148,7 +148,7 @@ namespace LolisChat.Plugin
             if (NeedsModel(_host))
             {
                 var skip = Box(new StackPanel { Children = {
-                    SettingsTheme.Body("不接也能用"),
+                    SettingsTheme.Body("不接模型也能用"),
                     SettingsTheme.Small("小动作和摸头反应、小游戏、日程提醒、专心计时、天气、相册都照常，她说的是 VPet 自带的话。想先这样，直接点「下一步」。", SettingsTheme.SubText) } });
                 skip.Margin = new Thickness(0, 12, 0, 12);
                 p.Children.Add(skip);
@@ -158,9 +158,9 @@ namespace LolisChat.Plugin
 
         private FrameworkElement WhereToTalk()
         {
-            var p = Page("在哪跟她聊", "两种都行，随时能换：右键点她 → 自定 → 快捷设置 → 聊天窗口，点一下就好。");
+            var p = Page("在哪跟她聊", "两种都可以，随时能切换：右键点她 → 自定 → 快捷设置 → 聊天窗口。");
             p.Children.Add(Point("LolisChat 的输入框", "选「Agent 式」。右键点她就能打字。", SettingsTheme.BlueGray));
-            p.Children.Add(Point("VPet 原版的对话", "选「桌宠式」，或者「关闭」。她头顶没有输入框，打字、发 /指令 去主面板的「聊天」；别的都照常。", SettingsTheme.GrayGreen));
+            p.Children.Add(Point("VPet 原版的对话", "选「桌宠式」或「关闭」。她头顶没有输入框，打字和 /指令 都在主面板的「聊天」里输入，其他照常。", SettingsTheme.GrayGreen));
             var status = SettingsTheme.Body("");
             void Refresh()
             {
@@ -168,9 +168,9 @@ namespace LolisChat.Plugin
                 status.Text = now switch
                 {
                     TalkMode.Ours => "✓ 现在是 LolisChat 的输入框。",
-                    TalkMode.Original => "✓ 现在是 VPet 原版的对话，或者关着聊天框。就这样用也行。",
-                    TalkMode.Other => "现在是别的聊天 mod 在管，LolisChat 先不出声。换好后点下面的「再看一眼」。",
-                    _ => "VPet 还没准备好，等几秒点下面的「再看一眼」。",
+                    TalkMode.Original => "✓ 当前是 VPet 原版的对话，或者已关闭聊天框。这样使用也可以。",
+                    TalkMode.Other => "当前由其他聊天模组接管，LolisChat 暂时不说话。切换后请点下面的「再看一眼」。",
+                    _ => "VPet 还没有准备好，请等几秒后点下面的「再看一眼」。",
                 };
                 status.Foreground = now is TalkMode.Ours or TalkMode.Original ? SettingsTheme.Darken(SettingsTheme.GrayGreen, 0.75) : SettingsTheme.Text;
             }
@@ -185,7 +185,7 @@ namespace LolisChat.Plugin
 
         private FrameworkElement Life()
         {
-            var p = Page("她自己的生活", "这几样默认的样子都能直接用，想先收着点也行。以后都能在主面板「设置」里改，改了马上生效。");
+            var p = Page("她自己的生活", "下面几项用默认设置就可以，也可以先关闭几项。以后都能在主面板「设置」里修改，立即生效。");
             // 这一页的改动（换一套玩法、下面几行单独改的）记在一处：撤销从最后改的那样退起，不会把后来自己调的盖回去
             var history = new SettingsHistory();
             var undo = SettingsTheme.LinkButton("");
@@ -207,7 +207,7 @@ namespace LolisChat.Plugin
                 {
                     Log.Write($"新手引导：{what} 没成 {ex.Message}");
                     Rows();   // 写失败时仍按实际设置显示，尤其不能让还在花钱的开关看起来已经关了
-                    problem.Text = $"没存上「{what}」：{ex.Message}";
+                    problem.Text = $"「{what}」未能保存：{ex.Message}";
                     problem.Visibility = Visibility.Visible;
                     problem.BringIntoView();
                     return ex.Message;
@@ -218,12 +218,12 @@ namespace LolisChat.Plugin
             {
                 box.Children.Clear();
                 box.Children.Add(ChoiceRow(Save, "companion", "talk", null, Rows));
-                box.Children.Add(Toggle(Save, "companion", "enabled", "主动找你说话", "攒够了想说的话就来找你"));
-                box.Children.Add(PresetRow(Save, "companion", "黏人程度", "越黏人越常来找你，被晾了也越快又来找你"));
-                box.Children.Add(Toggle(Save, "selfcare", "enabled", "自己找事做", "闲着时自己去玩；想去工作、学习先来问你（签了日程套餐就自己去）"));
-                box.Children.Add(ChoiceRow(Save, "paint", "source", "她学画画干完出一张画；预设仓库里的不花钱，模型画要接绘画接口、按张花钱"));
+                box.Children.Add(Toggle(Save, "companion", "enabled", "主动搭话", "她攒够了想说的话，就会主动搭话"));
+                box.Children.Add(PresetRow(Save, "companion", "黏人程度", "越黏人，主动搭话越频繁，没得到回应也更快再来"));
+                box.Children.Add(Toggle(Save, "selfcare", "enabled", "自己找事做", "闲着时自己去玩，想去工作、学习时先来问你（签了日程套餐就自己去）"));
+                box.Children.Add(ChoiceRow(Save, "paint", "source", "她学画画完成后会画一张。用预设仓库的图不产生费用，模型画需要接绘画接口，按张收费"));
                 box.Children.Add(Toggle(Save, "research", "enabled", "研究时真的研究", "写成一篇笔记给你看", costs: true));
-                box.Children.Add(ChoiceRow(Save, "budget", "level", "她自己花钱的事每天做几次；你找她聊天不受限"));
+                box.Children.Add(ChoiceRow(Save, "budget", "level", "每天允许她自己做几次会产生费用的事，你找她聊天不受限制"));
             }
             Rows();
             var picker = new PlayStylePicker(_host.Settings.Store, (what, parts) => Save(what, parts));
@@ -231,7 +231,7 @@ namespace LolisChat.Plugin
             undo.Click += (_, __) =>
             {
                 try { After("撤销 " + history.Undo()); Rows(); }
-                catch (Exception ex) { undo.Content = "没撤销成，再点一次：" + ex.Message; }
+                catch (Exception ex) { undo.Content = "没有撤销成功，请再点一次：" + ex.Message; }
             };
             _leave.Add(() => { picker.Detach(); return true; });
             p.Children.Add(Box(new StackPanel { Children = { picker.Root, undo } }));
@@ -257,7 +257,7 @@ namespace LolisChat.Plugin
             DockPanel.SetDock(sw, Dock.Right);
             row.Children.Add(sw);
             var name = new StackPanel { Orientation = Orientation.Horizontal, Children = { SettingsTheme.Body(label) } };
-            if (costs) name.Children.Add(SettingsTheme.Chip("¥", SettingsTheme.PaleGold, "打开会花钱（受预算管着）"));
+            if (costs) name.Children.Add(SettingsTheme.Chip("¥", SettingsTheme.PaleGold, "开启会产生费用（受预算限制）"));
             row.Children.Add(new StackPanel { Children = { name, SettingsTheme.Small(hint, SettingsTheme.Faint) } });
             if (s != null) Rest(row, src, s.Card, s.Path);
             return row;
@@ -327,15 +327,15 @@ namespace LolisChat.Plugin
         {
             var p = Page("去哪找她", "都在 VPet 菜单栏的「自定」里。「LolisChat」那一项下面是：");
             p.Children.Add(Point("主面板", "聊天、回忆册（笔记、小纸条、贴纸）、相册（解锁的照片和她的画）、她的一天、设置，都在一个窗口里。", SettingsTheme.BlueGray));
-            p.Children.Add(Point("工作台", "主面板的一栏，帮你干活的地方：读写文件、跑命令（危险的先问你）、查资料。", SettingsTheme.GrayGreen));
+            p.Children.Add(Point("工作台", "主面板里帮你做任务的一栏：读写文件、执行命令（危险的会先问你）、查资料。", SettingsTheme.GrayGreen));
             var beside = SettingsTheme.Small("旁边还有三项：", SettingsTheme.SubText);
             beside.Margin = new Thickness(0, 8, 0, 4);
             p.Children.Add(beside);
             p.Children.Add(Point("小功能", "和她玩、专心计时、让她安静一会儿、看天气。", SettingsTheme.GrayPurple));
-            p.Children.Add(Point("快捷设置", "常用的几个开关，随手勾。比如「小助手」：默认关，勾上以后聊天时也能让她看文件、上网查、打开东西、到点叫你。", SettingsTheme.GrayPurple));
+            p.Children.Add(Point("快捷设置", "常用的几个开关。比如「小助手」：默认关闭，开启后聊天时也能让她看文件、上网查找、打开东西、定时提醒你。", SettingsTheme.GrayPurple));
             var slash = new StackPanel();
-            slash.Children.Add(SettingsTheme.Small("「快捷指令」点一下就跑，也可以在输入框里打："));
-            foreach (var (cmd, what) in new[] { ("/1", "打开聊天"), ("/4", "打开工作台"), ("/3", "截图"), ("/6", "框选发给看图模型，可能收费"), ("/5 8", "给她刚说的话打 8 分（她会记着改）") })
+            slash.Children.Add(SettingsTheme.Small("「快捷指令」点击就会运行，也可以在输入框里输入："));
+            foreach (var (cmd, what) in new[] { ("/1", "打开聊天"), ("/4", "打开工作台"), ("/3", "截图"), ("/6", "框选发给看图模型，可能收费"), ("/5 8", "给她刚说的话打 8 分（她会记住并改进）") })
             {
                 var t = new TextBlock { FontSize = SettingsTheme.BodySize, Margin = new Thickness(0, 4, 0, 0) };
                 t.Inlines.Add(new System.Windows.Documents.Run(cmd) { FontFamily = SettingsTheme.Mono, Foreground = SettingsTheme.Darken(SettingsTheme.BlueGray, 0.75) });
@@ -353,7 +353,7 @@ namespace LolisChat.Plugin
                 var connect = SettingsTheme.LinkButton("回去接模型");
                 connect.HorizontalAlignment = HorizontalAlignment.Left;
                 connect.Click += (_, __) => Go(1);
-                p.Children.Add(Box(new StackPanel { Children = { SettingsTheme.Body("还没接模型，先这样用也行。想跟她聊天了再接。"), connect } }));
+                p.Children.Add(Box(new StackPanel { Children = { SettingsTheme.Body("还没有接入模型，先这样使用也可以。想和她聊天时再接入。"), connect } }));
             }
             _greetHead = SettingsTheme.Body("", SettingsTheme.Bad);
             _greetHead.FontWeight = FontWeights.SemiBold;

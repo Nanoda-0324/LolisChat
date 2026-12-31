@@ -50,7 +50,7 @@ namespace LolisChat.Plugin
             var card = new Border
             {
                 CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1), Background = Brushes.White, Padding = new Thickness(5), Margin = new Thickness(0, 4, 0, 14), HorizontalAlignment = HorizontalAlignment.Center,
-                ToolTip = text + (tip == null ? "" : " · " + tip) + "\n点开去相册", Cursor = System.Windows.Input.Cursors.Hand, Child = PanelParts.Picture(file, PaintingSize),
+                ToolTip = text + (tip == null ? "" : " · " + tip) + "\n点击打开相册", Cursor = System.Windows.Input.Cursors.Hand, Child = PanelParts.Picture(file, PaintingSize),
             }.Follow(Border.BorderBrushProperty, nameof(PanelDress.Edge));
             card.MouseLeftButtonUp += (_, _) => open();
             return card;
@@ -64,7 +64,7 @@ namespace LolisChat.Plugin
         {
             var sheet = PaperCard.Sheet(paper, PaperCard.Letter(text), paper.Edge, new Thickness(20, 16, 20, 12));
             sheet.MinWidth = 220;
-            var all = new Grid { MaxWidth = LetterWidth, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(24, 14, 24, 18), Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = (tip == null ? "" : tip + "\n") + "点开去回忆册", Children = { sheet, PaperCard.Tape(paper) } };
+            var all = new Grid { MaxWidth = LetterWidth, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(24, 14, 24, 18), Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = (tip == null ? "" : tip + "\n") + "点击打开回忆册", Children = { sheet, PaperCard.Tape(paper) } };
             if (paper.Mark is { } mark)
             {
                 var stamp = PaperCard.Stamp(mark, 26);

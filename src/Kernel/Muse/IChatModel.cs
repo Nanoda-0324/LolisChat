@@ -28,6 +28,8 @@ namespace LolisChat.Kernel.Muse
         public string Tag { get; init; } = "side";
         /// <summary>请求真的发出去了时叫一声（没填密钥、没连上不叫）：记账的人靠它决定没成时退不退次数。实现方必须接。</summary>
         public Action? OnSent { get; init; }
+        /// <summary>扩容前再占一次名额。返回 null 表示停止，返回的退还动作仅在没发出时使用。</summary>
+        public Func<Action?>? ReserveRetry { get; init; }
     }
 
     /// <summary>模型的回答。</summary>
@@ -36,6 +38,8 @@ namespace LolisChat.Kernel.Muse
         public bool Ok { get; init; }
         public string Text { get; init; } = "";
         public string? Error { get; init; }
+        /// <summary>接口是通的，但到了输出上限还没写完（字数全用来想了，或者断在半句）：Ok = false，原因在 <see cref="Error"/>。</summary>
+        public bool Unfinished { get; init; }
         public int PromptTokens { get; init; }
         public int CompletionTokens { get; init; }
 

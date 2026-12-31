@@ -132,7 +132,7 @@ internal static partial class Program
         Check(nq.All(q => q.Kind != QuestKind.Walk && q.Kind != QuestKind.Water), "深夜不催走走、喝水");
         var noCare = new QuestConfig { Care = false };
         var nc = Enumerable.Range(0, 300).Select(_ => QuestGen.Pick(false, new QuestContext { Now = night, SittingMinutes = 300 }, rng, null, noCare)).ToList();
-        Check(nc.All(q => !q.Care), "关掉「她管你」：喝水、走走、早点睡都不出");
+        Check(nc.All(q => !q.Care), "关掉「她提醒你照顾自己」：喝水、走走、早点睡都不出");
 
         string path = Path.Combine(Path.GetTempPath(), "lolis_quest_test2.json");
         try { File.Delete(path); } catch { }

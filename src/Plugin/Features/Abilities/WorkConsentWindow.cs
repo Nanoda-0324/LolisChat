@@ -52,11 +52,11 @@ namespace LolisChat.Plugin
             const string dir = @"D:\样例项目";
             string old = string.Join("\n", Enumerable.Range(1, 30).Select(i => $"第 {i} 行"));
             void Save(string name, WorkAct act, WorkQuestion q) => UiPreview.RenderWindow(Build(act, q, dir, Compare(act).lines, null, _ => { }), System.IO.Path.Combine(to, $"consent_{name}.png"));
-            var chat = new WorkQuestion("这件活是从聊天带来的", true);
+            var chat = new WorkQuestion("这个任务是从聊天带来的", true);
             Save("write", new WorkAct { Kind = WorkActKind.Write, Target = dir + @"\笔记\今天.md", Lines = () => TextDiff.Lines(old, old.Replace("第 12 行", "第 12 行，改过了").Replace("第 20 行\n", "")) }, chat);
             Save("outside", new WorkAct { Kind = WorkActKind.Write, IsNew = true, Target = @"C:\别的地方\新文件.txt", Lines = () => TextDiff.Lines("", "你好\n第二行") }, chat);
             Save("danger", new WorkAct { Kind = WorkActKind.Command, Target = dir, Detail = "powershell -Command \"Remove-Item .\\bin -Recurse -Force\"", Purpose = "清掉旧的编译结果，重新编译" }, new WorkQuestion("危险：递归删除", false));
-            Save("unclear", new WorkAct { Kind = WorkActKind.Command, Target = dir, Detail = "powershell -enc RwBlAHQALQBEAGEAdABlAA==", Look = new CommandLook(CommandKind.Unclear, "命令是编过码的", "Get-Date") }, new WorkQuestion("看不懂：命令是编过码的", false));
+            Save("unclear", new WorkAct { Kind = WorkActKind.Command, Target = dir, Detail = "powershell -enc RwBlAHQALQBEAGEAdABlAA==", Look = new CommandLook(CommandKind.Unclear, "命令经过编码", "Get-Date") }, new WorkQuestion("无法判断会做什么：命令经过编码", false));
             Save("mcp", new WorkAct { Kind = WorkActKind.Outside, Target = "windows-mcp · Click", Detail = "{\n  \"x\": 100,\n  \"y\": 200\n}" }, chat);
         }
 
@@ -70,14 +70,14 @@ namespace LolisChat.Plugin
             };
             var panel = new StackPanel { Margin = new Thickness(20, 16, 20, 16) };
             panel.Children.Add(new TextBlock { Text = "她想" + act.Title, FontSize = 17, FontWeight = FontWeights.SemiBold, Foreground = ChatLook.Text });
-            panel.Children.Add(Line("为什么问你", q.Why, act.Look.Kind == CommandKind.Danger ? ChatLook.Bad : ChatLook.Text));
+            panel.Children.Add(Line("询问原因", q.Why, act.Look.Kind == CommandKind.Danger ? ChatLook.Bad : ChatLook.Text));
             if (!string.IsNullOrWhiteSpace(act.Purpose)) panel.Children.Add(Line("她说的目的", Txt.Brief(act.Purpose, 200)));
 
-            string where = act.Kind switch { WorkActKind.Command => "在哪个目录", WorkActKind.Outside => "哪个工具", WorkActKind.Memory => "", _ => "哪个文件" };
+            string where = act.Kind switch { WorkActKind.Command => "所在目录", WorkActKind.Outside => "使用的工具", WorkActKind.Memory => "", _ => "文件位置" };
             if (where.Length > 0) panel.Children.Add(Line(where, act.Target + (act.Outside(dir) ? "　（在项目文件夹外面）" : ""), act.Outside(dir) ? ChatLook.Bad : ChatLook.Text));
             if (act.Detail.Length > 0) panel.Children.Add(Box(act.Detail));
-            if (act.Look.Decoded is { Length: > 0 } decoded) { panel.Children.Add(Small("解开以后是：")); panel.Children.Add(Box(decoded)); }
-            if (failed != null) panel.Children.Add(Small("和现在的内容比不出来：" + failed));
+            if (act.Look.Decoded is { Length: > 0 } decoded) { panel.Children.Add(Small("解码后的内容：")); panel.Children.Add(Box(decoded)); }
+            if (failed != null) panel.Children.Add(Small("无法和现在的内容比较：" + failed));
             else if (act.Lines != null) panel.Children.Add(Changes(act, lines));
 
             int left = TimeoutSeconds, waited = 0;
@@ -146,9 +146,9 @@ namespace LolisChat.Plugin
                     Foreground = d.Kind is DiffKind.Same or DiffKind.Folded ? ChatLook.SubText : ChatLook.Text,
                     Background = d.Kind switch { DiffKind.Added => AddedBg, DiffKind.Removed => RemovedBg, _ => Brushes.Transparent },
                 });
-            if (lines.Count > MaxLines) list.Children.Add(new TextBlock { Text = $"还有 {lines.Count - MaxLines} 行没显示", Foreground = ChatLook.Bad, Padding = new Thickness(8, 4, 8, 4) });
+            if (lines.Count > MaxLines) list.Children.Add(new TextBlock { Text = $"还有 {lines.Count - MaxLines} 行没有显示", Foreground = ChatLook.Bad, Padding = new Thickness(8, 4, 8, 4) });
             var box = new StackPanel();
-            box.Children.Add(Small(act.IsNew ? $"新文件，{added} 行" : added + removed == 0 ? "内容没有变化" : $"加 {added} 行，去掉 {removed} 行"));
+            box.Children.Add(Small(act.IsNew ? $"新文件，{added} 行" : added + removed == 0 ? "内容没有变化" : $"增加 {added} 行，删除 {removed} 行"));
             box.Children.Add(new Border
             {
                 Background = ChatLook.CardBg, BorderBrush = ChatLook.Divider, BorderThickness = new Thickness(1), Margin = new Thickness(0, 6, 0, 0),

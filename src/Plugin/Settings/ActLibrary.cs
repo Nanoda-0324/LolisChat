@@ -61,10 +61,10 @@ namespace LolisChat.Plugin
             top.Children.Add(pick);
             if (Off.Count > 0 && _shelf <= Recut + 1)
             {
-                var all = SettingsTheme.LinkButton($"关着 {Off.Count} 个，都打开");
+                var all = SettingsTheme.LinkButton($"已关闭 {Off.Count} 个，全部开启");
                 all.HorizontalAlignment = HorizontalAlignment.Right;
                 all.VerticalAlignment = VerticalAlignment.Center;
-                all.Click += (_, _) => Save("动作都打开", new List<string>());
+                all.Click += (_, _) => Save("开启全部动作", new List<string>());
                 top.Children.Add(all);
             }
             _root.Children.Add(top);
@@ -72,12 +72,12 @@ namespace LolisChat.Plugin
             {
                 if (_v.ExpandsAll) _root.Children.Add(SettingsTheme.Small(Shelves[i]));   // 渲染预览：每排都摆出来
                 else if (i != _shelf - 1) continue;
-                if (shown[i].Count == 0) { _root.Children.Add(SettingsTheme.Small(i == Recut ? "现在的形象用不上 VPet 自带的画。" : "要装动作 mod「LolisActions」。", SettingsTheme.Faint)); continue; }
+                if (shown[i].Count == 0) { _root.Children.Add(SettingsTheme.Small(i == Recut ? "当前形象没有可用的 VPet 自带动作。" : "需要安装动作模组「LolisActions」。", SettingsTheme.Faint)); continue; }
                 if (i == Recut) { _root.Children.Add(Table(shown[i])); continue; }
                 if (i == Stock) { Atlas(shown[i]); continue; }
                 if (i == Other) { _root.Children.Add(Chips(shown[i])); continue; }
                 bool low = i == Low;
-                if (low && !LowOn) _root.Children.Add(Note("上面的「低落时的动作」关着，这一排都不做。", 0));
+                if (low && !LowOn) _root.Children.Add(Note("上面的「低落时的动作」已关闭，这一排动作都不会做。", 0));
                 _root.Children.Add(Tiles(shown[i], low));
             }
         }
@@ -117,7 +117,7 @@ namespace LolisChat.Plugin
             var chips = new WrapPanel();
             foreach (var a in acts)
             {
-                var chip = ActChip.Make(a.Name, $"{a.About}。点一下她做给你看", true, () => Try(a.Name, low: false));
+                var chip = ActChip.Make(a.Name, $"{a.About}。点击后，她会做一遍", true, () => Try(a.Name, low: false));
                 chip.MouseRightButtonUp += (_, _) => Links(a, chip);
                 chips.Children.Add(chip);
             }
@@ -139,7 +139,7 @@ namespace LolisChat.Plugin
             }
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             Put(SettingsTheme.Small("用的是 VPet 的哪一段", SettingsTheme.Faint), 1);
-            Put(SettingsTheme.Small("什么时候放", SettingsTheme.Faint), 2);
+            Put(SettingsTheme.Small("什么时候做", SettingsTheme.Faint), 2);
             foreach (var a in acts.OrderBy(a => !a.Ours))   // 有开关的在前
             {
                 grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -153,7 +153,7 @@ namespace LolisChat.Plugin
         /// <summary>这个动作现在用在哪些时候：照他改过的规矩算，关着的那几条不写。</summary>
         private string When(ActEntry a)
         {
-            if (!Open(a)) return "关着，不会放";
+            if (!Open(a)) return "已关闭，不会做";
             var body = _v.Host.Settings.Body.Value;
             var expression = _v.Host.Settings.Bubble.Value;
             var morale = _v.Host.ProactiveConfig.Morale;
@@ -172,7 +172,7 @@ namespace LolisChat.Plugin
             // 这一排的标签来自当前形象，Open 已查单项开关。设置改完时 MoodTag.Actions 要等界面下一拍才刷新。
             if (a.Tag && body.Talk && expression.Actions) at.Insert(0, ActPlacesPanel.Talk);
             if (ActPlaces.Of(a.Graph) is { } place && (a.Mixed ? expression.SitTalk : expression.Actions)) at.Add(place.When);
-            return at.Count > 0 ? string.Join("、", at) : "现在哪儿都没用上";
+            return at.Count > 0 ? string.Join("、", at) : "目前没有用到";
         }
 
         private FrameworkElement Tiles(IReadOnlyList<ActEntry> acts, bool low)
@@ -195,12 +195,12 @@ namespace LolisChat.Plugin
                 toggle.IsEnabled = free;
                 if (!free) toggle.Opacity = 0.45;
                 toggle.ToolTip = on ? "关掉：什么时候都不做" : "打开";
-                toggle.Click += (_, _) => Save(on ? $"不做「{a.Name}」" : $"「{a.Name}」又做了", on ? Off.Append(a.Name).ToList() : Off.Where(t => t != a.Name).ToList());
+                toggle.Click += (_, _) => Save(on ? $"不做「{a.Name}」" : $"恢复「{a.Name}」", on ? Off.Append(a.Name).ToList() : Off.Where(t => t != a.Name).ToList());
                 DockPanel.SetDock(toggle, Dock.Right);
                 line.Children.Add(toggle);
             }
             var name = new TextBlock { Text = a.Name, FontSize = SettingsTheme.BodySize, Foreground = SettingsTheme.Text, Opacity = on ? 1 : 0.45, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-            var play = new Border { Child = name, Background = Brushes.Transparent, Cursor = Cursors.Hand, Padding = new Thickness(10, 5, 4, 6), ToolTip = $"{a.About}。点一下她做给你看，右键看用在哪" };
+            var play = new Border { Child = name, Background = Brushes.Transparent, Cursor = Cursors.Hand, Padding = new Thickness(10, 5, 4, 6), ToolTip = $"{a.About}。点击后，她会做一遍，右键查看用途" };
             play.MouseLeftButtonUp += (_, _) => { if (happy) TryHappy(a.Name); else Try(a.Name, low); };
             line.Children.Add(play);
             var tile = new Border { Child = line, Width = width, Padding = new Thickness(0, 0, 6, 0), Margin = new Thickness(0, 0, 8, 8), CornerRadius = new CornerRadius(9), Background = SettingsTheme.Background };
@@ -224,10 +224,10 @@ namespace LolisChat.Plugin
             }
             bool said = a.Ours && a.Tag && body.Talk;
             var place = a.Ours ? ActPlaces.Of(a.Graph) : null;
-            Line(links.Count > 0 || said || place != null ? $"「{a.Name}」用在" : $"「{a.Name}」没有关联的项目", null);
+            Line(links.Count > 0 || said || place != null ? $"「{a.Name}」用于" : $"「{a.Name}」没有关联的项目", null);
             menu.Items.Add(new Separator());
             foreach (var l in links)
-                Line($"{ActRulesPanel.CardOf(l.Where.Group)} · {ActRulesPanel.Title(l.Where)}" + (l.Stock ? "（VPet 原版）" : "") + (l.On ? "" : "（关着）"), () => ActRulesPanel.Show(_v, l.Where));
+                Line($"{ActRulesPanel.CardOf(l.Where.Group)} · {ActRulesPanel.Title(l.Where)}" + (l.Stock ? "（VPet 原版）" : "") + (l.On ? "" : "（已关闭）"), () => ActRulesPanel.Show(_v, l.Where));
             if (said) Line("说话时 · 她自己挑", () => _v.Open(SettingsPages.Acts, "说话时"));
             if (place != null) Line($"{ActPlacesPanel.Pose} · {place.Name}", () => _v.Open(SettingsPages.Acts, ActPlacesPanel.Pose));
             if (!a.Ours) Line(a.About, null);

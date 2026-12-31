@@ -78,13 +78,13 @@ namespace LolisChat.Plugin
         {
             started = false;
             var p = FocusTimer.ParseArg(arg);
-            if (p == null) return "（/专心 后面写分钟数（5~180）、「停」，或者什么都不写开番茄钟）";
+            if (p == null) return "（/专心 后面填分钟数（5~180）或「停」，不填就开始番茄钟）";
             var (kind, minutes) = p.Value;
             string line;
             if (kind == "stop" || (kind == "pomodoro" && Running))
             {
                 if (_desk.Stop(() => _host.Nudges?.Withdraw(Tag) ?? true) is not FocusState s) return "现在没在专心呀。";
-                line = (s.DoneRounds > 0 ? $"好，这次专心了 {s.DoneRounds} 轮，辛苦啦。" : "好，不计时了。") + (_desk.Saved ? "" : "（没存上，现在就关掉 VPet 的话，下次打开可能又接着计）");
+                line = (s.DoneRounds > 0 ? $"好，这次专心了 {s.DoneRounds} 轮，辛苦啦。" : "好，不计时了。") + (_desk.Saved ? "" : "（未能保存，现在关闭 VPet 的话，下次打开可能又会接着计时）");
                 Log.Write($"专心计时：停下（专心完 {s.DoneRounds} 轮）");
             }
             else if (kind == "pomodoro")
@@ -104,7 +104,7 @@ namespace LolisChat.Plugin
             return line;
         }
 
-        private string Unsaved => _desk.Saved ? "" : "（没存上，中途关掉 VPet 的话这次就不接着计了）";
+        private string Unsaved => _desk.Saved ? "" : "（未能保存，中途关闭 VPet 的话，这次不会接着计时）";
 
         private void Tick()
         {

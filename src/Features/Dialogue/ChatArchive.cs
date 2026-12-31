@@ -52,7 +52,7 @@ namespace LolisChat.Features.Dialogue
                     var sbJ = new StringBuilder();
                     foreach (var m in g)
                     {
-                        var copy = new Msg { Role = m.Role, Content = m.Content, ToolCalls = m.ToolCalls, ToolCallId = m.ToolCallId, At = m.At, Pic = m.Pic };
+                        var copy = new Msg { Role = m.Role, Content = m.Content, ToolCalls = m.ToolCalls, ToolCallId = m.ToolCallId, At = m.At, Pic = m.Pic, Cuts = m.Cuts };
                         sbJ.Append(JsonSerializer.Serialize(copy, Json)).Append('\n');
                     }
                     bool retry = AppendOnce(Path.Combine(Dir, $"{_prefix}_{g.Key}.jsonl"), sbJ.ToString());
@@ -61,7 +61,7 @@ namespace LolisChat.Features.Dialogue
                     foreach (var line in ChatLog.Visible(g, int.MaxValue))
                     {
                         string t = line.At == DateTime.MinValue ? "" : line.At.ToString("MM-dd HH:mm", CultureInfo.InvariantCulture) + " ";
-                        string who = line.IsNote ? "（" : line.IsUser ? "主人：" : line.IsMonologue ? Who.Name + "（嘀咕）：" : Who.Name + "：";
+                        string who = line.IsNote ? "（" : line.IsUser ? "你：" : line.IsMonologue ? Who.Name + "（自言自语）：" : Who.Name + "：";
                         sbT.Append(t).Append(who).Append(line.Text.Replace("\r", "").Replace("\n", "\n    ")).Append(line.IsNote ? "）" : line.Pic != null ? "［表情图：" + line.Pic + "］" : "").Append('\n');
                     }
                     if (sbT.Length > 0)

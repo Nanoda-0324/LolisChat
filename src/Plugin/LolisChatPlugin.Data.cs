@@ -113,21 +113,21 @@ namespace LolisChat.Plugin
         /// <summary>
         /// 工作区：要他自己往里放、或者自己去翻的文件——书架、画画的参考图和仓库、截图、发言蒸馏本、存档保护的快照。
         /// 放在数据目录的 workspace\（更新、重装 mod 时 mod 文件夹会被整个换掉，放那里会丢；从创意工坊装的 mod 也不在 VPet\mod 下面）。
-        /// 早先的版本放在 VPet\mod\LolisChat\workspace：那里已经有了就接着用，不搬他的东西。
+        /// 早先的版本放在 VPet\mod\LolisChat\workspace：东西只在那里的接着用，不搬他的东西；两边都有就用数据目录的。
         /// </summary>
         internal static string WorkspaceDir()
         {
             string old = Path.Combine(VPetRoot(), "mod", "LolisChat", "workspace");
-            string d = !DataDirRedirected && Directory.Exists(old) ? old : Layout.WorkspaceDir;   // 测试用的数据目录：工作区也用新的
+            string d = DataDirRedirected ? Layout.WorkspaceDir : LolisChat.Kernel.Storage.DataLayout.PickWorkspace(old, Layout.WorkspaceDir);   // 测试用的数据目录：工作区也用新的
             try { Directory.CreateDirectory(d); } catch { }
             return d;
         }
 
-        /// <summary>她的画放哪：设置「学画画 · 画存在哪」，空 = 数据目录的 作品\画。画画、回忆册、晨间小报、熟练度、设置页都走这里。
+        /// <summary>她的画放哪：设置「学画画 · 画作保存位置」，空 = 数据目录的 作品\画。画画、回忆册、晨间小报、熟练度、设置页都走这里。
         /// 12-26 以前默认放桌面的「萝莉斯的画」，那里还有的话一起读，不替他搬（设置里有个按钮）。</summary>
         internal static OutputFolders Paintings(PaintConfig c) => OutputFolders.Of(c?.OutputDir, DataDir, OutputFolders.Paintings, OnDesktop("萝莉斯的画"));
 
-        /// <summary>研究笔记放哪：设置「研究 · 笔记存在哪」，空 = 数据目录的 作品\笔记（以前在桌面的「萝莉斯的笔记」）。</summary>
+        /// <summary>研究笔记放哪：设置「研究 · 笔记保存位置」，空 = 数据目录的 作品\笔记（以前在桌面的「萝莉斯的笔记」）。</summary>
         internal static OutputFolders Notes(OutputsConfig c) => OutputFolders.Of(c?.OutputDir, DataDir, OutputFolders.Notes, OnDesktop("萝莉斯的笔记"));
 
         /// <summary>游记放哪：研究笔记文件夹里的「游记」（研究笔记只认文件夹里直接放着的，不会把游记算进去）。</summary>

@@ -45,10 +45,10 @@ namespace LolisChat.Features.Memory
     }
 
     /// <summary>每层的预算（字 / 条）。超了只记日志、按优先级截，不会让 system 无限长。</summary>
-    [SettingsSection("memory", "记忆与记录", "三层记忆", Summary = "核心记忆一直带着，常用的带摘要，档案要用时再翻。", Order = 1)]
+    [SettingsSection("memory", "记忆与记录", "三层记忆", Summary = "核心记忆始终附带，常用记忆只带摘要，档案需要时再查阅。", Order = 1)]
     public sealed class MemoryBudget
     {
-        [Setting("核心层最多", Unit = "字", Hint = "核心记忆每句话都带着，越多越贵", Min = 200, Max = 20000, Level = SettingLevel.Tune)]
+        [Setting("核心层最多", Unit = "字", Hint = "每句话都会附带核心记忆，字数越多费用越高", Min = 200, Max = 20000, Level = SettingLevel.Tune)]
         public int CoreChars { get; set; } = 2000;
         [Setting("常用层最多", Unit = "条", Hint = "只带摘要，她想看时再翻全文", Min = 5, Max = 500, Level = SettingLevel.Tune)]
         public int CommonItems { get; set; } = 50;
@@ -78,8 +78,8 @@ namespace LolisChat.Features.Memory
                 return list;
             });
             if (r.State is ReadState.Unavailable or ReadState.Damaged) Log.Write("记忆失败：memory.json 读取失败");
-            if (r.State == ReadState.Unavailable) throw new IOException("memory.json 暂时读不到：" + r.Error);
-            if (r.State == ReadState.Damaged) throw new JsonException("memory.json 坏了、备份也用不了（坏的已另存一份）：" + r.Error);
+            if (r.State == ReadState.Unavailable) throw new IOException("memory.json 暂时无法读取：" + r.Error);
+            if (r.State == ReadState.Damaged) throw new JsonException("memory.json 已损坏，备份也无法使用（损坏的文件已另存一份）：" + r.Error);
             if (r.State == ReadState.FromBackup) Log.Write("记忆失败：memory.json 坏了，改用上一版备份（.bak）：" + r.Error);
             _unread = false;
             if (r.Value == null) return;
@@ -118,7 +118,7 @@ namespace LolisChat.Features.Memory
         public void Save()
         {
             if (_path == null) return;
-            if (_unread) throw new IOException("记忆文件这次没读出来，先不存（存了会盖掉原来的）。重启 VPet 再试");
+            if (_unread) throw new IOException("这次没能读取记忆文件，暂不保存（保存会覆盖原来的内容）。请重启 VPet 后再试");
             lock (_lock)
             {
                 try

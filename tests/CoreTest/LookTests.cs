@@ -52,6 +52,6 @@ internal static partial class Program
         // ---- 看不了就先说 ----
         string? Why(bool enabled = true, string key = "k", string endpoint = "") => new SeeImageTool(new HttpClient(), () => new LolisConfig { ApiKey = key, ApiBaseUrl = "https://a.com/v1", Model = "m" },
             () => new VisionConfig { Enabled = enabled, Endpoint = endpoint }, () => Path.GetTempPath()).WhyNot();
-        Check(Why() == null && Why(enabled: false)!.Contains("关掉") && Why(key: "")!.Contains("密钥") && Why(endpoint: "b.com")!.Contains("单独填密钥"), "看不看得了，不用等他框完才知道");
+        Check(Why() == null && Why(enabled: false)!.Contains("已关闭") && Why(key: "")!.Contains("密钥") && Why(endpoint: "b.com")!.Contains("单独填写密钥"), "看不看得了，不用等他框完才知道");
     }
 }

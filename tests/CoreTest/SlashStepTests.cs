@@ -35,7 +35,7 @@ internal static partial class Program
         Check(cfg.Check(Cmd("/a /A", (SlashActions.Say, "嗯"))).errors.Any(e => e.Contains("重复")), "自己的名字重复（不分大小写）");
         Check(cfg.Check(Cmd("/x")).errors.Any(e => e.Contains("至少要做一件事")), "一步都没有");
         Check(cfg.Check(Cmd("/x", Enumerable.Repeat((SlashActions.Wait, "1"), 9).ToArray())).errors.Any(e => e.Contains("最多")), "步数有上限");
-        Check(cfg.Check(Cmd("/x", ("跳舞", null))).errors.Any(e => e.Contains("不认识")), "不认识的动作");
+        Check(cfg.Check(Cmd("/x", ("跳舞", null))).errors.Any(e => e.Contains("没有「跳舞」")), "不认识的动作");
         Check(cfg.Check(Cmd("/x", (SlashActions.Say, ""))).errors.Any(e => e.Contains("要写那句话")), "要参数的动作没写：" + string.Join("；", cfg.Check(Cmd("/x", (SlashActions.Say, ""))).errors));
         Check(cfg.Check(Cmd("/x", (SlashActions.Wait, "99"))).errors.Count > 0 && cfg.Check(Cmd("/x", (SlashActions.Wait, "5秒"))).errors.Count == 0, "等几秒：1~30，带「秒」也认");
         Check(cfg.Check(Cmd("/x", (SlashActions.Hush, "abc"))).errors.Count > 0 && cfg.Check(Cmd("/x", (SlashActions.Hush, "30分钟"))).errors.Count == 0 && cfg.Check(Cmd("/x", (SlashActions.Hush, null))).errors.Count == 0, "安静：分钟数 / 今晚 / 恢复，不写 = 60 分钟");

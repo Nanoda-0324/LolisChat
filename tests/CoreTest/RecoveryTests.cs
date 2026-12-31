@@ -58,7 +58,7 @@ internal static partial class Program
             using (Hold(path, FileShare.None))
             {
                 try { store.ReplaceAll(new JsonObject()); }
-                catch (IOException ex) { copyStopped = ex.Message.Contains("没能留底"); }
+                catch (IOException ex) { copyStopped = ex.Message.Contains("未能备份"); }
             }
             Check(copyStopped && File.ReadAllText(path) == "{broken" && File.ReadAllText(keep) == "上一次",
                 "03 留底复制失败时原件和已有留底均不改变");

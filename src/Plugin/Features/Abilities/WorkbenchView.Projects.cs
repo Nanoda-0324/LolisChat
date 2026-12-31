@@ -50,7 +50,7 @@ namespace LolisChat.Plugin
             var add = ChatLook.Button("＋ 新项目", secondary: true);
             add.Margin = new Thickness(10, 8, 10, 12);
             add.HorizontalAlignment = HorizontalAlignment.Stretch;
-            add.ToolTip = "选一个文件夹，她就在里面干活";
+            add.ToolTip = "选一个文件夹，她会在里面做任务";
             add.Click += (_, __) => AddProject();
             _projects.SelectionChanged += (_, __) =>
             {
@@ -116,7 +116,7 @@ namespace LolisChat.Plugin
                 string to = Ask("改名", "项目名：", p.Name);
                 if (to == null) return;
                 string from = p.Name;
-                if (!_host.Projects.Rename(from, to)) { MessageBox.Show(Host, "名字空着或者重名了。", "改名"); return; }
+                if (!_host.Projects.Rename(from, to)) { MessageBox.Show(Host, "名字没有填，或者和别的项目重复了。", "改名"); return; }
                 if (!_host.SaveProjects()) { _host.Projects.Rename(p.Name, from); NotSaved("改名"); }
                 FillProjects();
             });
@@ -125,7 +125,7 @@ namespace LolisChat.Plugin
                 Item("从列表移除（不删文件）", () =>
                 {
                     if (_host.WorkBusy) return;
-                    if (MessageBox.Show(Host, $"把「{p.Name}」从列表拿掉？文件夹和记录文件都不删。", "移除", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+                    if (MessageBox.Show(Host, $"要把「{p.Name}」从列表里移除吗？文件夹和记录文件都会保留。", "移除", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
                     // 正开着它：先切到别的（记录存不上就切不走，也就不移除），再从列表拿掉
                     bool wasCurrent = _host.Projects.Current == p.Name;
                     if (wasCurrent && !_host.SwitchProject(_host.Projects.Items.First(i => i != p).Name)) { FillProjects(); NotSaved("移除"); return; }
@@ -139,16 +139,16 @@ namespace LolisChat.Plugin
         }
 
         /// <summary>项目列表存不进盘：界面已经改回去了，说清楚。</summary>
-        private void NotSaved(string what) => MessageBox.Show(Host, $"没能{what}：项目列表存不进去（文件被占用，或者磁盘满了）。已经改回原样，过一会儿再试。", what);
+        private void NotSaved(string what) => MessageBox.Show(Host, $"没能{what}：项目列表无法保存（文件被占用，或者磁盘已满）。已经恢复原样，请过一会儿再试。", what);
 
         private void AddProject()
         {
             if (_host.WorkBusy) return;
-            using var dlg = new System.Windows.Forms.FolderBrowserDialog { Description = "选一个文件夹当项目", UseDescriptionForTitle = true, SelectedPath = _host.WorkbenchDir() };
+            using var dlg = new System.Windows.Forms.FolderBrowserDialog { Description = "选择一个文件夹作为项目", UseDescriptionForTitle = true, SelectedPath = _host.WorkbenchDir() };
             if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK || string.IsNullOrWhiteSpace(dlg.SelectedPath)) return;
             var existing = _host.Projects.Items.FirstOrDefault(i => string.Equals((i.Dir ?? "").TrimEnd('\\'), dlg.SelectedPath.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase));
             var p = existing ?? _host.Projects.Add(dlg.SelectedPath, rel => File.Exists(LolisChatPlugin.DataFile(rel)));
-            if (!_host.SaveProjects() && existing == null) { _host.Projects.Items.Remove(p); FillProjects(); NotSaved("加上项目"); return; }
+            if (!_host.SaveProjects() && existing == null) { _host.Projects.Items.Remove(p); FillProjects(); NotSaved("添加项目"); return; }
             SwitchTo(p.Name);
             FillProjects();
         }
@@ -157,7 +157,7 @@ namespace LolisChat.Plugin
         private void ChangeFolder(WorkProject p)
         {
             if (_host.WorkBusy) return;
-            using var dlg = new System.Windows.Forms.FolderBrowserDialog { Description = $"「{p.Name}」现在在哪个文件夹", UseDescriptionForTitle = true, SelectedPath = p.Dir };
+            using var dlg = new System.Windows.Forms.FolderBrowserDialog { Description = $"请选择「{p.Name}」现在所在的文件夹", UseDescriptionForTitle = true, SelectedPath = p.Dir };
             if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK || string.IsNullOrWhiteSpace(dlg.SelectedPath)) return;
             string was = p.Dir;
             p.Dir = dlg.SelectedPath;
@@ -169,7 +169,7 @@ namespace LolisChat.Plugin
 
         private void SwitchTo(string name)
         {
-            if (_host.WorkBusy) { FillProjects(); AddNote("（正在干活，干完再切项目）", Brushes.Gray); return; }
+            if (_host.WorkBusy) { FillProjects(); AddNote("（正在做任务，请等做完再切换项目）", Brushes.Gray); return; }
             if (!_host.SwitchProject(name)) { FillProjects(); return; }
             Rerender();
         }
@@ -196,20 +196,20 @@ namespace LolisChat.Plugin
         private void ClearHistory(WorkProject p)
         {
             if (_host.WorkBusy) return;
-            if (MessageBox.Show(Host, $"把「{p.Name}」的工作记录存档、开一段干净的？\n（旧记录存在数据目录，文件名带时间）", "清空记录", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(Host, $"要把「{p.Name}」的工作记录存档，然后重新开始记录吗？\n（旧记录保存在数据目录，文件名带有时间）", "清空记录", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
             string opened = _host.Projects.Current;
             try
             {
-                if (_host.Projects.Current != p.Name && !_host.SwitchProject(p.Name)) throw new IOException($"没切到「{p.Name}」，先不清");
+                if (_host.Projects.Current != p.Name && !_host.SwitchProject(p.Name)) throw new IOException($"没能切换到「{p.Name}」，没有清空");
                 // 按数据目录的布局找真正的文件（2.0 起默认那段在 chats 里）；有旧记录时先存档成功再清，存档失败就不清
                 string path = LolisChatPlugin.DataFile(p.History);
                 // 清之前核对：打开着的确实是要清的那一份（不然存档的是 B、清掉的是 A）
                 if (!string.Equals(Path.GetFullPath(_host.WorkHistory.Path ?? ""), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase))
-                    throw new IOException($"打开着的记录不是「{p.Name}」的，先不清");
+                    throw new IOException($"当前打开的记录不是「{p.Name}」的，没有清空");
                 _host.WorkHistory.Save();
                 if (_host.WorkHistory.Messages.Count > 0)
                 {
-                    if (!File.Exists(path)) throw new FileNotFoundException("没找到要存档的记录文件，先不清", path);
+                    if (!File.Exists(path)) throw new FileNotFoundException("找不到要存档的记录文件，没有清空", path);
                     File.Copy(path, Path.ChangeExtension(path, null) + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".json");
                 }
                 var before = _host.WorkHistory.Messages;
@@ -219,7 +219,7 @@ namespace LolisChat.Plugin
                 Consent.End();
                 FillProjects();
                 Rerender();
-                AddNote("（新的一段，之前的记录已存档）", Brushes.Gray);
+                AddNote("（已重新开始，之前的记录已存档）", Brushes.Gray);
                 Log.Write($"工作台：清空「{p.Name}」的记录（已存档）");
             }
             catch (Exception ex)

@@ -8,6 +8,7 @@ using LolisChat.Core;
 using LolisChat.Features.Abilities;
 using LolisChat.Features.Bond;
 using LolisChat.Features.Companion;
+using LolisChat.Features.Dialogue;
 using LolisChat.Features.Expression;
 using LolisChat.Features.Life;
 using LolisChat.Features.Memory;
@@ -58,6 +59,7 @@ namespace LolisChat.Plugin
         public Setting<LolisChat.Features.Senses.WeatherConfig> Weather { get; }
         public Setting<LolisChat.Features.Companion.FocusConfig> Focus { get; }
         public Setting<LolisChat.Features.Companion.BodyConfig> Body { get; }
+        public Setting<TalkConfig> Merge { get; }
         public Setting<ErrandConfig> Errand { get; }
         public Setting<LolisChat.Features.Companion.CodemateConfig> Codemate { get; }
         public Setting<PlayConfig> Play { get; }
@@ -114,6 +116,7 @@ namespace LolisChat.Plugin
             Weather = new Setting<LolisChat.Features.Senses.WeatherConfig>(store, store.Section<LolisChat.Features.Senses.WeatherConfig>(), null);
             Focus = new Setting<LolisChat.Features.Companion.FocusConfig>(store, store.Section<LolisChat.Features.Companion.FocusConfig>(), null);
             Body = new Setting<LolisChat.Features.Companion.BodyConfig>(store, store.Section<LolisChat.Features.Companion.BodyConfig>(), LolisChat.Features.Companion.BodyConfig.Normalize);
+            Merge = new Setting<TalkConfig>(store, store.Section<TalkConfig>(), null);
             Errand = new Setting<ErrandConfig>(store, store.Section<ErrandConfig>(), ErrandConfig.Normalize);
             Codemate = new Setting<LolisChat.Features.Companion.CodemateConfig>(store, store.Section<LolisChat.Features.Companion.CodemateConfig>(), LolisChat.Features.Companion.CodemateConfig.Normalize);
             Play = new Setting<PlayConfig>(store, store.Section<PlayConfig>(), null);
@@ -163,7 +166,13 @@ namespace LolisChat.Plugin
                 // 文件坏了：手上的是备份，不趁这时把它重写了。旧键还在，等文件好了再搬
                 if (!Store.Sure) { Log.Write("设置：settings.json 读不懂，安静时段等下次启动再挪"); return; }
                 var parts = new List<(string, IReadOnlyDictionary<string, JsonNode>)> { (from, keys.ToDictionary(k => k, _ => (JsonNode)null)) };
-                int Hour(string key, int usual) => int.TryParse(Old(key)?.ToString(), out int h) ? (h % 24 + 24) % 24 : usual;
+                // 照以前读这三项的办法认：时刻先夹在 0 到 23 再取整，写成字符串的也认；开关也认数字和「False」
+                int Hour(string key, int usual) => double.TryParse(Old(key)?.ToString(), System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out double h) && double.IsFinite(h)
+                    ? (int)Math.Round(Math.Clamp(h, 0, 23)) : usual;
+                var enabled = Old("quietEnabled");
+                bool on = enabled?.GetValueKind() == JsonValueKind.Number ? enabled.GetValue<double>() != 0
+                    : !bool.TryParse(enabled?.ToString(), out bool flag) || flag;
                 int start = Hour("quietFrom", 23), end = Hour("quietTo", 8);
                 var hours = Store.ReadSection(to).Deserialize<HoursSettings>(KernelJson.Settings) ?? new HoursSettings();
                 HoursSettings.Normalize(hours);
@@ -172,7 +181,7 @@ namespace LolisChat.Plugin
                 bool moved = Usual();
                 if (moved)
                 {
-                    quiet.Enabled = Old("quietEnabled")?.ToString() != "false" && start != end;   // 起止一样：以前就等于没开
+                    quiet.Enabled = on && start != end;   // 起止一样：以前就等于没开
                     if (start != end) quiet.Spans = new List<HourSpan> { new HourSpan { Days = HourDays.Daily, From = HourSpan.Word(start * 60), To = HourSpan.Word(end * 60) } };
                     moved = !Usual();   // 和预设一样就不用写
                 }

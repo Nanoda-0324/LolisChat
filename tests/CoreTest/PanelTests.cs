@@ -139,7 +139,7 @@ internal static partial class Program
             Q("14:00", "note.down", "委托过期 · 去喝杯水"),
         });
         Check(quests.Count == 3 && quests[0].Done && quests[0].Title == "投喂：零食" && quests[0].Detail == "今日委托", "委托详情：按先后；完成的写种类（不写进度）；聊天小标签不重复算");
-        Check(!quests[2].Done && quests[2].Detail == "随口一句 · 做到 8/16" && quests[1].Detail == null && quests[1].Title == "去喝杯水", "错过的写做到哪；早先没记种类的只有名字");
+        Check(!quests[2].Done && quests[2].Detail == "随口一句 · 进度 8/16" && quests[1].Detail == null && quests[1].Title == "去喝杯水", "错过的写做到哪；早先没记种类的只有名字");
         try { Directory.Delete(dir, true); } catch { }
     }
 }

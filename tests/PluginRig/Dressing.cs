@@ -91,7 +91,7 @@ internal static partial class Program
             await Ui(() => Main().Close());
 
             await Ui(() => Inside(Card()).OfType<Button>().Where(b => b.Content as string == "换上").Last().RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)));
-            Ok(await Soon(() => Back() == cream) && Saved().Contains("\"cream\"") && await Ui(() => Inside(Card()).OfType<Button>().Any(b => b.Content as string == "换上了")), "点「换上」：VPet 的气泡变成奶油色", (await Ui(Back)).ToString());
+            Ok(await Soon(() => Back() == cream) && Saved().Contains("\"cream\"") && await Ui(() => Inside(Card()).OfType<Button>().Any(b => b.Content as string == "已换上")), "点「换上」：VPet 的气泡变成奶油色", (await Ui(Back)).ToString());
             Ok(await Ui(() => Inside(Body()).OfType<Image>().Count(i => !i.IsHitTestVisible)) == 1, "角上一枚小图案，不挡鼠标");
             const string Line = "换了个新样子，好不好看呀？你倒是说句话嘛。";
             async Task Speak() { await Ui(() => { _main.MsgBar.Show("萝莉小测", Line); ((MessageBar)_main.MsgBar).Opacity = 1; }); await Soon(() => ((MessageBar)_main.MsgBar).TText.Text == Line, 12); }
@@ -162,7 +162,7 @@ internal static partial class Program
                 return string.Join("｜", Inside(card).OfType<FrameworkElement>().Select(e => e is TextBlock t ? t.Text.Trim() : e is Button { Content: string s } ? s : "").Where(t => t.Length > 0));
             });
             bool Says(string name, string state) => System.Text.RegularExpressions.Regex.IsMatch(album, name + "｜[^｜]*｜" + state);
-            Ok(Says("奶油", "用着") && Says("爱心配星星", "用着") && Says("猫窝", "还差 3 枚贴纸") && Says("月夜", "还差 48 枚贴纸"), "回忆册「装扮」：用着的、还差几枚", album);
+            Ok(Says("奶油", "使用中") && Says("爱心配星星", "使用中") && Says("猫窝", "还差 3 枚贴纸") && Says("月夜", "还差 48 枚贴纸"), "回忆册「装扮」：使用中的、还差几枚", album);
             await Shot(() => (FrameworkElement)Application.Current.Windows.OfType<Window>().First(w => w.Title == "装扮样子").Content, "装扮_回忆册");
         }
 

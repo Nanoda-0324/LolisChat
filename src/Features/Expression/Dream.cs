@@ -7,7 +7,7 @@ using LolisChat.Kernel.Settings;
 
 namespace LolisChat.Features.Expression
 {
-    [SettingsSection("dream", "她的生活", "梦", Summary = "拿当天的事编个短梦，第二天可能跟你提。每天花一次小请求。", Order = 1.7)]
+    [SettingsSection("dream", "她的生活", "梦", Summary = "根据当天的事编一个短梦，第二天可能会和你提起。每天消耗一次小请求。", Order = 1.7)]
     public sealed class DreamConfig
     {
         [Setting("做梦", Switch = true, Costs = true)]

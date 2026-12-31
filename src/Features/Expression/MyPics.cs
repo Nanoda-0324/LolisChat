@@ -86,8 +86,8 @@ namespace LolisChat.Features.Expression
         private const int NameMost = 12;
 
         /// <summary>文件名里认不回来的字去掉（见 <see cref="ChatPics.GoodName"/>），看不见的、只剩半个的也去掉。</summary>
-        private static string Clean(string name) => Short(string.Concat(name.EnumerateRunes().Where(r => r != Rune.ReplacementChar && Rune.GetUnicodeCategory(r) is not (UnicodeCategory.Control or UnicodeCategory.Format)
-            && !(r.IsBmp && ChatPics.BadInName.Contains((char)r.Value)))).Trim(), NameMost);
+        private static string Clean(string name) => Short(Txt.OneLine(string.Concat(name.EnumerateRunes().Where(r => r != Rune.ReplacementChar && Rune.GetUnicodeCategory(r) is not (UnicodeCategory.Control or UnicodeCategory.Format)
+            && !(r.IsBmp && ChatPics.BadInName.Contains((char)r.Value))))), NameMost);
 
         private static string Short(string text, int most)
         {

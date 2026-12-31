@@ -38,7 +38,7 @@ internal static partial class Program
         Check(!table.Changes(Thrifty, store.Section).Any(c => c.Label == "她的画"), "…用仓库里的不花钱，也不动");
         store.Section<PaintConfig>().Update(c => c.Source = PaintSource.Model);
         var list = table.Changes(Thrifty, store.Section);
-        Check(list.Select(c => c.Label).SequenceEqual(new[] { "预算档位", "黏人程度", "委托频率", "自理程度", "问她想干什么的比例", "她的画", "你点名就画" }), "省钱：预算、黏人、委托、自理、三样会花钱的（研究本来就关着，不列）：" + List(list));
+        Check(list.Select(c => c.Label).SequenceEqual(new[] { "预算档位", "黏人程度", "委托频率", "自理程度", "选活动时问她的比例", "她的画", "你点名就画" }), "省钱：预算、黏人、委托、自理、三样会花钱的（研究本来就关着，不列）：" + List(list));
         Check(list.Single(c => c.Label == "黏人程度") is { From: "平常", To: "有点独立" } && list.Single(c => c.Label == "委托频率") is { From: "适中", To: "少" }
             && list.Single(c => c.Label == "预算档位") is { From: "平衡", To: "省钱" }, "档位写档名，不写一串数");
         Check(!list.Any(c => c.Label.Contains("嘀咕")), "省钱不降嘀咕：降了搭话变多，反而更贵");

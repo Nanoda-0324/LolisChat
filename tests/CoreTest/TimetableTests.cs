@@ -44,7 +44,7 @@ internal static partial class Program
         Check(Text(Timetable.Of(p, fri)) == "25 09:00 跳绳、25 15:00 喝水、25 15:00 随手画画" && Timetable.Of(p, fri.AddDays(1)).Count == 4, "这天不做的不列；单独加的那件顶掉同一个钟点的；别的日子照旧", Text(Timetable.Of(p, fri)));
         Check(Timetable.Skipped(p, fri).Single().Do == "翻资料" && Timetable.Skipped(p, fri.AddDays(1)).Count == 0, "…不做的还列得出来，能恢复");
         Timetable.Mark(p, Timetable.Of(p, fri)[0], RowState.Past, null, fri);
-        Check(Timetable.StateText(Timetable.Of(p, fri)[0], fri.AddHours(11)) == "排上时已经过点了" && Timetable.Fragment(p, fri) == "今天给你排好的：15:00 随手画画；今天到点你要提醒他的：15:00 「喝水」" && Timetable.Fragment(p, fri, acts: false) == "今天到点你要提醒他的：15:00 「喝水」", "排上时已经过点的不跟她说；VPet 的日程表开着时只说提醒", Timetable.Fragment(p, fri) ?? "");
+        Check(Timetable.StateText(Timetable.Of(p, fri)[0], fri.AddHours(11)) == "安排时已经过了时间" && Timetable.Fragment(p, fri) == "今天给你排好的：15:00 随手画画；今天到点你要提醒他的：15:00 「喝水」" && Timetable.Fragment(p, fri, acts: false) == "今天到点你要提醒他的：15:00 「喝水」", "排上时已经过点的不跟她说；VPet 的日程表开着时只说提醒", Timetable.Fragment(p, fri) ?? "");
         var full = new TimetableState { Plans = { new TimetablePlan { Id = 1, Items = Enumerable.Range(8, 12).Select(h => Do($"{h:00}:00", "活" + h)).ToList() } }, Days = { new TimetableDay { Date = "2026-12-25", Plan = 1 } } };
         foreach (var x in Timetable.Of(full, fri).Take(5)) Timetable.Mark(full, x, RowState.Done, null, fri);
         Check(Timetable.Fragment(full, fri) == "今天给你排好的：11:00 活11（做完了）、12:00 活12（做完了）、13:00 活13、14:00 活14、15:00 活15、16:00 活16（一共 12 条）", "排得很满：只列眼前几条，写明一共几条", Timetable.Fragment(full, fri) ?? "");
@@ -55,9 +55,9 @@ internal static partial class Program
         Timetable.Mark(t, three[0], RowState.Doing, null, fri);
         Check(!Timetable.Ended(t, "翻资料", true) && Timetable.Ended(t, "随手画画", true) && Timetable.Of(t, fri)[0].State == RowState.Done, "做到时间收工：做完了；别的活不算");
         Timetable.Mark(t, three[1], RowState.Doing, null, fri);
-        Check(Timetable.Ended(t, "翻资料", false) && Timetable.StateText(Timetable.Of(t, fri)[1], fri) == "错过了：做到一半停了", "做到一半停了：说清楚");
+        Check(Timetable.Ended(t, "翻资料", false) && Timetable.StateText(Timetable.Of(t, fri)[1], fri) == "错过了：中途停止了", "做到一半停了：说清楚");
         Timetable.Mark(t, three[2], RowState.Doing, null, fri);
-        Check(!Timetable.Restarted(t, "玩水") && Timetable.Restarted(t, null) && Timetable.Of(t, fri)[2] is { State: RowState.Missed, Why: "VPet 关了，没做完" }, "重启后手上不是它了：不会一直挂着「在做」，也不重做");
+        Check(!Timetable.Restarted(t, "玩水") && Timetable.Restarted(t, null) && Timetable.Of(t, fri)[2] is { State: RowState.Missed, Why: "VPet 关闭了，没有做完" }, "重启后手上不是它了：不会一直挂着「在做」，也不重做");
         Check(Timetable.Pending(t, fri.AddHours(23.9)).Count == 0, "…有结果的不再开");
         var items = t.Plans[0].Items;
         Check(Timetable.Crowded(items, Do("15:00", "长活"), 400, 45)?.Do == "翻资料" && Timetable.Crowded(items, Do("15:00", "长活"), 300, 45) == null, "挨得太近：做完时后面那条已经等过头了才提醒");
@@ -118,7 +118,7 @@ internal static partial class Program
         var work = b.New(now).plan!;
         var place = TimetablePlace.In(work.Id);
         Check(work.Name == "日程 1" && b.Put(place, Do("15：00", "随手画画"), now) == null && work.Items[0].At == "15:00" && b.Put(place, Say("9:05", " 开工\n啦 ", false), now) == null && work.Items[1] is { At: "09:05", Say: "开工 啦" }, "新建一套、加两条：钟点、那句话都收拾整齐");
-        Check(b.Put(place, Do("25:00", "跳绳"), now)!.Contains("钟点") && b.Put(place, Do("15:00", "跳绳"), now)!.Contains("已经排了「随手画画」") && b.Put(place, Do("15:00", "随手画画"), now) == "这一条已经有了"
+        Check(b.Put(place, Do("25:00", "跳绳"), now)!.Contains("时间写成") && b.Put(place, Do("15:00", "跳绳"), now)!.Contains("已经排了「随手画画」") && b.Put(place, Do("15:00", "随手画画"), now) == "这一条已经有了"
             && b.Put(place, Say("15:00", "", false), now)!.Contains("要她说什么") && b.Put(place, Say("15:00", new string('长', 101), false), now)!.Contains("100") && b.Put(place, Say("15:00", "喝水", false), now) == null, "加不了的都说为什么；同一个钟点可以再放一条提醒");
         Check(b.Put(place, Say("15:00", "喝水", true), now, Say("15:00", "喝水", false)) == null && work.Items.Single(i => i.Say == "喝水").Hers
             && b.Put(place, Say("15:30", "喝水", true), now, Say("15:00", "喝水", false)) == null && work.Items.Single(i => i.Say == "喝水").At == "15:30" && work.Items.Count == 3, "改一条：换掉原来的");
@@ -132,13 +132,13 @@ internal static partial class Program
         Check(b.Rename(rest.Id, "日程 1", now)!.Contains("已经有") && b.Rename(rest.Id, "  ", now) != null && b.Rename(rest.Id, new string('长', 13), now) != null && b.Rename(rest.Id, " 休息 ", now) == null && rest.Name == "休息", "改名：不能空、不能重、不能太长");
         var some = new[] { fri, mon, fri.AddDays(1), D("2027-02-01") };
         Check(TimetableBook.Taken(s, rest.Id, some) == 2 && b.Apply(rest.Id, some, now, onlyEmpty: true) == 1 && Used(rest.Id) == 1 && b.Undo(now) == null && Used(rest.Id) == 0, "只填空着的：排了别的不动");
-        Check(b.Apply(rest.Id, some, now) == 3 && b.Undoable == "「休息」套到了 3 天，换掉了 2 天原来的", "换成另一套：一个月以外的不管，说清换掉了几天", b.Undoable ?? "没有");
+        Check(b.Apply(rest.Id, some, now) == 3 && b.Undoable == "「休息」套用到了 3 天，替换了 2 天原来的安排", "换成另一套：一个月以外的不管，说清换掉了几天", b.Undoable ?? "没有");
         Check(b.Undo(now) == null && Timetable.PlanOf(s, mon)?.Id == work.Id && Timetable.PlanOf(s, fri.AddDays(1)) == null && Used(rest.Id) == 0, "撤销：回到刚才");
-        Check(b.Undoable == "「日程 1 2」改叫「休息」" && b.Undo(now) == null && s.Plans[1].Name == "日程 1 2" && b.Undo(now) == null && s.Plans.Count == 1 && b.Undoable == "「日程 1」套到了 22 天", "…能接着退", b.Undoable ?? "没有");
+        Check(b.Undoable == "「日程 1 2」改名为「休息」" && b.Undo(now) == null && s.Plans[1].Name == "日程 1 2" && b.Undo(now) == null && s.Plans.Count == 1 && b.Undoable == "「日程 1」套用到了 22 天", "…能接着退", b.Undoable ?? "没有");
         work = s.Plans[0];
-        Check(b.Apply(work.Id, new[] { mon }, now) == 0 && b.Undoable == "「日程 1」套到了 22 天", "本来就是这套的：不动，也不算一步");
+        Check(b.Apply(work.Id, new[] { mon }, now) == 0 && b.Undoable == "「日程 1」套用到了 22 天", "本来就是这套的：不动，也不算一步");
         var two = b.New(now).plan!;
-        Check(b.Paint(two.Id, new[] { fri.AddDays(1), mon }, new[] { mon.AddDays(1) }, now) == 3 && b.Undoable == "「日程 2」套到了 2 天，换掉了 1 天原来的，1 天不排了" && Timetable.PlanOf(s, mon.AddDays(1)) == null && Used(work.Id) == 20, "月历上点好的一批：算一次改动", b.Undoable ?? "没有");
+        Check(b.Paint(two.Id, new[] { fri.AddDays(1), mon }, new[] { mon.AddDays(1) }, now) == 3 && b.Undoable == "「日程 2」套用到了 2 天，替换了 1 天原来的安排，清空了 1 天的安排" && Timetable.PlanOf(s, mon.AddDays(1)) == null && Used(work.Id) == 20, "月历上点好的一批：算一次改动", b.Undoable ?? "没有");
         b.Undo(now);
 
         // 只有这天
@@ -149,9 +149,9 @@ internal static partial class Program
         var tue = mon.AddDays(1);
         Check(b.Put(TimetablePlace.On(tue), Do("16:00", "随手画画"), now, Do("15:00", "随手画画")) == null && string.Join("、", Timetable.Of(s, tue).Select(x => x.Item.Row)) == "09:05 说：开工 啦、16:00 随手画画" && work.Items.Count == 2, "那套里的一条，只改这天：那套不动", string.Join("、", Timetable.Of(s, tue).Select(x => x.Item.Row)));
         Check(b.Skip(tue, Say("09:05", "开工 啦", false), true, now) == null && Timetable.Of(s, tue).Count == 1 && b.Skip(tue, Say("09:05", "开工 啦", false), false, now) == null && Timetable.Of(s, tue).Count == 2 && b.Skip(tue, Do("1:00", "没有的"), true, now) != null, "这天不做，又恢复");
-        Check(b.Drop(work.Id, now) == null && s.Days.Count == 2 && Timetable.Of(s, mon).Single().Item.Do == "跳绳" && b.Undoable == "删了「日程 1」" && b.Undo(now) == null && Used(work.Id) == 22, "删掉用着的一套：那些天空着，单独加的还在；能撤销", b.Undoable ?? "没有");
+        Check(b.Drop(work.Id, now) == null && s.Days.Count == 2 && Timetable.Of(s, mon).Single().Item.Do == "跳绳" && b.Undoable == "删除了「日程 1」" && b.Undo(now) == null && Used(work.Id) == 22, "删掉用着的一套：那些天空着，单独加的还在；能撤销", b.Undoable ?? "没有");
         work = s.Plans[0];
-        Check(b.Apply(0, new[] { mon }, now) == 1 && b.Undoable == "1 天不排了" && Timetable.Of(s, mon).Count == 1 && b.Remove(own, Do("15:00", "跳绳"), now) == null && Timetable.DayOf(s, mon) == null, "不排了：空的日子不留", b.Undoable ?? "");
+        Check(b.Apply(0, new[] { mon }, now) == 1 && b.Undoable == "清空了 1 天的安排" && Timetable.Of(s, mon).Count == 1 && b.Remove(own, Do("15:00", "跳绳"), now) == null && Timetable.DayOf(s, mon) == null, "不排了：空的日子不留", b.Undoable ?? "");
         b.Tidy(fri.AddDays(40));
         Check(s.Days.All(d => string.CompareOrdinal(d.Date, "2027-01-03") >= 0), "过了很久的日子清掉");
         while (s.Plans.Count < TimetableBook.MaxPlans) b.New(now);

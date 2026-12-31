@@ -120,13 +120,13 @@ namespace LolisChat.Plugin
             FrameworkElement icon = Outfit.Paper.Mark is { } mark ? Wardrobe.Icon(mark, 14) : new Rectangle { Width = 5, Height = 5, Margin = new Thickness(2, 0, 2, 0), RenderTransform = new RotateTransform(45, 2.5, 2.5) }.Follow(Shape.FillProperty, nameof(PanelDress.Accent));
             icon.VerticalAlignment = VerticalAlignment.Center;
             bar.Children.Add(icon);
-            var x = new TextBlock { Text = "×", FontSize = 15, Padding = new Thickness(8, 0, 0, 0), Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center, ToolTip = "收起（看过了）" }.Gray();
+            var x = new TextBlock { Text = "×", FontSize = 15, Padding = new Thickness(8, 0, 0, 0), Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center, ToolTip = "收起（算作已读）" }.Gray();
             x.MouseLeftButtonDown += (_, e) => { e.Handled = true; close(); };
             DockPanel.SetDock(x, Dock.Right);
             bar.Children.Add(x);
             if (waiting > 0)
             {
-                var more = new TextBlock { Text = $"还有 {waiting} 张", FontSize = 11, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = "这张收起后接着弹" }.Gray();
+                var more = new TextBlock { Text = $"还有 {waiting} 张", FontSize = 11, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = "收起这张后会接着显示" }.Gray();
                 DockPanel.SetDock(more, Dock.Right);
                 bar.Children.Add(more);
             }
@@ -137,7 +137,7 @@ namespace LolisChat.Plugin
         /// <summary>回她一句：回车发送，Esc 关掉卡片。</summary>
         private static FrameworkElement Reply(CornerCard card, Action close)
         {
-            var input = new TextBox { Template = SettingsTheme.BareText, FontSize = 13, Foreground = SettingsTheme.Text, Background = Brushes.Transparent, BorderThickness = new Thickness(0), VerticalContentAlignment = VerticalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+            var input = new TextBox { Template = SettingsTheme.BareText, Padding = new Thickness(0), FontSize = 13, Foreground = SettingsTheme.Text, Background = Brushes.Transparent, BorderThickness = new Thickness(0), VerticalContentAlignment = VerticalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
             input.Follow(System.Windows.Controls.Primitives.TextBoxBase.CaretBrushProperty, nameof(PanelDress.Accent));
             // 换了纸、后面又排了一张都会重画：打了一半的字接着在
             input.Text = card.Draft;

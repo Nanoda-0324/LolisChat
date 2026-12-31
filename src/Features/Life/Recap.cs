@@ -17,11 +17,11 @@ namespace LolisChat.Features.Life
         public bool Monthly { get; set; } = true;
         [Setting("年终回顾", Level = SettingLevel.Tune, Costs = true, Hint = "12 月 31 日晚上，错过了元旦后补")]
         public bool Yearly { get; set; } = true;
-        [Setting("她写几句话", Level = SettingLevel.Tune, Costs = true, Hint = "关掉就只有数字，不花钱")]
+        [Setting("她写几句话", Level = SettingLevel.Tune, Costs = true, Hint = "关闭后只有统计数字，不产生费用")]
         public bool Letter { get; set; } = true;
-        [Setting("写好了弹卡片", Level = SettingLevel.Tune)]
+        [Setting("写好后弹出卡片", Level = SettingLevel.Tune, Keywords = "写好了弹卡片")]
         public bool Card { get; set; } = true;
-        [Setting("年终回顾从几点起", Unit = "点", Min = 0, Max = 23, Level = SettingLevel.Tune)]
+        [Setting("年终回顾开始时间", Unit = "点", Min = 0, Max = 23, Level = SettingLevel.Tune, Keywords = "年终回顾从几点起")]
         public int YearEveHour { get; set; } = 18;
     }
 
@@ -264,12 +264,12 @@ namespace LolisChat.Features.Life
         {
             var l = new List<string>();
             if (s.ChatDays > 0)
-                l.Add($"聊天 {s.ChatDays} 天，{you}说了 {s.HisLines} 句，她回了 {s.HerLines} 句" + (s.Initiatives > 0 ? $"，她主动找{you} {s.Initiatives} 次" : ""));
+                l.Add($"聊天 {s.ChatDays} 天，{you}说了 {s.HisLines} 句，她回了 {s.HerLines} 句" + (s.Initiatives > 0 ? $"，她主动和{you}说话 {s.Initiatives} 次" : ""));
             if (s.Activities > 0)
-                l.Add($"干活、学习、玩 {s.Activities} 次" + (s.ActivityHours >= 1 ? $"，共 {Hours(s.ActivityHours)} 小时" : "")
+                l.Add($"工作、学习、玩耍 {s.Activities} 次" + (s.ActivityHours >= 1 ? $"，共 {Hours(s.ActivityHours)} 小时" : "")
                     + (s.TopActivity != null ? $"；最常做「{s.TopActivity}」（{s.TopActivityCount} 次）" : ""));
             else if (s.ActivityHours > 0)
-                l.Add("干活、学习、玩共 " + (s.ActivityHours >= 1 ? $"{Hours(s.ActivityHours)} 小时"
+                l.Add("工作、学习、玩耍共 " + (s.ActivityHours >= 1 ? $"{Hours(s.ActivityHours)} 小时"
                     : s.ActivityHours * 60 < 1 ? "不到 1 分钟" : $"{s.ActivityHours * 60:0} 分钟"));
             if (s.MusicSessions > 0) l.Add($"跟着音乐应援 {s.MusicSessions} 场" + (s.MusicHours >= 1 ? $"，共 {Hours(s.MusicHours)} 小时" : ""));
             var works = new List<string>();

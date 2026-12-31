@@ -186,7 +186,7 @@ namespace LolisChat.Features.Expression
             chosen.AddRange(fit.Where(p => Hits(p, his) && !chosen.Contains(p)).Take(Math.Min(OnTopic, Offer - chosen.Count)).ToList());
             Add(OnFeel, cue.Felt.Contains);
             Add(Offer, _ => true);
-            if (cue.Asked && chosen.Count == 0 && mood is not (PicMood.Low or PicMood.Hurt)) chosen = usable.Where(p => !skip.Contains(p.Name) && p.Days == null).OrderBy(_ => rng.Next()).Take(Offer).ToList();
+            if (cue.Asked && chosen.Count == 0 && mood is not (PicMood.Low or PicMood.Hurt)) chosen = usable.Where(p => !skip.Contains(p.Name) && p.Days == null && Suits(p.Mood, mood)).OrderBy(_ => rng.Next()).Take(Offer).ToList();
             return chosen;
         }
 

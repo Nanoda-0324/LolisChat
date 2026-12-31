@@ -7,13 +7,13 @@ namespace LolisChat.Features.Calendar
     [SettingsSection("days", "我们之间", "特殊日子", Summary = "哪天是什么日子，看主面板的「日历」。", Order = 4)]
     public sealed class SpecialDaysConfig
     {
-        [Setting("过节时来祝贺你", Costs = true, Level = SettingLevel.Tune, Hint = "VPet 里填过生日的，生日也算")]
+        [Setting("过节时来祝贺你", Costs = true, Level = SettingLevel.Tune, Hint = "在 VPet 里填过生日的话，生日当天也会祝贺")]
         public bool Greet { get; set; } = true;
 
         [Setting("节日那天主面板摆上照片", Level = SettingLevel.Tune, Hint = "用你在 VPet 里解锁过的照片")]
         public bool Banner { get; set; } = true;
 
-        [Setting("跨年夜陪你到零点", Costs = true, Level = SettingLevel.Tune, Hint = "12 月 31 日晚上，她不去睡，陪你熬夜")]
+        [Setting("跨年夜陪你到零点", Costs = true, Level = SettingLevel.Tune, Hint = "12 月 31 日晚上，她不睡觉，陪你到零点")]
         public bool NewYear { get; set; } = true;
     }
 }

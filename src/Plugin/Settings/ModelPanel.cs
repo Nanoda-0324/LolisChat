@@ -30,6 +30,7 @@ namespace LolisChat.Plugin
         private string _editing;           // 正在编辑的档案名（改名前的）
         private readonly ComboBox _pick, _model, _currency, _preset;
         private ThinkingSwitch _think;   // 这份档案的思考开关怎么写：跟着档案、预设来，测的时候认出来的
+        private string _thinkOf;         // 「关不掉思考」说的是哪家的哪个模型：表里换了模型就不算数了
         private CancellationTokenSource _probe;
         private object _profileId = new object();   // 改名不换身份，切档案才换
         private string _tested;          // 上次测通的是哪个地址、密钥、模型：保存时不用再测一遍
@@ -261,6 +262,7 @@ namespace LolisChat.Plugin
             _model.Items.Clear();
             _model.Text = p.Model;
             _think = ThinkingSwitch.Of(p);
+            _thinkOf = ModelNow();
             _hit.Text = Num(p.PriceHit); _miss.Text = Num(p.PriceMiss); _out.Text = Num(p.PriceOut);
             _currency.SelectedItem = string.Equals(p.Currency, "USD", StringComparison.OrdinalIgnoreCase) ? "USD" : "CNY";
             _offPeak.Text = Num(p.OffPeakFactor);
@@ -306,6 +308,7 @@ namespace LolisChat.Plugin
             _model.Items.Clear();
             _model.Text = target.Model;
             _think = ThinkingSwitch.Of(target);
+            _thinkOf = ModelNow();
             _hit.Text = Num(target.PriceHit); _miss.Text = Num(target.PriceMiss); _out.Text = Num(target.PriceOut);
             _currency.SelectedItem = string.Equals(target.Currency, "USD", StringComparison.OrdinalIgnoreCase) ? "USD" : "CNY";
             _offPeak.Text = Num(target.OffPeakFactor);
@@ -383,7 +386,7 @@ namespace LolisChat.Plugin
             {
                 Name = _name.Text.Trim(), BaseUrl = _base.Text.Trim().TrimEnd('/'), Model = (_model.Text ?? "").Trim(),
                 ApiKey = KeyForRequest(),
-                ThinkingParam = _think.Param, EffortStyle = _think.Effort, Currency = (_currency.SelectedItem as string) ?? "CNY",
+                ThinkingParam = _think.Param, EffortStyle = _think.Effort, AlwaysThinks = _think.Always && _thinkOf == ModelNow(), Currency = (_currency.SelectedItem as string) ?? "CNY",
             };
             if (_key.Password.Length > 0 && p.ApiKey.Length == 0) { error = "密钥不能全为空格，留空可沿用原密钥"; return null; }
             // 下面几样可能收在「更多」里：填错了先展开，不然他找不到要改哪儿
@@ -504,6 +507,8 @@ namespace LolisChat.Plugin
             _ = Test(_status.Text + "。");
         }
 
+        private string ModelNow() => _base.Text.Trim().TrimEnd('/') + "\n" + (_model.Text ?? "").Trim();
+
         private string Testing() => ModelPresets.PairOf(_base.Text, KeyForRequest()) + "\n" + (_model.Text ?? "").Trim();
 
         /// <param name="saved">刚存完接着测的：「已保存……」那句，留在结果前面。同一套正在测时再点，只等那一次的结果。</param>
@@ -517,7 +522,7 @@ namespace LolisChat.Plugin
             object profile = _profileId;
             string testing = Testing();
             if (_testing != testing || saved.Length > 0) _saved = saved;
-            Status(_saved + "正在测试…", false);
+            Status(_saved + "正在测试…（部分模型约需一分钟）", false);
             if (_testing == testing) return;
             StopProbe();
             _testing = testing;
@@ -535,6 +540,7 @@ namespace LolisChat.Plugin
             {
                 bool onlyThis = FormText() == _loaded;
                 _think = found;
+                _thinkOf = ModelNow();
                 if (onlyThis && !SaveProfile(makeCurrent: false)) return;   // 别的都存着：认出来的这一样直接替他存；还有没存的，跟着他那次一起存
             }
             Status(saved + text + (_models.Find(_editing)?.BaseUrl != p.BaseUrl ? "。此地址尚未保存" : ""), false);

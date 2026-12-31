@@ -88,16 +88,16 @@ namespace LolisChat.Plugin
         public string Source()
         {
             var c = Cfg;
-            if (c.HasCity) return "LolisChat 自己查（open-meteo）· " + (string.IsNullOrWhiteSpace(c.City) ? "设好的城市" : c.City);
-            return "还没设城市";
+            if (c.HasCity) return "天气来自 open-meteo · " + (string.IsNullOrWhiteSpace(c.City) ? "已设置的城市" : c.City);
+            return "还没有设置城市";
         }
 
         /// <summary>一行状态：从哪来、现在的天气、什么时候查的、上次出的错。</summary>
         public string Status()
         {
             var w = Latest()?.At(_k.Clock.Now);
-            string line = Source() + "\n" + (w == null ? "还没有天气" : (w.Fragment(_k.Clock.Now) ?? $"查到的太旧了（{w.FetchedAt:MM-dd HH:mm}）") + $"\n（{w.FetchedAt:HH:mm} 查的）");
-            if (_lastError != null) line += "\n上次没查成：" + _lastError;
+            string line = Source() + "\n" + (w == null ? "还没有天气数据" : (w.Fragment(_k.Clock.Now) ?? $"查到的天气已过时（{w.FetchedAt:MM-dd HH:mm}）") + $"\n（{w.FetchedAt:HH:mm} 更新）");
+            if (_lastError != null) line += "\n上次查询失败：" + _lastError;
             return line;
         }
 
@@ -128,7 +128,7 @@ namespace LolisChat.Plugin
             {
                 string json = await Http.GetStringAsync(OpenMeteo.ForecastUrl(c.Lat.Value, c.Lon.Value)).ConfigureAwait(false);
                 var w = OpenMeteo.ParseForecast(json, _k.Clock.Now, c.City);
-                if (w == null) { _lastError = "回来的数据看不懂"; Log.Write("天气：open-meteo 回来的数据看不懂"); return; }
+                if (w == null) { _lastError = "返回的数据无法识别"; Log.Write("天气：open-meteo 回来的数据看不懂"); return; }
                 lock (_sync) { _own = w; _ownKey = Key(c); }
                 _lastError = null;
                 NoteToday(w);
@@ -188,8 +188,8 @@ namespace LolisChat.Plugin
                     var panel = new System.Windows.Controls.StackPanel();
                     if (w == null)
                     {
-                        panel.Children.Add(SettingsTheme.Body(c.HasCity ? "还没查到天气（可能刚设好城市，或者没连上网）" : "还没设城市"));
-                        if (!c.HasCity) panel.Children.Add(PaperCard.Small("设置 → 能力与安全 → 天气，搜你的城市"));
+                        panel.Children.Add(SettingsTheme.Body(c.HasCity ? "还没有查到天气（可能刚设置城市，或者没有联网）" : "还没有设置城市"));
+                        if (!c.HasCity) panel.Children.Add(PaperCard.Small("设置 → 能力与安全 → 天气，搜索你的城市"));
                         return panel;
                     }
                     var lines = w.CardLines();
@@ -200,10 +200,10 @@ namespace LolisChat.Plugin
                         t.Margin = new System.Windows.Thickness(0, 0, 0, 3);
                         panel.Children.Add(t);
                     }
-                    panel.Children.Add(PaperCard.Small($"{w.FetchedAt:HH:mm} 查的"));
+                    panel.Children.Add(PaperCard.Small($"{w.FetchedAt:HH:mm} 更新"));
                     return panel;
                 },
-                LinkText = c.HasCity ? "刷新" : "去设城市",
+                LinkText = c.HasCity ? "刷新" : "去设置城市",
                 Link = c.HasCity
                     ? () => _ = Task.Run(async () => { await RefreshAsync("他点了刷新").ConfigureAwait(false); _host.MW.Dispatcher.Invoke(ShowCard); })
                     : () => MainPanel.OpenSettings(_host, LolisChat.Kernel.Settings.SettingsPages.Abilities, "天气"),

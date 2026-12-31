@@ -22,6 +22,9 @@ namespace LolisChat.Plugin
     {
         private LolisChatPlugin _host;
         private int _running;
+        /// <summary>没写完过几回（到了输出上限）：第二回起不让她先想，三回还不成这次开着就不再试，不然半小时一次地白花。</summary>
+        private readonly Dictionary<DateTime, int> _cut = new Dictionary<DateTime, int>();
+        private const int MaxCuts = 3;
         private OpenLoops _loops;
         private KernelHost _k;
 
@@ -51,14 +54,17 @@ namespace LolisChat.Plugin
                 var history = _host.Chats(_k.Clock.Now.Date.AddDays(-4), _k.Clock.Now.AddDays(1), out _);
                 foreach (var day in Diary.PendingDays(history, _host.Memory.HasDiary, _k.Clock.Now))
                 {
+                    int cuts = _cut.GetValueOrDefault(day);
+                    if (cuts >= MaxCuts) continue;
                     var lines = Diary.Transcript(history, day);
                     var r = await _k.Muse.AskAsync(new MuseRequest("diary", Diary.Material(day, lines, _loops.Known(_k.Clock.Now)))
                     {
-                        System = Diary.Instruction(_host.Rapport?.On == true), WithState = false, AllowMood = false, Thinking = true, MaxTokens = 0, Matter = Matter.Write,
+                        System = Diary.Instruction(_host.Rapport?.On == true), WithState = false, AllowMood = false, Thinking = cuts == 0, MaxTokens = 0, Matter = Matter.Write,
                     }).ConfigureAwait(false);
                     if (!r.Ok)
                     {
-                        Log.Write("日记失败：" + r.Error);
+                        if (r.Unfinished) _cut[day] = cuts + 1;
+                        Log.Write("日记失败：" + r.Error + (!r.Unfinished ? "" : cuts + 1 < MaxCuts ? "，半小时后再写" : "，三次都没写完，下次启动再试"));
                         if (r.Skipped) break;   // 线路不通、进了停用的时段：后面几天也一样，下次再补
                         continue;
                     }

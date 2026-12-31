@@ -63,7 +63,7 @@ namespace LolisChat.Plugin
                         End = _k.Clock.Now,
                         Minutes = args.Length > 2 && double.TryParse(args[2], out var m) ? Math.Clamp(m, 1, 1440) : 95,
                     };
-                    var (ok, title, text, why, _) = await WriteAsync(trip).ConfigureAwait(false);
+                    var (ok, title, text, why, _) = await WriteAsync(trip, byUser: true).ConfigureAwait(false);
                     return ok ? $"《{title}》\n{TravelNote.Meta(trip)}\n{text}" : "没写成：" + why;
                 }
                 var notes = Album.TravelNotes(LolisChatPlugin.TravelNotes(_host.Settings.Outputs.Value));
@@ -141,9 +141,9 @@ namespace LolisChat.Plugin
         }
 
         /// <summary>请灵感服务写一篇：成没成、标题、正文、没成的原因、是不是没发出去（等会儿可以再来）。</summary>
-        private async Task<(bool ok, string title, string text, string why, bool later)> WriteAsync(TravelTrip trip)
+        private async Task<(bool ok, string title, string text, string why, bool later)> WriteAsync(TravelTrip trip, bool byUser = false)
         {
-            var r = await _k.Muse.AskAsync(new MuseRequest("travel", TravelNote.Instruction(trip)) { Shape = MuseShape.Formatted, AllowMood = false, RecentChat = 0, MaxTokens = 500, Matter = Matter.Write }).ConfigureAwait(false);
+            var r = await _k.Muse.AskAsync(new MuseRequest("travel", TravelNote.Instruction(trip)) { Shape = MuseShape.Formatted, AllowMood = false, RecentChat = 0, MaxTokens = 500, Matter = Matter.Write, ByUser = byUser }).ConfigureAwait(false);
             if (!r.Ok || r.Silent || string.IsNullOrWhiteSpace(r.Text)) return (false, null, null, r.OverBudget ? "今天的预算用完了" : r.Error ?? "没出声", r.Skipped);
             var (title, text) = TravelNote.Parse(r.Text, trip);
             return string.IsNullOrWhiteSpace(text) ? (false, null, null, "只写了个标题", false) : (true, title, text, null, false);

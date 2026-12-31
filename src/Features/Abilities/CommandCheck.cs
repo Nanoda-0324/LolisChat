@@ -13,7 +13,7 @@ namespace LolisChat.Features.Abilities
     public readonly record struct CommandLook(CommandKind Kind, string What = "", string? Decoded = null)
     {
         public static readonly CommandLook Plain = new CommandLook(CommandKind.Plain);
-        public override string ToString() => Kind switch { CommandKind.Danger => "危险：" + What.Trim(), CommandKind.Unclear => "看不懂：" + What, _ => "平常" };
+        public override string ToString() => Kind switch { CommandKind.Danger => "危险：" + What.Trim(), CommandKind.Unclear => "无法判断会做什么：" + What, _ => "平常" };
     }
 
     /// <summary>
@@ -25,7 +25,7 @@ namespace LolisChat.Features.Abilities
     {
         private const int MaxDepth = 5;
 
-        /// <param name="rule">按片段找的规则（设置里的「要问的命令片段」）：给它还原过、去掉普通参数的小写命令，命中返回那一条。</param>
+        /// <param name="rule">按片段找的规则（设置里的「需要确认的命令片段」）：给它还原过、去掉普通参数的小写命令，命中返回那一条。</param>
         public static CommandLook Look(string? command, CommandShell shell, Func<string, string?>? rule = null)
         {
             if (shell != CommandShell.Any) return new Walk(rule, strict: true).Read(command, shell, 0, false);
@@ -58,16 +58,16 @@ namespace LolisChat.Features.Abilities
         /// <summary>改系统的命令：名字 → 参数里要出现什么（空 = 见到名字就算）→ 怎么跟他说。</summary>
         private static readonly (string name, Regex? args, string what)[] System =
         {
-            ("reg", Rx(@"^(delete|add|import|restore|load|unload)$"), "改注册表"),
-            ("regedit", Rx(@"^/s$|\.reg$"), "改注册表"),
-            ("remove-itemproperty", null, "改注册表"), ("rp", null, "改注册表"),
-            ("set-itemproperty", Rx(RegPath), "改注册表"), ("sp", Rx(RegPath), "改注册表"), ("new-itemproperty", Rx(RegPath), "改注册表"),
-            ("remove-item", Rx(RegPath), "改注册表"), ("ri", Rx(RegPath), "改注册表"),
-            ("sc", Rx(@"^delete$"), "删系统服务"), ("remove-service", null, "删系统服务"),
-            ("schtasks", Rx(@"^/(delete|create|change)$"), "改计划任务"), ("unregister-scheduledtask", null, "改计划任务"), ("register-scheduledtask", null, "改计划任务"),
-            ("takeown", null, "改文件权限"), ("icacls", Rx(@"^/(grant|deny|reset|setowner|remove|inheritance)"), "改文件权限"),
-            ("net", Rx(@"^/(add|delete)$"), "改系统账号"), ("netsh", Rx(@"^(set|add|delete|reset)$"), "改网络或防火墙"),
-            ("set-mppreference", null, "改安全设置"), ("add-mppreference", null, "改安全设置"),
+            ("reg", Rx(@"^(delete|add|import|restore|load|unload)$"), "修改注册表"),
+            ("regedit", Rx(@"^/s$|\.reg$"), "修改注册表"),
+            ("remove-itemproperty", null, "修改注册表"), ("rp", null, "修改注册表"),
+            ("set-itemproperty", Rx(RegPath), "修改注册表"), ("sp", Rx(RegPath), "修改注册表"), ("new-itemproperty", Rx(RegPath), "修改注册表"),
+            ("remove-item", Rx(RegPath), "修改注册表"), ("ri", Rx(RegPath), "修改注册表"),
+            ("sc", Rx(@"^delete$"), "删除系统服务"), ("remove-service", null, "删除系统服务"),
+            ("schtasks", Rx(@"^/(delete|create|change)$"), "修改计划任务"), ("unregister-scheduledtask", null, "修改计划任务"), ("register-scheduledtask", null, "修改计划任务"),
+            ("takeown", null, "修改文件权限"), ("icacls", Rx(@"^/(grant|deny|reset|setowner|remove|inheritance)"), "修改文件权限"),
+            ("net", Rx(@"^/(add|delete)$"), "修改系统账号"), ("netsh", Rx(@"^(set|add|delete|reset)$"), "修改网络或防火墙"),
+            ("set-mppreference", null, "修改安全设置"), ("add-mppreference", null, "修改安全设置"),
             ("mshta", Rx("^https?:"), Download), ("regsvr32", Rx("https?:"), Download),
         };
 
@@ -91,11 +91,11 @@ namespace LolisChat.Features.Abilities
             public CommandLook Read(string? command, CommandShell shell, int depth, bool looped)
             {
                 if (string.IsNullOrWhiteSpace(command)) return CommandLook.Plain;
-                if (depth > MaxDepth) return Unclear("套了太多层");
+                if (depth > MaxDepth) return Unclear("命令里又套了命令，层数太多");
                 var t = CommandText.Read(command, shell);
                 if (_rule?.Invoke(t.Plain) is string hit) return Danger(hit);
                 if (BatchDelete.IsMatch(t.Plain)) return Danger(Batch);
-                var worst = Roundabout.IsMatch(t.Plain) ? Unclear("绕了一道再执行") : t.Unbalanced && _strict ? Unclear("引号没有配上对") : CommandLook.Plain;
+                var worst = Roundabout.IsMatch(t.Plain) ? Unclear("命令是间接执行的") : t.Unbalanced && _strict ? Unclear("引号没有成对") : CommandLook.Plain;
                 foreach (string sub in t.Subs) worst = Worse(worst, Read(sub, shell, depth + 1, looped));
                 foreach (var line in t.Segments.GroupBy(x => x.Group))
                 {
@@ -118,7 +118,7 @@ namespace LolisChat.Features.Abilities
             {
                 var words = seg.Words;
                 int head = HeadOf(seg, at.Shell);
-                var worst = seg.Computed ? (at.Fetched ? Danger(Download) : Unclear("要运行的命令是现算出来的")) : CommandLook.Plain;
+                var worst = seg.Computed ? (at.Fetched ? Danger(Download) : Unclear("要运行的命令要到运行时才知道")) : CommandLook.Plain;
                 if (head >= words.Count) return worst;
                 if (IsVariable(seg, words[head], at.Shell)) worst = Worse(worst, Unclear($"要运行的命令藏在变量里（{Core.Txt.Brief(words[head].Text, 20)}）"));
                 bool own = OwnRm.Contains(Name(words[head], true).name);
@@ -197,7 +197,7 @@ namespace LolisChat.Features.Abilities
                     w = "-" + w[1..];
                     bool Is(string full, int min) => w.Length >= min && full.StartsWith(w, StringComparison.Ordinal);
                     if (Is("-command", 2)) return from(k + 1).Trim() == "-" ? fed("PowerShell") : inside(from(k + 1), CommandShell.PowerShell, false);
-                    if (Is("-encodedcommand", 2) || w == "-ec") return new CommandLook(CommandKind.Unclear, "命令是编过码的", Decode(k + 1 < rest.Count ? rest[k + 1].Text : ""));
+                    if (Is("-encodedcommand", 2) || w == "-ec") return new CommandLook(CommandKind.Unclear, "命令经过编码", Decode(k + 1 < rest.Count ? rest[k + 1].Text : ""));
                     if (Is("-file", 2)) return CommandLook.Plain;
                     if (Is("-executionpolicy", 3) || w == "-ep" || Is("-inputformat", 2) || Is("-outputformat", 2) || Is("-windowstyle", 2) || Is("-version", 2) || Is("-workingdirectory", 3) || w == "-wd") k++;   // 带一个值的
                 }
@@ -220,7 +220,7 @@ namespace LolisChat.Features.Abilities
                     if (Regex.Match(rest[k].Text, flag + "(.*)$", RegexOptions.Singleline) is { Success: true } m)
                     {
                         string code = m.Groups[^1].Value + " " + string.Join(" ", rest.Skip(k + 1).Select(w => w.Text));
-                        return CodeDanger.IsMatch(code) ? Danger("代码里会删文件或者再起别的程序") : Unclear($"一段 {name} 代码");
+                        return CodeDanger.IsMatch(code) ? Danger("代码里会删除文件，或者启动别的程序") : Unclear($"一段 {name} 代码");
                     }
                     if (rest[k].Text == "-" && piped) return fed(name);
                     if (!rest[k].Text.StartsWith('-')) return CommandLook.Plain;   // 跑的是文件
@@ -371,17 +371,17 @@ namespace LolisChat.Features.Abilities
             switch (cmd)
             {
                 case "push" when preview: case "clean" when preview: return null;
-                case "push": return Long("force") || Short('f') || Long("mirror") || args.Any(x => x.Length > 1 && x[0] == '+') ? "git 强推"
-                    : Long("delete") || Short('d') || args.Any(x => x.Length > 1 && x[0] == ':') ? "git 删远端的分支" : null;
+                case "push": return Long("force") || Short('f') || Long("mirror") || args.Any(x => x.Length > 1 && x[0] == '+') ? "git 强制推送"
+                    : Long("delete") || Short('d') || args.Any(x => x.Length > 1 && x[0] == ':') ? "git 删除远端的分支" : null;
                 case "clean": return Long("force") || Short('f') ? "git 清理未提交的文件" : null;
-                case "reset": return Long("hard") ? "git 丢掉没提交的改动" : null;
-                case "checkout": return paths.Count > 0 || Short('f') || Long("force") || Long("ours") || Long("theirs") || Long("conflict") || Long("pathspec-from-file") || opts.Any(LooksLikePath) || (!Makes() && plain.Count > 1) ? "git 丢掉没提交的改动" : null;
-                case "switch": return Short('f') || Long("force") || Long("discard-changes") ? "git 丢掉没提交的改动" : null;
-                case "restore": return Sure('S', "staged") && !Long("worktree") && !Short('W') ? null : "git 丢掉没提交的改动";
-                case "branch": return Short('D') || ((Short('d') || Long("delete")) && (Short('f') || Long("force"))) ? "git 强删分支" : null;
-                case "stash": return opts.FirstOrDefault() is "drop" or "clear" ? "git 丢掉暂存的改动" : null;
+                case "reset": return Long("hard") ? "git 丢弃没有提交的改动" : null;
+                case "checkout": return paths.Count > 0 || Short('f') || Long("force") || Long("ours") || Long("theirs") || Long("conflict") || Long("pathspec-from-file") || opts.Any(LooksLikePath) || (!Makes() && plain.Count > 1) ? "git 丢弃没有提交的改动" : null;
+                case "switch": return Short('f') || Long("force") || Long("discard-changes") ? "git 丢弃没有提交的改动" : null;
+                case "restore": return Sure('S', "staged") && !Long("worktree") && !Short('W') ? null : "git 丢弃没有提交的改动";
+                case "branch": return Short('D') || ((Short('d') || Long("delete")) && (Short('f') || Long("force"))) ? "git 强制删除分支" : null;
+                case "stash": return opts.FirstOrDefault() is "drop" or "clear" ? "git 丢弃暂存的改动" : null;
                 case "filter-branch": case "filter-repo": return "git 改写历史";
-                case "update-ref": return Short('d') ? "git 强删分支" : null;
+                case "update-ref": return Short('d') ? "git 强制删除分支" : null;
                 case "reflog": return opts.FirstOrDefault() is "expire" or "delete" ? "git 改写历史" : null;
                 default: return null;
             }

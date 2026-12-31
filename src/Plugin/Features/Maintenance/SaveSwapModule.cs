@@ -46,7 +46,7 @@ namespace LolisChat.Plugin
             _k.Heartbeat.After("存档自检", TimeSpan.FromSeconds(15), _ => RequestAutoCheck());
             // 每 10 分钟给"确实是她的"存档拍一份快照，放在 Steam 云同步管不到的地方（拷文件，丢后台线程做）
             _k.Heartbeat.EveryAsync("存档快照", TimeSpan.FromMinutes(10), _ => Cfg.Enabled ? Task.Run(Snapshot) : Task.CompletedTask, TimeSpan.FromMinutes(2));
-            _k.Console.RegisterAsync("快照", "快照：马上给现在的存档拍一份快照（是她的档才拍；存档自检关着也能用）", async _ => await Task.Run(Snapshot).ConfigureAwait(false));
+            _k.Console.RegisterAsync("快照", "快照：立即给现在的存档保存一份快照（确认是她的存档才会保存；存档自检关闭时也能用）", async _ => await Task.Run(Snapshot).ConfigureAwait(false));
 
             Directory.CreateDirectory(_dir);
             TryDelete(Path.Combine(_dir, CmdFile));   // 上次留下的命令不执行，免得一启动就换档
@@ -97,7 +97,7 @@ namespace LolisChat.Plugin
                 int level = SaveGuard.ParseLevel(SaveGuard.ReadSaveText(newest));
                 string statePath = GuardStatePath();
                 SaveGuard.ParseState(ReadOrNull(statePath), out _, out int baseLevel);
-                if (level < 0 || (baseLevel > 0 && level < baseLevel)) return $"最新的 {Path.GetFileName(newest)} 是 {level} 级，低于水位 {baseLevel}，不像她的档，没拍";
+                if (level < 0 || (baseLevel > 0 && level < baseLevel)) return $"最新的 {Path.GetFileName(newest)} 是 {level} 级，低于记录过的最高等级 {baseLevel}，不像是她的存档，没有保存快照";
                 string snapDir = Path.Combine(Path.GetDirectoryName(statePath) ?? "", "snapshots");
                 Directory.CreateDirectory(snapDir);
                 string dst = Path.Combine(snapDir, Path.GetFileName(newest));
@@ -110,7 +110,7 @@ namespace LolisChat.Plugin
                 foreach (var old in Directory.GetFiles(snapDir, "Save_*.lps").OrderByDescending(File.GetLastWriteTime).Skip(SnapshotKeep))
                     TryDelete(old);
                 if (Account != null && ReadOrNull(OwnerPath)?.Trim() != Account) { File.WriteAllText(OwnerPath, Account); Log.Write("存档自检：记下她的 Steam 账号 " + Account); }
-                return fresh ? $"拍了：{Path.GetFileName(newest)}（{level} 级）→ {snapDir}" : $"{Path.GetFileName(newest)}（{level} 级）已经拍过了";
+                return fresh ? $"已保存快照：{Path.GetFileName(newest)}（{level} 级）→ {snapDir}" : $"{Path.GetFileName(newest)}（{level} 级）已经保存过快照";
             }
             catch (Exception ex) { Log.Write("存档快照失败：" + ex.Message); return "失败了：" + ex.Message; }
         }
@@ -233,7 +233,7 @@ namespace LolisChat.Plugin
             string owner = ReadOrNull(OwnerPath)?.Trim();
             bool other = Account != null && !string.IsNullOrEmpty(owner) && owner != Account;
             Log.Write(other ? $"存档自检：现在登录的 Steam 账号 {Account} 不是她的账号 {owner}——多半是切号时云同步把那个号的存档拉下来了" : "存档自检：换档前的存档等级偏低，已恢复");
-            string notice = $"（存档被换成了 {curLevel} 级的，已经换回 {best.Level} 级那份{(other ? "——现在登的不是我那个 Steam 号" : "")}）";
+            string notice = $"（存档被换成了 {curLevel} 级的，已经换回 {best.Level} 级的那份{(other ? "——现在登录的不是原来的 Steam 账号" : "")}）";
             _k.Voice.Offer(new LolisChat.Kernel.Voice.Utterance("存档自检", _ => Task.FromResult(new LolisChat.Kernel.Voice.SpokenLine(notice) { Tag = "save-guard" }))
             {
                 Key = "save:restored", Priority = LolisChat.Kernel.Voice.VoicePriority.Urgent, Expires = _k.Clock.Now.AddHours(2),

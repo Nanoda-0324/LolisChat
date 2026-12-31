@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using LolisChat.Core;
@@ -11,10 +12,23 @@ namespace LolisChat.Plugin
         private static FrameworkElement MyPicsNow(SettingsView v)
         {
             var count = SettingsTheme.Small("");
-            void Count()
+            bool reading = false, again = false;
+            async void Count()
             {
-                int n = ChatPicModule.MineCount;
-                count.Text = n == 0 ? "将图片放入文件夹即可使用，支持 GIF" : $"已添加 {n} 张图片";
+                // 大目录或网盘枚举可能很慢，鼠标反复进出只追加一次刷新。
+                if (reading) { again = true; return; }
+                reading = true;
+                try
+                {
+                    do
+                    {
+                        again = false;
+                        int n = await Task.Run(() => ChatPicModule.MineCount);
+                        count.Text = n == 0 ? "将图片放入文件夹即可使用，支持 GIF" : $"已添加 {n} 张图片";
+                    } while (again && count.IsLoaded);
+                }
+                catch (Exception ex) { Log.Write("设置：统计表情图 " + ex.Message); }
+                finally { reading = false; }
             }
             Count();
             // 他去文件夹里放好图再回来：鼠标一过来就重新数

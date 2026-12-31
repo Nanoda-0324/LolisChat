@@ -125,7 +125,7 @@ namespace LolisChat.Plugin
             catch (Exception ex)
             {
                 Log.Write($"画画：接口出了图（已记账 约 {cost:0.####} {cfg.Currency}），但没拿到手：{Txt.Brief(ex.Message, 160)}");
-                throw new PaidImageLostException("出了图但没下载、存下来：" + ex.Message, ex);
+                throw new PaidImageLostException("已出图，但没能下载并保存：" + ex.Message, ex);
             }
             lock (_sync)
             {

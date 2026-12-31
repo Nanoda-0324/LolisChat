@@ -39,7 +39,7 @@ namespace LolisChat.Plugin
             {
                 // 先只看尺寸，太大的不解码：几百 KB 的 PNG 能撑开成几个 GB
                 var frame = new PngBitmapDecoder(new MemoryStream(bytes), BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).Frames[0];
-                if (Math.Max(frame.PixelWidth, frame.PixelHeight) > MaxPixels) throw new FormatException($"图太大（{frame.PixelWidth}×{frame.PixelHeight}），长边别超过 {MaxPixels}");
+                if (Math.Max(frame.PixelWidth, frame.PixelHeight) > MaxPixels) throw new FormatException($"图片太大（{frame.PixelWidth}×{frame.PixelHeight}），长边不能超过 {MaxPixels}");
                 var image = new BitmapImage();
                 image.BeginInit();
                 image.CacheOption = BitmapCacheOption.OnLoad;
@@ -52,7 +52,7 @@ namespace LolisChat.Plugin
                 return Framed(new ImageDrawing(image, box), box);
             }
             catch (FormatException) { throw; }
-            catch (Exception ex) { throw new FormatException("不是能用的 PNG：" + ex.Message); }
+            catch (Exception ex) { throw new FormatException("不是有效的 PNG：" + ex.Message); }
         }
 
         private static Art Svg(byte[] bytes)
@@ -63,7 +63,7 @@ namespace LolisChat.Plugin
                 using var reader = XmlReader.Create(new MemoryStream(bytes), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 1_000_000 });
                 root = XDocument.Load(reader).Root!;
             }
-            catch (XmlException ex) { throw new FormatException("SVG 的写法不对：" + ex.Message); }
+            catch (XmlException ex) { throw new FormatException("SVG 格式有误：" + ex.Message); }
             if (root.Name.LocalName != "svg") throw new FormatException("不是 SVG");
             int count = 0;
             var all = new DrawingGroup();
@@ -73,7 +73,7 @@ namespace LolisChat.Plugin
             if (drawn.IsEmpty || !(drawn.Width > 0) || !(drawn.Height > 0)) throw new FormatException("SVG 画出来是空的");
             if (new[] { drawn.X, drawn.Y, drawn.Width, drawn.Height }.Any(n => !double.IsFinite(n) || Math.Abs(n) > MaxView)) throw new FormatException("SVG 里的图形太大");
             var view = Numbers((string?)root.Attribute("viewBox") ?? "");
-            if (view.Any(n => !double.IsFinite(n) || Math.Abs(n) > MaxView)) throw new FormatException("SVG 的 viewBox 数太大");
+            if (view.Any(n => !double.IsFinite(n) || Math.Abs(n) > MaxView)) throw new FormatException("SVG 的 viewBox 数值太大");
             var box = view.Count == 4 && view[2] > 0 && view[3] > 0 ? new Rect(view[0], view[1], view[2], view[3]) : drawn;
             if (!box.IntersectsWith(drawn)) throw new FormatException("SVG 的图形都画在 viewBox 外面");
             return Framed(all, box);
@@ -122,7 +122,7 @@ namespace LolisChat.Plugin
         {
             string tag = e.Name.LocalName;
             if (Skipped.Contains(tag)) return;
-            if (depth > 20) throw new FormatException("SVG 套得太深");
+            if (depth > 20) throw new FormatException("SVG 嵌套层数太多");
             var look = Look(e);
             string? Of(string key) => look.TryGetValue(key, out var v) ? v : null;
             if (Of("display") == "none" || Of("visibility") == "hidden") return;
@@ -145,7 +145,7 @@ namespace LolisChat.Plugin
                 foreach (var child in e.Elements()) Walk(child, style, here, depth + 1, ref count);
                 return;
             }
-            if (++count > MaxShapes) throw new FormatException($"SVG 里的图形超过 {MaxShapes} 个，简化一点，或者换成 PNG");
+            if (++count > MaxShapes) throw new FormatException($"SVG 里的图形超过 {MaxShapes} 个，请简化，或者改用 PNG");
             var shape = Shape(e, tag, style.Rule == "evenodd" ? FillRule.EvenOdd : FillRule.Nonzero);
             var fill = Paint(style.Fill, style.FillOpacity, style);
             var stroke = Paint(style.Stroke, style.StrokeOpacity, style);
@@ -174,17 +174,17 @@ namespace LolisChat.Plugin
                     // SVG 的数据和 WPF 的写法基本一样；WPF 默认按奇偶填，前面写 F1 是按非零（SVG 的默认）
                     string d = (string?)e.Attribute("d") ?? "";
                     try { return Geometry.Parse((rule == FillRule.Nonzero ? "F1 " : "") + Spaced(d)); }
-                    catch (FormatException) { throw new FormatException("SVG 里有一条路径读不懂：" + (d.Length > 40 ? d[..40] + "…" : d)); }
+                    catch (FormatException) { throw new FormatException("SVG 里有一条路径无法识别：" + (d.Length > 40 ? d[..40] + "…" : d)); }
                 case "circle": return new EllipseGeometry(new Point(N("cx"), N("cy")), N("r"), N("r"));
                 case "ellipse": return new EllipseGeometry(new Point(N("cx"), N("cy")), N("rx"), N("ry"));
                 case "rect": return new RectangleGeometry(new Rect(N("x"), N("y"), Math.Max(0, N("width")), Math.Max(0, N("height"))), N("rx", N("ry")), N("ry", N("rx")));
                 case "line": return new LineGeometry(new Point(N("x1"), N("y1")), new Point(N("x2"), N("y2")));
                 case "polyline" or "polygon":
                     var n = Numbers((string?)e.Attribute("points") ?? "");
-                    if (n.Count < 4) throw new FormatException($"SVG 里的 {tag} 少了点");
+                    if (n.Count < 4) throw new FormatException($"SVG 里的 {tag} 缺少坐标点");
                     var points = Enumerable.Range(0, n.Count / 2).Select(i => new Point(n[2 * i], n[2 * i + 1])).ToList();
                     return new PathGeometry(new[] { new PathFigure(points[0], new[] { new PolyLineSegment(points.Skip(1), true) }, tag == "polygon") }, rule, null);
-                default: throw new FormatException($"SVG 里的 <{tag}> 不认（只认平涂的图形），换成 PNG 就行");
+                default: throw new FormatException($"不支持 SVG 里的 <{tag}>（只支持平涂的图形），请改用 PNG");
             }
         }
 
@@ -203,7 +203,7 @@ namespace LolisChat.Plugin
             if (color is "none" or "transparent" or "") return null;
             if (color.StartsWith("url", StringComparison.OrdinalIgnoreCase))
             {
-                if (!style.Shades.TryGetValue(color[3..].Trim('(', ')', ' ', '"', '\'', '#'), out var shade)) throw new FormatException($"SVG 里的 {color} 用不了：花纹、滤镜、带变形的渐变不认（只认平涂和简单的渐变），换成 PNG 就行；是渐变就看看 id 和颜色有没有写错");
+                if (!style.Shades.TryGetValue(color[3..].Trim('(', ')', ' ', '"', '\'', '#'), out var shade)) throw new FormatException($"不支持 SVG 里的 {color}：花纹、滤镜、带变形的渐变都不能用（只支持平涂和简单的渐变），请改用 PNG。如果是渐变，请检查 id 和颜色是否写错");
                 var brush = shade.Clone();
                 brush.Opacity = Math.Clamp(opacity, 0, 1);
                 return brush;
@@ -214,7 +214,7 @@ namespace LolisChat.Plugin
                 if (Regex.Match(color, @"^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$") is { Success: true } m) color = $"#{int.Parse(m.Groups[1].Value):X2}{int.Parse(m.Groups[2].Value):X2}{int.Parse(m.Groups[3].Value):X2}";
                 return new SolidColorBrush((Color)ColorConverter.ConvertFromString(color)) { Opacity = Math.Clamp(opacity, 0, 1) };
             }
-            catch (Exception) { throw new FormatException($"SVG 里的颜色「{color}」不认"); }
+            catch (Exception) { throw new FormatException($"无法识别 SVG 里的颜色「{color}」"); }
         }
 
         /// <summary>圆的、直的渐变，照图形自己的大小铺（SVG 的默认）。别的写法不认，用到了才报。</summary>
@@ -256,7 +256,7 @@ namespace LolisChat.Plugin
                     case "scale": one.Scale(At(0, 1), At(1, At(0, 1))); break;
                     case "rotate": one.RotateAt(At(0), At(1), At(2)); break;
                     case "matrix" when n.Count == 6: one = new Matrix(n[0], n[1], n[2], n[3], n[4], n[5]); break;
-                    default: throw new FormatException($"SVG 里的 transform「{m.Value}」不认");
+                    default: throw new FormatException($"无法识别 SVG 里的 transform「{m.Value}」");
                 }
                 all.Prepend(one);   // 写在后面的先作用
             }

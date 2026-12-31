@@ -77,7 +77,7 @@ namespace LolisChat.Plugin
                 if (now.Shop) _checked = false;
                 if (open && now.Shop) { _state.Value.From = _k.Clock.Now; _state.Save(); }
             }
-            if (open) _k.Journal.Add(JournalKinds.Shop, now.Shop ? "小铺开着" : "小铺关了", new Dictionary<string, string> { [Stars.SwitchKey] = now.Shop ? "on" : "off" });
+            if (open) _k.Journal.Add(JournalKinds.Shop, now.Shop ? "小铺已开启" : "小铺已关闭", new Dictionary<string, string> { [Stars.SwitchKey] = now.Shop ? "on" : "off" });
             Changed?.Invoke();
         }
 
@@ -352,9 +352,9 @@ namespace LolisChat.Plugin
         {
             var mine = Looks.All.Where(l => l.Days.Length > 0 && _owned.Contains(l.Id)).ToList();
             if (mine.Count == 0) return "还没有到手的节日专属";
-            if (!_host.ModelReady) return "没接模型，她说不了";
+            if (!_host.ModelReady) return "还没有接入模型，她无法回复";
             Tell(mine, () => true);
-            return "她想一想就说，说完去主面板的聊天里看";
+            return "她想好后就会说，可以在主面板的「聊天」里查看";
         }
 
         private void Cheer() => _host.PlayMood(MoodTag.Can("欢呼") ? "欢呼" : "乐");

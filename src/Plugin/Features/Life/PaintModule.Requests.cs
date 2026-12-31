@@ -150,7 +150,7 @@ namespace LolisChat.Plugin
                 // 他点的那张他在等着，得说一声；学画画的不打扰
                 if (asked && err != null)
                 {
-                    string line = "（没画出来：" + (err is HttpRequestException { StatusCode: not null } || err is OverBudgetException or InvalidOperationException ? Txt.Brief(err.Message, 80) : LineGuard.Reason(err)) + "）";
+                    string line = "（这张没有画成：" + (err is HttpRequestException { StatusCode: not null } || err is OverBudgetException or InvalidOperationException ? Txt.Brief(err.Message, 80) : LineGuard.Reason(err)) + "）";
                     _k.Voice.Offer(new Utterance("作画失败", _ => Task.FromResult(new SpokenLine(line) { Tag = "paint-failed" }))
                     {
                         Key = "paint:failed", Priority = VoicePriority.High, Expires = _k.Clock.Now.AddMinutes(10),

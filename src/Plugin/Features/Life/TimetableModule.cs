@@ -18,7 +18,7 @@ namespace LolisChat.Plugin
     /// </summary>
     internal sealed partial class TimetableModule : ILolisModule
     {
-        private const string Unread = "日程的记录暂时读不到，过一会儿再试", Off = "那会儿日程关着";
+        private const string Unread = "日程记录暂时无法读取，请过一会儿再试", Off = "当时日程已关闭";
         private readonly object _sync = new object();
         private readonly Dictionary<string, string> _why = new Dictionary<string, string>();   // 每条到点以后，是什么一直拦着
         private LolisChatPlugin _host = null!;
@@ -116,7 +116,7 @@ namespace LolisChat.Plugin
             {
                 var before = _state.Value.Copy();
                 if (op(_book) is string why) return why;
-                if (!_state.Save()) { PutBack(before); return "没存上，过一会儿再试"; }
+                if (!_state.Save()) { PutBack(before); return "未能保存，请过一会儿再试"; }
                 if (TakeBack(_k.Clock.Now, on)) _state.Save();
             }
             Edited?.Invoke();
@@ -144,7 +144,7 @@ namespace LolisChat.Plugin
             // 他点过头、那会儿没开起来的，从点头起再等一小时
             bool Late(Slot d) => Timetable.Late(d, _k.Clock.Now, cfg.WaitMinutes) && _host.PlannedAgreed?.Invoke(d.Key) != true;
             foreach (var late in due.Where(Late))
-                Mark(late, RowState.Missed, !cfg.Enabled ? Off : paused ? "VPet 的日程表开着" : _why.GetValueOrDefault(late.Key, "那会儿 VPet 没开着"));
+                Mark(late, RowState.Missed, !cfg.Enabled ? Off : paused ? "VPet 的日程表已开启" : _why.GetValueOrDefault(late.Key, "当时 VPet 没有打开"));
             var next = due.FirstOrDefault(d => !Late(d));
             if (next == null || !cfg.Enabled || paused || _host.GoPlanned == null) return;
 
@@ -177,9 +177,9 @@ namespace LolisChat.Plugin
         {
             if (item.IsSay || _host.AllActivities?.Invoke() is not { } all || Timetable.Clock(item.At) is not { } at) return null;
             var o = all.options.FirstOrDefault(x => x.Name == item.Do);
-            if (o == null) return "现在没有这件活";
-            if (o.LevelLimit > all.level) return $"要 {o.LevelLimit} 级，她现在 {all.level} 级";
-            if (_host.NightAt(day.Date + at)) return "那会儿她该睡了，多半会错过";
+            if (o == null) return "现在没有这项活动";
+            if (o.LevelLimit > all.level) return $"需要 {o.LevelLimit} 级，她现在 {all.level} 级";
+            if (_host.NightAt(day.Date + at)) return "那时她应该在睡觉，很可能会错过";
             return Timetable.Crowded(with, item, o.Minutes, Cfg.WaitMinutes) is { } next ? $"要做 {o.Minutes} 分钟，会赶不上 {next.At} 的「{next.Do}」" : null;
         }
 
@@ -190,7 +190,7 @@ namespace LolisChat.Plugin
             var passes = SchedulePass.Read(_host.MW);
             var asks = items.Where(i => !i.IsSay).Select(i => (i, o: all.options.FirstOrDefault(x => x.Name == i.Do))).Where(x => x.o != null && x.o.LevelLimit <= all.level)
                 .Select(x => (x.i, why: passes.WhyNot(x.o!.Kind, x.o.LevelLimit, day.Date + Timetable.Clock(x.i.At)))).Where(x => x.why != null).ToList();
-            return asks.Count == 0 ? null : $"{string.Join("、", asks.Select(x => x.i.Do).Distinct().Take(4))}{(asks.Select(x => x.i.Do).Distinct().Count() > 4 ? " 等" : "")}：{string.Join("、", asks.Select(x => x.why).Distinct())}，到点{(asks.Count > 1 ? "每件都" : "")}先来问你，你点头才去。";
+            return asks.Count == 0 ? null : $"{string.Join("、", asks.Select(x => x.i.Do).Distinct().Take(4))}{(asks.Select(x => x.i.Do).Distinct().Count() > 4 ? " 等" : "")}：{string.Join("、", asks.Select(x => x.why).Distinct())}，到时间后{(asks.Count > 1 ? "每件都" : "")}会先问你，你同意后才去。";
         }
 
         /// <summary>今天给她排的活（小计划先从里面挑）；关着、停着是空的。</summary>

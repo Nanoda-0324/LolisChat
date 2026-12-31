@@ -70,13 +70,14 @@ namespace LolisChat.Plugin
                     reply = await _host.Agent.RunTurnAsync(dreaming ? prompt + ProactivePrompts.Asleep : prompt, state, ct, tag, stub, receipt: receipt).ConfigureAwait(false);
                 }
                 catch { if (!receipt.Sent) _k.Budget.Refund(CostKind.Proactive, day); throw; }   // 请求发出去了就算用过，没发出去才退
-                if (Speech.IsSilent(reply))
+                bool cut = _host.Agent.LastEnd == TurnEnd.Unfinished;   // 没写完（全用来想了、断在半句）：不是她不想说，也不拿半句话去找他
+                if (cut || Speech.IsSilent(reply))
                 {
                     receipt.DropPic();
                     // 沉默没有 SpokenLine，不会经过仲裁的 StillValid，结算前同样复查。
                     bool valid = !ct.IsCancellationRequested && StillValid();
-                    _host.Agent.Settle(receipt, valid);
-                    SpeakLog.Write(valid ? "主动搭话：她选择不开口" : "主动搭话：候选已失效，沉默不进历史");
+                    _host.Agent.Settle(receipt, valid && !cut);
+                    SpeakLog.Write(cut ? "主动搭话：没写完，不说了，不进历史" : valid ? "主动搭话：她选择不开口" : "主动搭话：候选已失效，沉默不进历史");
                     return null;
                 }
                 string text = reply.Trim();

@@ -6,20 +6,20 @@ using LolisChat.Kernel.Settings;
 namespace LolisChat.Features.Companion
 {
     /// <summary>番茄钟的设置（settings.json 的「focus」节）。开始、停止在设置页这张卡上、聊天框 /专心、菜单栏「专心计时」。</summary>
-    [SettingsSection("focus", "陪伴", "专心计时", Summary = "番茄钟。聊天框打 /专心 开始，再打一次停下。", Order = 4)]
+    [SettingsSection("focus", "陪伴", "专心计时", Summary = "番茄钟。在聊天框输入 /专心 开始，再输入一次停止。", Order = 4)]
     public sealed class FocusConfig
     {
-        [Setting("专心多久", Unit = "分钟", Level = SettingLevel.Tune, Min = 5, Max = 180)]
+        [Setting("单次专心时长", Unit = "分钟", Level = SettingLevel.Tune, Min = 5, Max = 180, Keywords = "专心多久")]
         public double WorkMinutes { get; set; } = 25;
-        [Setting("歇多久", Unit = "分钟", Level = SettingLevel.Tune, Min = 1, Max = 60)]
+        [Setting("短休息时长", Unit = "分钟", Level = SettingLevel.Tune, Min = 1, Max = 60, Keywords = "歇多久")]
         public double RestMinutes { get; set; } = 5;
-        [Setting("长休息多久", Unit = "分钟", Level = SettingLevel.Tune, Min = 5, Max = 90)]
+        [Setting("长休息时长", Unit = "分钟", Level = SettingLevel.Tune, Min = 5, Max = 90, Keywords = "长休息多久")]
         public double LongRestMinutes { get; set; } = 15;
-        [Setting("几轮歇一次长的", Unit = "轮", Level = SettingLevel.Tune, Min = 2, Max = 10)]
+        [Setting("每几轮长休息一次", Unit = "轮", Level = SettingLevel.Tune, Min = 2, Max = 10, Keywords = "几轮歇一次长的")]
         public int LongEvery { get; set; } = 4;
         [Setting("专心时她安静", Hint = "只说要紧的话", Level = SettingLevel.Tune)]
         public bool Quiet { get; set; } = true;
-        [Setting("时间到她说一句", Costs = true, Hint = "叫你歇会儿，或者叫你回来", Level = SettingLevel.Tune)]
+        [Setting("计时结束时她说一句话", Costs = true, Hint = "提醒你休息，或提醒你回来继续专心", Level = SettingLevel.Tune, Keywords = "时间到她说一句")]
         public bool HerLines { get; set; } = true;
     }
 
@@ -159,9 +159,9 @@ namespace LolisChat.Features.Companion
             FocusEventKind.SingleDone => $"时间到啦，专心了 {Min(e.Minutes)}，辛苦啦，歇会儿吧。",
             FocusEventKind.Expired => e.Ended switch
             {
-                FocusPhase.Single => $"{Min(e.Minutes)}的专心计时到点了，那会儿没能叫你。",
-                FocusPhase.Work => $"番茄钟第 {e.Round} 轮专心到点了，那会儿没能叫你，就停在这儿了：{Total(e)}。",
-                _ => $"番茄钟第 {e.Round} 轮后的休息到点了，那会儿没能叫你，就停在这儿了：{Total(e)}。",
+                FocusPhase.Single => $"{Min(e.Minutes)}的专心计时已经结束，当时没能提醒你。",
+                FocusPhase.Work => $"番茄钟第 {e.Round} 轮专心已经结束，当时没能提醒你，计时停在这里：{Total(e)}。",
+                _ => $"番茄钟第 {e.Round} 轮后的休息已经结束，当时没能提醒你，计时停在这里：{Total(e)}。",
             },
             _ => "",
         };

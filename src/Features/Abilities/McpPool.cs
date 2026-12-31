@@ -123,7 +123,7 @@ namespace LolisChat.Features.Abilities
             lock (_sync)
             {
                 if (!_slots.TryGetValue(server, out var slot)) return null;
-                return slot.Client is { IsCompletedSuccessfully: true, Result: { Running: false } } ? "退出了，下次用到会自动重连" : slot.Status;
+                return slot.Client is { IsCompletedSuccessfully: true, Result: { Running: false } } ? "退出了，下次用到时会自动重新连接" : slot.Status;
             }
         }
 

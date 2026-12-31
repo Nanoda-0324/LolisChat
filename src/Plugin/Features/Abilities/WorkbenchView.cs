@@ -62,11 +62,11 @@ namespace LolisChat.Plugin
         {
             if (string.IsNullOrWhiteSpace(_input.Text) || _input.Text.Trim() == task) { Fill(task); return true; }
             _waiting = task;
-            var swap = ChatLook.Button("换成这件");
-            var keep = ChatLook.Button("留着草稿", secondary: true);
+            var swap = ChatLook.Button("换成新任务");
+            var keep = ChatLook.Button("保留草稿", secondary: true);
             swap.Click += (_, __) => { Fill(task); _input.Focus(); };
             keep.Click += (_, __) => Decided();
-            var text = new TextBlock { Text = "她带来一件新的活，输入框里有你没发的草稿，没有动它：\n" + Txt.Brief(task, 120), TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = ChatLook.Text, Margin = new Thickness(0, 0, 0, 8) };
+            var text = new TextBlock { Text = "她带来一个新任务。输入框里有你没发送的草稿，没有改动它：\n" + Txt.Brief(task, 120), TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = ChatLook.Text, Margin = new Thickness(0, 0, 0, 8) };
             var panel = new StackPanel();
             panel.Children.Add(text);
             panel.Children.Add(ChatLook.ActionRow(keep, swap));
@@ -103,12 +103,12 @@ namespace LolisChat.Plugin
             System.Windows.Documents.TextElement.SetFontSize(this, 14);
 
             // 顶栏只剩状态：在想/在跑哪个工具、用时、第几步、花费；闲着时显示项目目录
-            _unfold = Chevron("\uE76C", _current, "摊开项目栏", () => Fold(false));
+            _unfold = Chevron("\uE76C", _current, "展开项目栏", () => Fold(false));
             _unfold.Margin = new Thickness(-10, -4, 10, -4);
             var topBar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(22, 14, 18, 8), Children = { _unfold, _status, _meta } };
 
             _scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _list, Background = Brushes.Transparent };
-            _composer = new Composer("交代要干的活…", host.WorkbenchDir, Send, _offer, _consent);
+            _composer = new Composer("输入要做的任务…", host.WorkbenchDir, Send, _offer, _consent);
             _input = _composer.Box;
             if (!preview) _input.Text = _left;   // 上次关面板时没发的字；还算不算她带来的，Consent 自己记着
             // 发送和停下是同一个键：干活时变成「停下」
@@ -144,7 +144,7 @@ namespace LolisChat.Plugin
             _tick.Tick += (_, __) => RefreshMeta();
 
             RenderHistory();
-            if (_host.WorkBusy) { SetBusy(true); SetPhase("在干活（重新打开前开始的）"); }
+            if (_host.WorkBusy) { SetBusy(true); SetPhase("正在做任务（重新打开窗口之前开始的）"); }
             else SetPhase("空闲");
         }
 
@@ -170,7 +170,7 @@ namespace LolisChat.Plugin
             string text = _input.Text.Trim();
             if (text.Length == 0 || _host.WorkBusy) return;
             // 项目的文件夹不在了：不开工，话留在输入框里
-            if (_host.ProjectMissing() is string missing) { AddNote("（没开始：" + missing + "）", ChatLook.Bad); return; }
+            if (_host.ProjectMissing() is string missing) { AddNote("（没有开始：" + missing + "）", ChatLook.Bad); return; }
             Consent.Send();   // 这一轮算不算「从聊天带来的」就此定下（要在清空输入框之前）
             _input.Clear();
             Decided();
@@ -182,7 +182,7 @@ namespace LolisChat.Plugin
             var ct = _cts.Token;
             _taskStart = DateTime.Now; _step = 0; _cost = 0;
             SetBusy(true);
-            SetPhase("在想…");
+            SetPhase("思考中…");
             string state = _host.WorkStateLine();
             _host.WorkSending(true);
             Task.Run(async () =>
@@ -191,10 +191,10 @@ namespace LolisChat.Plugin
                 try
                 {
                     await _host.WorkAgent.RunTurnAsync(text, state, ct, "work").ConfigureAwait(false);
-                    end = _host.WorkAgent.LastEnd switch { TurnEnd.Stopped => "停下了", TurnEnd.OutOfSteps => "步数用完了，没做完", _ => end };
+                    end = _host.WorkAgent.LastEnd switch { TurnEnd.Stopped => "已停止", TurnEnd.OutOfSteps => "步数已用完，任务没有做完", TurnEnd.Unfinished => "回答超过了长度上限，没有写完", _ => end };
                 }
-                catch (OperationCanceledException) when (ct.IsCancellationRequested) { end = "停下了"; }
-                catch (Exception ex) { err = ex.Message; end = "没做完"; Log.Write(Diagnosis.WorkFailure(ex)); }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { end = "已停止"; }
+                catch (Exception ex) { err = ex.Message; end = "任务没有做完"; Log.Write(Diagnosis.WorkFailure(ex)); }
                 // 收尾在 UI 线程上一口气做完，做完才算不忙：不然他马上又发一件，这一轮的收尾会把新那件的「先问他」清掉
                 Dispatcher.Invoke(() =>
                 {
@@ -210,7 +210,7 @@ namespace LolisChat.Plugin
 
         private void SetBusy(bool busy)
         {
-            _composer.Stop = busy ? () => { _cts?.Cancel(); SetPhase("正在停下…"); } : null;
+            _composer.Stop = busy ? () => { _cts?.Cancel(); SetPhase("正在停止…"); } : null;
             _projects.IsEnabled = !busy;
             if (busy) _tick.Start(); else _tick.Stop();
             RefreshMeta();
@@ -241,11 +241,11 @@ namespace LolisChat.Plugin
         private TextBox _live;
         private TextBlock _liveThink;
 
-        private void OnStep(int step) => Dispatcher.InvokeAsync(() => { _step = step; _live = null; _liveThink = null; SetPhase(step == 1 ? "在想…" : $"在想下一步…"); });
+        private void OnStep(int step) => Dispatcher.InvokeAsync(() => { _step = step; _live = null; _liveThink = null; SetPhase(step == 1 ? "思考中…" : $"正在想下一步…"); });
 
         private void OnContent(string d) => Dispatcher.InvokeAsync(() =>
         {
-            if (_live == null) { _live = AddAssistant(""); SetPhase("在说…"); }
+            if (_live == null) { _live = AddAssistant(""); SetPhase("回复中…"); }
             _live.AppendText(d);
             _scroll.ScrollToEnd();
         });
@@ -256,7 +256,7 @@ namespace LolisChat.Plugin
             {
                 _liveThink = new TextBlock { Foreground = Brushes.Gray, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 6, 40, 2), FontStyle = FontStyles.Italic };
                 _list.Children.Add(_liveThink);
-                SetPhase("在思考…");
+                SetPhase("思考中…");
             }
             _liveThink.Text += d;
             _scroll.ScrollToEnd();
@@ -279,7 +279,7 @@ namespace LolisChat.Plugin
 
         private void OnToolStart(ToolCall c) => Dispatcher.InvokeAsync(() =>
         {
-            SetPhase($"在跑 {c.Name}");
+            SetPhase($"正在运行 {c.Name}");
             if (_cards.TryGetValue(c.Id, out var card)) { card.state.Text = "运行中…"; card.state.Follow(TextBlock.ForegroundProperty, nameof(PanelDress.Ink)); }
         });
 
@@ -290,7 +290,7 @@ namespace LolisChat.Plugin
             card.state.Text = (bad ? "✗ " : "✓ ") + took.TotalSeconds.ToString("0.0", Num.Culture) + " 秒";
             card.state.Foreground = bad ? ChatLook.Bad : ChatLook.Ok;
             card.output.Text = output ?? "";
-            SetPhase("在想下一步…");
+            SetPhase("正在想下一步…");
         });
 
         private static bool LooksFailed(string o) =>

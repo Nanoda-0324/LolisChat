@@ -185,16 +185,16 @@ internal static partial class Program
         // 一次改了两项，后来又亲手改过其中一项：撤销只退没动过的那项
         history.Apply("换一套", (src, new Dictionary<string, JsonNode> { ["gap"] = JsonValue.Create(30.0), ["from"] = JsonValue.Create("20:00") }));
         src.Write(new Dictionary<string, JsonNode> { ["gap"] = JsonValue.Create(45.0) });
-        Check(history.Undo() == "换一套（后来又改过的 1 项没动）" && ((KPageA)src.Current).Gap == 45 && ((KPageA)src.Current).From == "22:00", "撤销：后来自己又改过的那项不盖回去，说得出留了几项");
+        Check(history.Undo() == "换一套（后来改过的 1 项没有变动）" && ((KPageA)src.Current).Gap == 45 && ((KPageA)src.Current).From == "22:00", "撤销：后来自己又改过的那项不盖回去，说得出留了几项");
 
         // 在别处改过、又改回一样的：值看着没变，也不能盖回去
         history.Apply("省钱", (src, new Dictionary<string, JsonNode> { ["gap"] = JsonValue.Create(20.0) }));
         store.Section<KPageA>().Update(x => x.Gap = 70);
         store.Section<KPageA>().Update(x => x.Gap = 20);
-        Check(history.Undo() == "省钱（后来又改过的 1 项没动）" && ((KPageA)src.Current).Gap == 20, "撤销：别处改过又改回一样的，算他亲手定的，不动");
+        Check(history.Undo() == "省钱（后来改过的 1 项没有变动）" && ((KPageA)src.Current).Gap == 20, "撤销：别处改过又改回一样的，算他亲手定的，不动");
         history.Apply("省钱", (src, new Dictionary<string, JsonNode> { ["gap"] = 25 }));
         store.ReplaceAll(store.Snapshot());
-        Check(history.Undo() == "省钱（后来又改过的 1 项没动）" && ((KPageA)src.Current).Gap == 25, "撤销：别处导入了整份设置，里面写着一样的，也算他定的");
+        Check(history.Undo() == "省钱（后来改过的 1 项没有变动）" && ((KPageA)src.Current).Gap == 25, "撤销：别处导入了整份设置，里面写着一样的，也算他定的");
         history.Apply("省钱", (src, new Dictionary<string, JsonNode> { ["gap"] = 35 }));
         foreach (int by in new[] { 50, 35 })
         {
@@ -204,7 +204,7 @@ internal static partial class Program
             File.SetLastWriteTimeUtc(store.Path, DateTime.UtcNow.AddSeconds(by));
             store.Refresh(now: true);
         }
-        Check(history.Undo() == "省钱（后来又改过的 1 项没动）" && ((KPageA)src.Current).Gap == 35, "撤销：文件在外面改过又改回来，也认得出");
+        Check(history.Undo() == "省钱（后来改过的 1 项没有变动）" && ((KPageA)src.Current).Gap == 35, "撤销：文件在外面改过又改回来，也认得出");
         store.Section<KPageA>().Update(x => x.Gap = 20);
         // 连着改三次同一项，撤销自己写的那几下不算「别处改过」；中间被别处插过一下，再往前的就不退了
         foreach (double g in new[] { 21.0, 22, 21 }) history.Set(src, gap, g);
@@ -216,7 +216,7 @@ internal static partial class Program
         store.Section<KPageA>().Update(x => x.Gap = 21);
         history.Set(src, gap, 22.0);
         history.Undo();
-        Check(((KPageA)src.Current).Gap == 21 && history.Undo() == "间隔 → 21（后来又改过的 1 项没动）" && ((KPageA)src.Current).Gap == 21, "撤销：退到他在别处定的那次为止");
+        Check(((KPageA)src.Current).Gap == 21 && history.Undo() == "间隔 → 21（后来改过的 1 项没有变动）" && ((KPageA)src.Current).Gap == 21, "撤销：退到他在别处定的那次为止");
 
         store.Section<KPageA>().ResetToDefaults();
         var after = store.ReadSection("pgdemo");
@@ -248,7 +248,7 @@ internal static partial class Program
             Check(SettingsPages.ParentOf(SettingsPages.Acts) == SettingsPages.Overview && sub.Sum(c => c.Main.Count()) <= 16 && sub.All(c => !c.Tune.Any()) && sub.Count(c => c.Switch != null) == 6, "「动作」是概览下面的一页：项都摆在明面上，每类时候一个总开关");
             Check(sub.Select(c => c.Title).SequenceEqual(new[] { "她的动作", "碰她时", "闲着时", "听你说话时", "有事时", "说话时", "姿势" }) && sub.All(c => c.Fold == (c.Title != "她的动作")) && real2.Cards.Where(c => c.Fold).All(c => c.Page == SettingsPages.Acts && c.Summary?.Length is > 0 and <= 26),
                 "…除了最上面那张，别的平时都折成一行，那句说明一行放得下");
-            var talk = real2.Card(SettingsPages.Companion, "找你说话")!;
+            var talk = real2.Card(SettingsPages.Companion, "主动搭话")!;
             Check(talk.Lead.Single().setting.Label == "对话模式" && talk.WhyMoot(_ => new ProactiveConfig()) == null && talk.WhyMoot(_ => new ProactiveConfig { Talk = TalkStyle.Asked })?.Contains("被动应答") == true
                 && talk.Presets.Any(p => p.preset.Label == "黏人程度") && real2.Card(SettingsPages.Companion, "作息")!.Main.Any(m => m.setting.Label == "每天定点说一句"),
                 "对话模式摆在最上面；选了被动应答，黏人程度用不上；定点那句不归它管");
@@ -265,6 +265,14 @@ internal static partial class Program
             var wordy = real.SelectMany(s => s.Settings.Select(x => (x.Label, Text: x.Hint ?? ""))).Concat(real.SelectMany(s => s.Presets.Select(p => (p.Label, Text: p.Hint ?? ""))))
                 .Where(x => !x.Text.StartsWith("一行一个") && (x.Text.Length > 34 || x.Text.Contains('；'))).ToList();
             Check(wordy.Count == 0, "设置页的小字一句话说完（34 字以内、不用分号）" + string.Join("、", wordy.Select(x => $"{x.Label}（{x.Text.Length}）")));
+            // 12-31 名字改成书面语：旧名字留在搜索词里，按以前的叫法也搜得到
+            var renamed = new (string old, string now)[]
+            {
+                ("平常的命令直接跑", "普通命令直接执行"), ("要问的命令片段", "需要确认的命令片段"), ("没找到就上网查一下", "没找到时上网搜索"), ("画存在哪", "画作保存位置"),
+                ("她管你", "她提醒你照顾自己"), ("两次嘀咕至少隔", "两次自言自语的最短间隔"), ("全屏时只记不弹", "全屏时只记录，不弹出"), ("照日程来", "按日程行动"),
+            };
+            var lost = renamed.Where(r => !real2.Search(r.old).Any(h => h.Settings.Any(x => x.Label == r.now))).ToList();
+            Check(lost.Count == 0, "改过名字的设置，搜旧名字也找得到" + string.Join("、", lost.Select(r => $"{r.old} → {r.now}")));
             var share = real.SelectMany(s => s.Settings).Where(x => x.Min >= 0 && x.Max <= 1 && x.Unit == null).ToList();
             Check(share.Count == 0 && real.SelectMany(s => s.Settings).Any(x => x.Unit == "（0.4 就是 40%）"), "0～1 的比例旁边都举了例子" + string.Join("、", share.Select(x => x.Label)));
             Check(real2.Cards.Where(c => c.Switch != null).All(c => c.Switch.Value.setting.Kind == SettingKind.Bool), "总开关都是开关");

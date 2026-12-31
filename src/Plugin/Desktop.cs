@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -79,6 +80,26 @@ namespace LolisChat.Plugin
             catch { return null; }
         }
 
+        /// <summary>
+        /// 这些进程的窗口标题：露着的排前面，藏起来的也给（收进托盘的播放器，主窗口只是藏着，标题还在；Process.MainWindowTitle 读不到它）。
+        /// 弹窗（挂在别的窗口下面的）和没标题的不给。只读 Windows 记着的标题，不去问那个程序，它卡住了也不等。
+        /// </summary>
+        public static List<(int pid, string title)> Titles(ICollection<int> pids)
+        {
+            var shown = new List<(int pid, string title)>();
+            var hidden = new List<(int pid, string title)>();
+            EnumWindows((h, _) =>
+            {
+                GetWindowThreadProcessId(h, out uint pid);
+                if (!pids.Contains((int)pid) || GetWindow(h, 4 /*GW_OWNER*/) != IntPtr.Zero) return true;
+                var title = new StringBuilder(256);
+                if (GetWindowText(h, title, title.Capacity) > 0) (IsWindowVisible(h) ? shown : hidden).Add(((int)pid, title.ToString()));
+                return true;
+            }, IntPtr.Zero);
+            shown.AddRange(hidden);
+            return shown;
+        }
+
         /// <summary>进程的 exe 路径；管理员权限的进程读不到，返回 null。</summary>
         public static string PathOf(int pid)
         {
@@ -116,6 +137,10 @@ namespace LolisChat.Plugin
         [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int count);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hWnd, StringBuilder s, int n);
+        private delegate bool EachWindow(IntPtr hWnd, IntPtr lParam);
+        [DllImport("user32.dll")] private static extern bool EnumWindows(EachWindow each, IntPtr lParam);
+        [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hWnd, uint cmd);
+        [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
         [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hWnd, out RECT r);
         [DllImport("user32.dll")] private static extern bool IsZoomed(IntPtr hWnd);
         [DllImport("user32.dll")] private static extern IntPtr GetDesktopWindow();

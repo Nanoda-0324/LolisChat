@@ -100,7 +100,7 @@ internal static partial class Program
             string Marks() => string.Join("、", Quick().Items.OfType<MenuItem>().Where(x => x.IsCheckable).Select(m => (m.IsChecked ? "✓" : "") + m.Header));
             await Unfold();
             string first = await Ui(Marks);
-            Ok(first == "被动应答、✓主动搭话、✓气泡补看、小委托、自己找活、✓安静时段、✓夜间睡眠、✓低落动作、小助手、陪写代码", "「快捷设置」：十个，勾的和设置里一样（这里先关了小委托、自己找活）", first);
+            Ok(first == "被动应答、✓主动搭话、✓气泡补看、小委托、自己找事、✓安静时段、✓夜间睡眠、✓低落动作、小助手、陪写代码", "「快捷设置」：十个，勾的和设置里一样（这里先关了小委托、自己找活）", first);
             foreach (var name in new[] { "低落动作", "小委托", "陪写代码" }) await Flip(name);
             await Unfold();
             string then = await Ui(Marks), saved = File.ReadAllText(Path.Combine(_root, "data", "settings.json"));
@@ -146,8 +146,8 @@ internal static partial class Program
             Ok(talking == "Original" && !plain.Contains('·') && !plain.Contains('×'), "桌面上是 VPet 原版的选项对话、接着模型：快捷设置一项都不停", talking + "：" + plain);
             await Flip("被动应答");
             string now = await Ui(Names);
-            Ok(now == "被动应答、×主动搭话 · 暂停、气泡补看、×小委托 · 暂停、自己找活、×安静时段 · 用不上、夜间睡眠、低落动作、小助手、陪写代码 · 部分暂停", "勾上「被动应答」：菜单没收起来，停着的当场标出来", now);
-            Ok(await Ui(() => Tip("小委托")) == "「被动应答」时不出新委托，手上的照算" && await Ui(() => Tip("陪写代码")) == "「被动应答」时她不插话，打开项目照常", "…指上去说得清停了什么、还剩什么", await Ui(() => Tip("小委托") + "｜" + Tip("陪写代码")));
+            Ok(now == "被动应答、×主动搭话 · 暂停、气泡补看、×小委托 · 暂停、自己找事、×安静时段 · 不生效、夜间睡眠、低落动作、小助手、陪写代码 · 部分暂停", "勾上「被动应答」：菜单没收起来，停着的当场标出来", now);
+            Ok(await Ui(() => Tip("小委托")) == "「被动应答」时不发布新委托，进行中的照常计算" && await Ui(() => Tip("陪写代码")) == "「被动应答」时她不插话，打开项目照常", "…指上去说得清停了什么、还剩什么", await Ui(() => Tip("小委托") + "｜" + Tip("陪写代码")));
             await Flip("被动应答");
             Ok(await Ui(Names) == plain, "…拨回来，标记都没了", await Ui(Names));
             // 没接模型
@@ -156,7 +156,7 @@ internal static partial class Program
             await Ui(() => Quick().RaiseEvent(new RoutedEventArgs(MenuItem.SubmenuOpenedEvent)));
             string bare = await Ui(Names);
             key.SetValue(cfg, was);
-            Ok(bare == "被动应答、主动搭话 · 暂停、气泡补看 · 部分暂停、小委托 · 暂停、自己找活、安静时段、夜间睡眠、低落动作、小助手 · 暂停、陪写代码 · 部分暂停", "没接模型：要模型的都标出来，照样能先拨好", bare);
+            Ok(bare == "被动应答、主动搭话 · 暂停、气泡补看 · 部分暂停、小委托 · 暂停、自己找事、安静时段、夜间睡眠、低落动作、小助手 · 暂停、陪写代码 · 部分暂停", "没接模型：要模型的都标出来，照样能先拨好", bare);
             await Ui(() => Quick().RaiseEvent(new RoutedEventArgs(MenuItem.SubmenuOpenedEvent)));
         }
 

@@ -84,9 +84,9 @@ internal static partial class Program
         // 回忆册里那一行
         string Row(MilestoneState st, MilestoneCounts c, DateTime day) => string.Join("｜", Milestones.Rows(st, c, day).Select(m => (m.Reached ? "✓" : "") + m.Name + "：" + m.Tip));
         string rows = Row(old, Met(songs: 3100, paintings: 12, research: 10, replies: 5), d1.AddDays(40));
-        Check(rows.StartsWith("✓认识 30 天：2026-10-25 达成｜认识 100 天：2027-01-03 那天到，还有 59 天｜✓一起听歌 50 小时：已经达成｜一起听歌 100 小时：还差 49 小时") && !rows.Contains("周年"), "每样最高的一枚和下一枚；一百天之前不排周年");
-        Check(Row(year, Met(), new DateTime(2028, 9, 27)).Contains("✓认识两周年：2028-09-26 达成｜认识三周年：2029-09-26 那天到"), "一百天以后排周年");
-        Check(Row(s, Met(), d1) == "认识 7 天：2026-10-02 那天到，还有 6 天｜一起听歌 10 小时：还差 10 小时｜她画了 10 张：还差 10 张｜研究笔记 10 篇：还差 10 篇｜交换日记 5 次：还差 5 次", "刚认识：都还没到，写着差多少");
+        Check(rows.StartsWith("✓认识 30 天：2026-10-25 达成｜认识 100 天：将在 2027-01-03 达成，还有 59 天｜✓一起听歌 50 小时：已经达成｜一起听歌 100 小时：还差 49 小时") && !rows.Contains("周年"), "每样最高的一枚和下一枚；一百天之前不排周年");
+        Check(Row(year, Met(), new DateTime(2028, 9, 27)).Contains("✓认识两周年：2028-09-26 达成｜认识三周年：将在 2029-09-26 达成"), "一百天以后排周年");
+        Check(Row(s, Met(), d1) == "认识 7 天：将在 2026-10-02 达成，还有 6 天｜一起听歌 10 小时：还差 10 小时｜她画了 10 张：还差 10 张｜研究笔记 10 篇：还差 10 篇｜交换日记 5 次：还差 5 次", "刚认识：都还没到，写着差多少");
 
         CompanyMilestones();
 

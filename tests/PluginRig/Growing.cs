@@ -121,7 +121,7 @@ internal static partial class Program
 
             // 回忆册
             string album = await Album();
-            Ok(album.Contains("成长") && album.Contains("做熟了的事") && album.Contains("拿手") && album.Contains("学书法练到「熟手」") && !album.Contains("全部 "), "回忆册：成长那张卡搭得出来，只多一两条就不折", album);
+            Ok(album.Contains("成长") && album.Contains("做熟练的事") && album.Contains("拿手") && album.Contains("学书法练到「熟手」") && !album.Contains("全部 "), "回忆册：成长那张卡搭得出来，只多一两条就不折", album);
             ((Action<string, bool>)Get(mod, "HidePractice"))("写代码", true);
             string hid = await Ask("你最拿手什么");
             Ok(hid.Contains("你做熟了的事：") && !hid.Contains("做熟了的事：写代码") && (await Album()).Contains("她不提的："), "点了「别提」：以后不提，回忆册里列着能放回去", hid);
@@ -130,7 +130,7 @@ internal static partial class Program
 
             On(false);
             string off = await Ask("你最拿手什么"), offAlbum = await Album();
-            Ok(!off.Contains("做熟了") && !offAlbum.Contains("做熟了的事") && Get(mod, "Growth") is Delegate g && g.DynamicInvoke() == null, "设置里关掉：什么都不给，回忆册里也没有", off + "\n" + offAlbum);
+            Ok(!off.Contains("做熟了") && !offAlbum.Contains("做熟练的事") && Get(mod, "Growth") is Delegate g && g.DynamicInvoke() == null, "设置里关掉：什么都不给，回忆册里也没有", off + "\n" + offAlbum);
             On(true);
             Ok((await Ask("你最拿手什么")).Contains("你做熟了的事"), "再打开：又有了");
 

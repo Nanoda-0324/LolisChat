@@ -8,14 +8,14 @@ using LolisChat.Kernel.Settings;
 
 namespace LolisChat.Features.Memory
 {
-    [SettingsSection("knowledge", "记忆与记录", "知识库", Summary = "把资料（.txt、.md）放进知识库，聊到相关的她会翻。查找在本机，不花钱。", Order = 0.8)]
+    [SettingsSection("knowledge", "记忆与记录", "知识库", Summary = "把资料（.txt、.md）放进知识库，聊到相关的她会查阅。查找在本机，不产生费用。", Order = 0.8)]
     public sealed class KnowledgeConfig
     {
-        [Setting("按你的话翻资料", Switch = true, Hint = "关掉她就看不到知识库")]
+        [Setting("按你的话翻资料", Switch = true, Hint = "关闭后她无法看到知识库")]
         public bool Enabled { get; set; } = true;
-        [Setting("一次最多附几段", Unit = "段", Min = 1, Max = 8, Level = SettingLevel.Tune, Hint = "越多越懂，也越贵")]
+        [Setting("一次最多附几段", Unit = "段", Min = 1, Max = 8, Level = SettingLevel.Tune, Hint = "段数越多，她了解得越全，费用越高")]
         public int MaxHits { get; set; } = 3;
-        [Setting("像到多少才附", Min = 0.2, Max = 0.95, Level = SettingLevel.Tune, Hint = "调高就只附很像的")]
+        [Setting("相似度达到多少才附带", Min = 0.2, Max = 0.95, Level = SettingLevel.Tune, Hint = "调高后只附带更相关的片段", Keywords = "像到多少才附")]
         public double MinScore { get; set; } = 0.5;
         [Setting("每段最多几个字", Unit = "字", Min = 80, Max = 1200, Level = SettingLevel.Tune, Hint = "短的找得准，长的更完整")]
         public int ChunkChars { get; set; } = 300;

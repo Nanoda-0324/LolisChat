@@ -12,20 +12,20 @@ namespace LolisChat.Features.Companion
     public sealed class MomentsConfig
     {
         /// <summary>他在电脑前时她吃到东西：算理她，心气小涨（礼物、零食多一点）。</summary>
-        [Setting("喂她也算理她", Level = SettingLevel.Tune)]
+        [Setting("喂她也算理她", Hint = "喂她会增加心气，也不算冷落她", Level = SettingLevel.Tune)]
         public bool Feed { get; set; } = true;
-        [Setting("喂一次加", Hint = "零食、礼物加得更多", Level = SettingLevel.Lab, Min = 0, Max = 20)]
+        [Setting("每次投喂增加的心气", Hint = "零食、礼物加得更多", Level = SettingLevel.Lab, Min = 0, Max = 20, Keywords = "喂一次加")]
         public double FeedGain { get; set; } = 2;
-        [Setting("喂食加分至少隔", Unit = "分钟", Level = SettingLevel.Lab, Min = 0, Max = 240)]
+        [Setting("投喂加分的最短间隔", Unit = "分钟", Level = SettingLevel.Lab, Min = 0, Max = 240, Keywords = "喂食加分至少隔")]
         public double FeedCooldownMinutes { get; set; } = 10;
         /// <summary>VPet 没说是谁喂的时候（别的 mod 喂的）：吃到东西前多少秒内他动过键鼠，才算他喂的。</summary>
-        [Setting("算你喂的：之前多少秒内动过键鼠", Unit = "秒", Level = SettingLevel.Lab, Min = 1, Max = 600, Hint = "分不清是谁喂的时候用")]
+        [Setting("投喂前多少秒内用过键盘鼠标，算你喂的", Unit = "秒", Level = SettingLevel.Lab, Min = 1, Max = 600, Hint = "VPet 没有记录是谁喂的时，按这个判断", Keywords = "算你喂的：之前多少秒内动过键鼠")]
         public double FedWithinSeconds { get; set; } = 20;
 
         /// <summary>心气掉进更低的一档（平常以下）时，她嘀咕一句（「情绪对话」里的「入口台词」）。</summary>
-        [Setting("心气掉档时嘀咕一句", Level = SettingLevel.Tune, Costs = true)]
+        [Setting("心气降档时自言自语一句", Level = SettingLevel.Tune, Costs = true, Keywords = "心气掉档时嘀咕一句")]
         public bool BandLine { get; set; } = true;
-        [Setting("掉档嘀咕至少隔", Unit = "分钟", Level = SettingLevel.Lab, Min = 0, Max = 1440)]
+        [Setting("心气降档时自言自语的最短间隔", Unit = "分钟", Level = SettingLevel.Lab, Min = 0, Max = 1440, Keywords = "掉档嘀咕至少隔")]
         public double BandLineGapMinutes { get; set; } = 120;
     }
 

@@ -79,7 +79,7 @@ namespace LolisChat.Plugin
         private void Render()
         {
             _content.Children.Clear();
-            if (Face() is not { } face) { _content.Children.Add(SettingsTheme.Small("小铺没启动起来，日志里有原因。")); return; }
+            if (Face() is not { } face) { _content.Children.Add(SettingsTheme.Small("小铺没有启动，请查看日志了解原因。")); return; }
             var mine = face.Looks.Where(r => r.Unlocked).ToList();
             var title = SettingsTheme.Title("小铺");
             title.Margin = new Thickness(2, 0, 14, 0);
@@ -107,12 +107,12 @@ namespace LolisChat.Plugin
 
         private void AddStore(ShopFace face, bool whole)
         {
-            var today = SettingsTheme.Small((face.Today == 0 ? "今天还没有星糖进账。" : $"今天 +{face.Today}：{face.From}。")
-                + $"今日委托 {Stars.Daily} 颗，小委托 {Stars.Small} 颗（一天最多 {Stars.SmallPerDay} 个），心愿 {Stars.Wish(0)}～{Stars.Wish(1)} 颗，里程碑 {Stars.Milestone} 颗，今日委托每连着七天再加 {Stars.Week} 颗。");
+            var today = SettingsTheme.Small((face.Today == 0 ? "今天还没有获得星糖。" : $"今天 +{face.Today}：{face.From}。")
+                + $"今日委托 {Stars.Daily} 颗，小委托 {Stars.Small} 颗（每天最多 {Stars.SmallPerDay} 个），心愿 {Stars.Wish(0)}～{Stars.Wish(1)} 颗，里程碑 {Stars.Milestone} 颗，今日委托每连续七天再加 {Stars.Week} 颗。");
             today.Margin = new Thickness(2, 0, 0, 16);
             _content.Children.Add(today);
-            Group("能换的", "只换样子。皮肤、气泡、特效先试十秒再决定。", face.Goods.Where(g => !g.Festive).ToList(), false, whole ? "都换到手了。" : null);
-            Group("节日专属", "从过节那天起一周，VPet 开着就白送；过后用星糖换。", face.Goods.Where(g => g.Festive).ToList(), face.Ahead, null);
+            Group("可兑换", "只改变外观。皮肤、气泡、特效可以先试用十秒再决定。", face.Goods.Where(g => !g.Festive).ToList(), false, whole ? "已全部兑换。" : null);
+            Group("节日专属", "从节日当天起一周内，开着 VPet 就会免费送给你，之后用星糖兑换。", face.Goods.Where(g => g.Festive).ToList(), face.Ahead, null);
         }
 
         /// <summary>右上角：有几颗。</summary>
@@ -147,15 +147,15 @@ namespace LolisChat.Plugin
             _content.Children.Add(new StackPanel { Margin = new Thickness(2, 0, 0, 0), Children = { name, say, body } });
         }
 
-        private static Shelf Secret() => new Shelf { Children = { LookTile.Blank("还没到", "到了那天自己会来") } };
+        private static Shelf Secret() => new Shelf { Children = { LookTile.Blank("还没到", "到节日当天自动获得") } };
 
-        /// <summary>架上的一格：最下面是「试一试」和几颗。</summary>
+        /// <summary>架上的一格：最下面是「试用」和几颗。</summary>
         private Border Goods(ShopRow g)
         {
             FrameworkElement? test = null;
             if (LooksCard.CanTry(g.Look.Kind))
             {
-                var b = SettingsTheme.GoLink("试一试", 11.5);
+                var b = SettingsTheme.GoLink("试用", 11.5);
                 b.Click += (_, _) => { if (_sample == null) _host.Looks.Try(g.Look); };
                 test = b;
             }
@@ -176,12 +176,12 @@ namespace LolisChat.Plugin
             back.Tick += (_, _) => { back.Stop(); asked = false; b.IsEnabled = true; b.Content = price; };
             b.Click += (_, _) =>
             {
-                if (!asked) { asked = true; b.Content = "确定换？"; back.Start(); return; }
+                if (!asked) { asked = true; b.Content = "确定兑换？"; back.Start(); return; }
                 back.Stop();
                 if (_sample != null) return;
                 b.IsEnabled = false;
                 if (_host.Stars.Buy(g.Look.Id) == BuyResult.Ok) return;   // 整页会重画
-                b.Content = "没换成，等会儿再试";
+                b.Content = "兑换失败，请稍后再试";
                 back.Start();
             };
             return b;
@@ -192,8 +192,8 @@ namespace LolisChat.Plugin
         private void AddMine(IReadOnlyList<LookRow> mine)
         {
             var body = LooksCard.Wearing(mine, (kind, id) => { if (_sample == null) _host.Looks.Wear(kind, id); }, kind => kind == LookKind.Panel ? PanelSwitches() : null);
-            if (mine.Count == 0) body.Children.Add(SettingsTheme.Small("还没有。攒贴纸或者用星糖换。"));
-            Put("装扮", "点一下换上；「原来的」随时换得回去。", body);
+            if (mine.Count == 0) body.Children.Add(SettingsTheme.Small("还没有装扮。可以攒贴纸解锁，或者用星糖兑换。"));
+            Put("装扮", "点一下换上，选「原来的」可以随时换回。", body);
         }
 
         /// <summary>主面板皮肤底下那两个开关（和设置「表现 → 皮肤」是同两项）。</summary>
@@ -212,8 +212,8 @@ namespace LolisChat.Plugin
                 AutomationProperties.SetName(key, text);
                 row.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, ToolTip = tip, Background = Brushes.Transparent, Children = { key, name } });
             }
-            Add("VPet 界面跟着皮肤", "VPet 自己的设置、商店、工作这些窗口用同一套颜色；没穿皮肤就是 VPet 原来的主题", cfg.Value.SyncVPet, (c, on) => c.SyncVPet = on);
-            Add("动态皮肤", "花瓣会落、小猫会走；全屏打游戏、面板最小化时本来就停着", cfg.Value.Falling, (c, on) => c.Falling = on);
+            Add("VPet 界面跟着皮肤", "VPet 的设置、商店、工作等窗口使用同一套颜色，不用皮肤时是 VPet 原来的主题", cfg.Value.SyncVPet, (c, on) => c.SyncVPet = on);
+            Add("动态皮肤", "花瓣会飘落、小猫会走动。全屏游戏或面板最小化时自动停止", cfg.Value.Falling, (c, on) => c.Falling = on);
             return row;
         }
 
@@ -221,7 +221,7 @@ namespace LolisChat.Plugin
         {
             var body = LooksCard.Sections(face.Guide, g => g.Look.Kind, Entry);
             if (face.Ahead) body.Children.Add(Secret());
-            Put("图鉴", "全部的样子，写着怎么来的、怎么得。还没到的节日不算在数里。", body);
+            Put("图鉴", "全部装扮和获取方式。还没到的节日不计入总数。", body);
         }
 
         private Border Entry(GuideRow g)

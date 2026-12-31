@@ -15,55 +15,55 @@ namespace LolisChat.Features.Life
     /// 自己找事做的设置（settings.json 的「selfcare」节）。行为参考创意工坊的 SelfCare 插件（GPL-3.0，这里只照着行为重写，没拷代码），
     /// 顺手修了它的几个毛病：心情阈值写成整数除法（几乎从不去玩）、挑不到活时死循环、开工失败后永远不再挑。
     /// </summary>
-    [SettingsSection("selfcare", "她的生活", "自己找事做", Summary = "玩随她；工作、学习要先在 VPet 里签套餐。", Order = 1)]
+    [SettingsSection("selfcare", "她的生活", "自己找事做", Summary = "玩由她自己决定，工作和学习要先在 VPet 里签套餐。", Order = 1)]
     [SettingPreset("工作频率", "很少|少|适中|多|很多", "restMinMinutes=120,90,60,30,2; restMaxMinutes=240,180,120,60,10",
-        Hint = "很少约三成时间在干活，适中约一半")]
+        Hint = "「很少」约三成时间在工作，「适中」约一半")]
     public sealed class SelfCareConfig
     {
         [Setting("自己找事做", Hint = "闲着会去玩，签了套餐也会工作、学习", Switch = true)]
         public bool Enabled { get; set; } = true;
         /// <summary>模型挑活每天最多几次，用完当天改本地挑。</summary>
-        [Setting("每天最多问她几次", Unit = "次", Hint = "问满了就按心情挑，不花钱", Min = 0, Max = 500, Level = SettingLevel.Tune, Costs = true)]
+        [Setting("每天最多问她几次", Unit = "次", Hint = "达到上限后按心情选择，不产生费用", Min = 0, Max = 500, Level = SettingLevel.Tune, Costs = true)]
         public int ModelPickDailyCap { get; set; } = 40;
         /// <summary>
         /// 每次该挑活时问她的概率（0~1）；0 = 从不问、全部本地按心情挑，不花钱。
         /// 挑活不出声，问她只是挑得更像她，所以默认只问三成。
         /// </summary>
-        [Setting("问她想干什么的比例", Hint = "其余按心情挑，0 = 从不问", Min = 0, Max = 1, Costs = true, Level = SettingLevel.Tune)]
+        [Setting("选活动时问她的比例", Hint = "其余按心情挑，0 = 从不问", Min = 0, Max = 1, Costs = true, Level = SettingLevel.Tune, Keywords = "问她想干什么的比例")]
         public double ModelPickChance { get; set; } = 0.3;
         /// <summary>一件活干完（或刚启动）后，先歇这么久（分钟，随机取区间内一个值）。「工作频率」那根滑条改的就是这两项。</summary>
-        [Setting("干完先歇（最短）", Unit = "分钟", Min = 0, Max = 240, Level = SettingLevel.Tune)]
+        [Setting("做完一件事后休息（最短）", Unit = "分钟", Min = 0, Max = 240, Level = SettingLevel.Tune, Keywords = "干完先歇（最短）")]
         public double RestMinMinutes { get; set; } = 60;
-        [Setting("干完先歇（最长）", Unit = "分钟", Min = 0, Max = 240, Level = SettingLevel.Tune)]
+        [Setting("做完一件事后休息（最长）", Unit = "分钟", Min = 0, Max = 240, Level = SettingLevel.Tune, Keywords = "干完先歇（最长）")]
         public double RestMaxMinutes { get; set; } = 120;
         /// <summary>他说完话这么多分钟内不自己跑去干活（免得聊着聊着人走了）。</summary>
-        [Setting("你说完话多久内不跑开", Unit = "分钟", Min = 0, Max = 120, Level = SettingLevel.Tune)]
+        [Setting("你说完话后，多久内她不去做别的事", Unit = "分钟", Min = 0, Max = 120, Level = SettingLevel.Tune, Keywords = "你说完话多久内不跑开")]
         public double UserQuietMinutes { get; set; } = 3;
         /// <summary>饱腹或口渴低于上限的这个比例就不挑活（VPet 也不会让她开工）。</summary>
-        [Setting("饿了渴了不挑活", Min = 0, Max = 1, Level = SettingLevel.Tune)]
+        [Setting("饱腹、口渴低于多少时，不找事做", Min = 0, Max = 1, Level = SettingLevel.Tune, Keywords = "饿了渴了不挑活")]
         public double HungerFloor { get; set; } = 0.2;
         /// <summary>交给模型后她决定接着歇：至少这么多分钟后再问她（省 API，也免得一直催她）。</summary>
-        [Setting("她说歇着后多久再挑", Unit = "分钟", Min = 0, Max = 240, Level = SettingLevel.Tune)]
+        [Setting("她想继续休息时，多久后再问她", Unit = "分钟", Min = 0, Max = 240, Level = SettingLevel.Tune, Keywords = "她说歇着后多久再挑")]
         public double ModelRestMinutes { get; set; } = 20;
         /// <summary>她连续说歇着几次后，下一次改为本地按心情挑（不问她）。</summary>
-        [Setting("连着说歇几次就不问她了", Unit = "次", Min = 0, Max = 10, Level = SettingLevel.Lab)]
+        [Setting("连续想休息几次后，下次不问她", Unit = "次", Min = 0, Max = 10, Level = SettingLevel.Lab, Keywords = "连着说歇几次就不问她了")]
         public int MaxModelRests { get; set; } = 1;
         /// <summary>没签套餐（到期、等级不够也算）时想去工作、学习：来问他，点了头才去。关掉就只去玩。</summary>
-        [Setting("没签套餐时来问你", Hint = "VPet 不许她没套餐就自己开工，所以来问你", Level = SettingLevel.Tune, Costs = true)]
+        [Setting("没签套餐时来问你", Hint = "VPet 不允许她没有套餐就自己去工作，所以来问你", Level = SettingLevel.Tune, Costs = true)]
         public bool AskToWork { get; set; } = true;
-        [Setting("一天最多来问几次", Unit = "次", Hint = "你没答应的话，下次会隔更久", Min = 0, Max = 20, Level = SettingLevel.Tune)]
+        [Setting("每天最多来问几次", Unit = "次", Hint = "你没答应的话，下次会隔更久", Min = 0, Max = 20, Level = SettingLevel.Tune, Keywords = "一天最多来问几次")]
         public int AskToWorkDailyCap { get; set; } = 4;
         /// <summary>挑活时算不算上 LolisChat 添的两样玩耍（<see cref="Life.Hobbies"/>）。</summary>
-        [Setting("闲了随手画画、翻资料", Hint = "时间短也简单，出涂鸦和小记", Level = SettingLevel.Tune, Costs = true)]
+        [Setting("闲了随手画画、翻资料", Hint = "用时短、内容简单，留下涂鸦和小记", Level = SettingLevel.Tune, Costs = true)]
         public bool OwnHobbies { get; set; } = true;
         /// <summary>按等级自动加倍（和 SelfCare 一样：倍率 = min(4000,等级) / (档位+10)）。</summary>
         [Setting("按等级加倍", Hint = "收获和用时一起翻倍", Level = SettingLevel.Tune)]
         public bool AutoDouble { get; set; } = true;
         /// <summary>别的自理 mod 在加载时让路：它挑活，这里只播报。按程序集名认，逗号隔开。</summary>
-        [Setting("别的自理 mod 在就让路", Hint = "写 mod 的文件名，逗号隔开", Level = SettingLevel.Lab)]
+        [Setting("装了这些自理模组时让路", Hint = "填模组的文件名，用逗号隔开", Level = SettingLevel.Lab, Keywords = "别的自理 mod 在就让路")]
         public string YieldTo { get; set; } = "VPet.Plugin.SelfCare";
         /// <summary>他在放歌、她闲着时先挑「\应援/」（搭配 mod「歌舞应援」的活；没装就没有这件活，这项不起作用）。</summary>
-        [Setting("你放歌时更爱去应援", Hint = "要装创意工坊的「歌舞应援」", Level = SettingLevel.Tune)]
+        [Setting("你播放音乐时，优先去应援", Hint = "要装创意工坊的「歌舞应援」", Level = SettingLevel.Tune, Keywords = "你放歌时更爱去应援")]
         public bool CheerWithMusic { get; set; } = true;
 
         /// <summary>让路名单拆开（逗号、分号都行）。</summary>
@@ -79,11 +79,14 @@ namespace LolisChat.Features.Life
 
         public static SelfCareConfig LoadOrCreate(string path) => ConfigFile.LoadOrCreate<SelfCareConfig>(path, Normalize);
 
+        internal bool HoursOff { get; private set; }
+
         /// <summary>时段内（分时段设置）用的那份：歇多久、问模型的比例换成时段内的。不在时段里就是自己。</summary>
         public SelfCareConfig During(HourProfile h)
         {
             if (h == null) return this;
             var c = (SelfCareConfig)MemberwiseClone();
+            c.HoursOff = !h.Activity;
             c.RestMinMinutes = h.RestMinMinutes ?? RestMinMinutes;
             c.RestMaxMinutes = h.RestMaxMinutes ?? RestMaxMinutes;
             c.ModelPickChance = h.ModelPickChance ?? ModelPickChance;
@@ -263,12 +266,12 @@ namespace LolisChat.Features.Life
         }
 
         /// <summary>真要发挑活请求了：占掉今天的一次（还有余量才占，返回占没占上）。</summary>
-        public bool UseModel(SelfCareConfig cfg, DateTime now)
+        public bool UseModel(SelfCareConfig cfg, DateTime now, bool byUser = false)
         {
             lock (_sync)
             {
                 RollDay(now);
-                if (_modelCount >= cfg.ModelPickDailyCap) return false;
+                if ((!byUser && (cfg.HoursOff || cfg.ModelPickChance <= 0)) || _modelCount >= cfg.ModelPickDailyCap) return false;
                 _modelCount++;
                 return true;
             }
@@ -295,11 +298,11 @@ namespace LolisChat.Features.Life
         /// 挑活请求回来、真开工前再看一眼：设置还开着、这期间他没开口（他说完话 n 分钟内不跑开的规矩照样算）。
         /// 请求在路上时他来说话、或者把自理关了，这次挑的就作废。
         /// </summary>
-        public bool StillWanted(SelfCareConfig cfg, DateTime askedAt, DateTime now)
+        public bool StillWanted(SelfCareConfig cfg, DateTime askedAt, DateTime now, bool byUser = false)
         {
             lock (_sync)
             {
-                if (!cfg.Enabled) return false;
+                if (!cfg.Enabled || (!byUser && cfg.HoursOff)) return false;
                 if (_lastUser > askedAt && _lastUser <= now) return false;
                 return !Later.Within(_lastUser, now, TimeSpan.FromMinutes(cfg.UserQuietMinutes));
             }

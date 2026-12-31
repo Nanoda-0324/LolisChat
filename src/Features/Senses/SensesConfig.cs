@@ -6,7 +6,7 @@ namespace LolisChat.Features.Senses
     /// <summary>
     /// 桌面感知的开关，改了几秒内生效。（心愿单、小书架的开关以前也放在这里，现在各回各的节：wishlist、bookshelf。）
     /// </summary>
-    [SettingsSection("senses", "能力与安全", "她能感知什么", Summary = "你在放的歌、在用的程序、电脑累不累。", Order = 1)]
+    [SettingsSection("senses", "能力与安全", "她能感知什么", Summary = "你在播放的歌、在用的程序、电脑运行状态。", Order = 1)]
     public sealed class SensesConfig
     {
         /// <summary>听歌：认出常见播放器窗口标题里的歌名。</summary>

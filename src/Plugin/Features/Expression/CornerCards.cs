@@ -54,7 +54,7 @@ namespace LolisChat.Plugin
         /// <summary>现在先别弹（他让她安静一会儿）：模块启动时接上；返回 true 时新来的卡片排着。</summary>
         public static Func<bool> Held = () => false;
 
-        /// <summary>全屏时要不要把开着的卡片藏起来（设置里「全屏时只记不弹」）。</summary>
+        /// <summary>全屏时要不要把开着的卡片藏起来（设置里「全屏时只记录，不弹出」）。</summary>
         public static Func<bool> HideOnFullscreen = () => true;
 
         /// <summary>排着队还没弹的有几张。</summary>
@@ -234,7 +234,7 @@ namespace LolisChat.Plugin
             int start = Math.Max(0, list.Count - BubbleReplayLogic.MaxShow);
             if (start > 0)
             {
-                var more = PaperCard.Small("……前面还有 " + start + " 句（能翻聊天）");
+                var more = PaperCard.Small("……前面还有 " + start + " 句（可以在聊天记录里查看）");
                 more.Margin = new Thickness(0, 0, 0, 6);
                 panel.Children.Add(more);
             }

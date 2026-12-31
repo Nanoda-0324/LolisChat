@@ -49,7 +49,7 @@ namespace LolisChat.Plugin
         private ActRules Rules => new ActRules(Host.Settings.Body.Value.Rules);
 
         /// <summary>总表里写的是「他」，给他看时叫「你」。</summary>
-        internal static string Shown(string name) => name.Replace('他', '你');
+        internal static string Shown(string name) => name.Replace('他', '你').Replace("干活歇一下", "工作时休息").Replace("干完活", "工作做完");
 
         /// <summary>动作给他看的名字。</summary>
         internal static string ActName(string tag) => tag == ActBook.Native ? ActPresets.Stock : tag;
@@ -104,7 +104,7 @@ namespace LolisChat.Plugin
         {
             bool on = rules.On(o), editing = !o.Fixed && _editing == o.Key;
             var chosen = rules.Chosen(o).Where(Can).ToList();
-            var dot = new Ellipse { Width = 6, Height = 6, Fill = SettingsTheme.PaleGold, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Visibility = rules.Touched(o) ? Visibility.Visible : Visibility.Hidden, ToolTip = "改过" };
+            var dot = new Ellipse { Width = 6, Height = 6, Fill = SettingsTheme.PaleGold, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Visibility = rules.Touched(o) ? Visibility.Visible : Visibility.Hidden, ToolTip = "已修改" };
             var name = SettingsTheme.Body(Shown(o.Short));
             name.VerticalAlignment = VerticalAlignment.Center;
             var acts = new TextBlock
@@ -148,9 +148,9 @@ namespace LolisChat.Plugin
         private void Try(ActOccasion o, IReadOnlyList<string> chosen)
         {
             var can = chosen.Select(t => t != ActBook.Native ? t : o.Own ?? t).Where(Host.Speech.Has).ToList();
-            if (can.Count == 0) { _v.Toast(chosen.Count == 0 ? "这时候什么都不做" : chosen.Contains(ActBook.Native) ? "这一条照 VPet 原版的来" : "这几样现在的形象里都没有", undo: false); return; }
+            if (can.Count == 0) { _v.Toast(chosen.Count == 0 ? "这时候什么都不做" : chosen.Contains(ActBook.Native) ? "这一条照 VPet 原版的来" : "这几个动作，当前形象里都没有", undo: false); return; }
             int at = _turn.TryGetValue(o.Key, out int n) ? n % can.Count : 0;
-            if (!Rehearse(can[at], o, can.Count > 1 ? $"（{at + 1}/{can.Count}，再点做下一样）" : "")) return;
+            if (!Rehearse(can[at], o, can.Count > 1 ? $"（{at + 1}/{can.Count}，再点一次做下一个）" : "")) return;
             _turn[o.Key] = at + 1;
         }
 

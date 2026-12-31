@@ -158,7 +158,7 @@ namespace LolisChat
                 });
         }
 
-        private static string OwnerName(string? owner) => string.IsNullOrWhiteSpace(owner) ? "未署名的 mod" : owner.Trim();
+        private static string OwnerName(string? owner) => string.IsNullOrWhiteSpace(owner) ? "未署名的模组" : owner.Trim();
         private static LolisChatPlugin? Host() { lock (Sync) return _host; }
 
         /// <summary>到 UI 线程上做，等它做完；没启动、出错、三秒没轮上都算没做成（对方可能正占着 UI 线程等我们，不能一直等）。</summary>

@@ -49,7 +49,7 @@ namespace LolisChat.Kernel.Settings
                 if (kv.Value is JsonObject section) result[kv.Key] = section.DeepClone();
             // 仅本程序明确导出的空信封可以代表全默认。裸 JSON 至少要有一个认识的节。
             if (body.Count == 0 && !ReferenceEquals(body, root)) return result;
-            if (result.Count == 0) { error = "里面没有设置"; return null; }
+            if (result.Count == 0) { error = "文件中没有设置项"; return null; }
             if (knownSection == null)
             {
                 var keys = typeof(SettingsTransfer).Assembly.GetTypes()

@@ -100,7 +100,7 @@ internal static partial class Program
             string here = Directory.CreateDirectory(Path.Combine(dir, "甲项目")).FullName;
             var items = new List<WorkProject> { new WorkProject { Name = "默认", History = "h" }, new WorkProject { Name = "甲项目", Dir = here, History = "a" }, new WorkProject { Name = "Alpha", Dir = here, History = "b" }, new WorkProject { Name = "Alpha 2", Dir = here, History = "c" }, new WorkProject { Name = "没了的", Dir = Path.Combine(dir, "没有"), History = "d" } };
             Check(ProjectOpening.Find(items, "alpha", "默认").hit?.Name == "Alpha" && ProjectOpening.Find(items, "甲", "默认").hit?.Name == "甲项目", "找项目：一字不差的优先，只有一个沾边的就是它");
-            Check(ProjectOpening.Find(items, "alph", "默认") is (null, var many) && many.Contains("Alpha、Alpha 2") && ProjectOpening.Find(items, "", "默认").say.Contains("默认（现在的）") && ProjectOpening.Find(items, "乙", null).say.StartsWith("没有叫「乙」"), "对得上几个、没写、找不到：列出来");
+            Check(ProjectOpening.Find(items, "alph", "默认") is (null, var many) && many.Contains("Alpha、Alpha 2") && ProjectOpening.Find(items, "", "默认").say.Contains("默认（当前）") && ProjectOpening.Find(items, "乙", null).say.StartsWith("没有叫「乙」"), "对得上几个、没写、找不到：列出来");
 
             var hands = new FakeHands();
             var r = ProjectOpening.Run(items[1], "默认", hands);

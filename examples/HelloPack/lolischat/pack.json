@@ -1,4 +1,4 @@
-// LolisChat 内容包示例。不用写代码：一个 VPet mod 的文件夹里放 lolischat\pack.json 就行。
+// LolisChat 内容包示例。不用写代码：一个 VPet 模组的文件夹里放 lolischat\pack.json 就行。
 // 每一项的写法见 docs/改装指南.md 的「内容包」。改完在她头上那个输入框里发「/调试 内容包」，会重新读一遍，写错的地方逐条告诉你，不用重启。
 {
   "format": 1,

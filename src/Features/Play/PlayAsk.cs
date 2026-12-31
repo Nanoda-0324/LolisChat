@@ -31,7 +31,7 @@ namespace LolisChat.Features.Play
     public sealed record PlayMoment
     {
         public DateTime Now { get; init; }
-        /// <summary>小游戏、「她会主动找你玩」、「主动找你说话」都开着，VPet 选的聊天接口是我们。</summary>
+        /// <summary>小游戏、「她会主动找你玩」、「主动搭话」都开着，VPet 选的聊天接口是我们。</summary>
         public bool Allowed { get; init; }
         /// <summary>他和她玩过。</summary>
         public bool Played { get; init; }

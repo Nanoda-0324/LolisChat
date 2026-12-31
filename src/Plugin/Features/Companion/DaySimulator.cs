@@ -82,7 +82,7 @@ namespace LolisChat.Plugin
 
             int talk = r.Count("开口"), mutter = r.Count("嘀咕"), quest = r.Count("委托"), done = r.Count("报喜"), chat = r.Count("他说话"), reply = r.Count("他回了"), invite = r.Count("邀请");
             var o = new Outcome { Result = r, Cost = cost };
-            o.Summary = Num.Format($"她主动找你 {talk} 次、嘀咕 {mutter} 次、出委托 {quest} 个（做到 {done} 个）{(invite > 0 ? "、叫你一起玩 " + invite + " 次" : "")}；你找她 {chat} 次、回她 {reply} 次。大约花 ¥{cost:0.00}（按最近 30 天每次的平均价）。");
+            o.Summary = Num.Format($"她主动搭话 {talk} 次、自言自语 {mutter} 次、发布委托 {quest} 个（做到 {done} 个）{(invite > 0 ? "、叫你一起玩 " + invite + " 次" : "")}；你找她 {chat} 次、回她 {reply} 次。大约花 ¥{cost:0.00}（按最近 30 天每次的平均价）。");
             try
             {
                 var budget = host.Kernel?.Budget;
@@ -90,15 +90,15 @@ namespace LolisChat.Plugin
                 {
                     int capTalk = budget.Cap(CostKind.Proactive), capSide = budget.Cap(CostKind.Side);
                     int side = mutter + quest + done;
-                    if (capTalk > 0 && talk > capTalk) o.Notes.Add($"主动开口 {talk} 次超过了预算的每天 {capTalk} 次，超出的会被预算拦下");
-                    if (capSide > 0 && side > capSide) o.Notes.Add($"后台小请求（嘀咕、委托、报喜）{side} 次超过了预算的每天 {capSide} 次");
+                    if (capTalk > 0 && talk > capTalk) o.Notes.Add($"主动搭话 {talk} 次，超过了预算里每天的 {capTalk} 次，超出的不会说出来");
+                    if (capSide > 0 && side > capSide) o.Notes.Add($"后台小请求（自言自语、委托、报喜）{side} 次，超过了预算里每天的 {capSide} 次");
                 }
             }
             catch { }
-            if (pc.Drive.Mode != "on") o.Notes.Add($"开口欲现在是「{pc.Drive.Mode}」：模拟按设置走，开口欲只记不说时，她平常找你说话的次数会少");
-            if (pc.OnlyAsked) o.Notes.Add("对话模式是「被动应答」：她不起头");
+            if (pc.Drive.Mode != "on") o.Notes.Add($"开口欲现在是「{pc.Drive.Mode}」：模拟按设置走，开口欲只记不说时，她平常主动搭话的次数会减少");
+            if (pc.OnlyAsked) o.Notes.Add("对话模式是「被动应答」：她不会主动搭话");
             if (host.Settings.Hours.Value.Enabled) o.Notes.Add("「分时段设置」已开启：主动搭话、自言自语与小委托在时段内按单独的设置模拟");
-            if (!pc.Enabled) o.Notes.Add("主动找你说话关着");
+            if (!pc.Enabled) o.Notes.Add("「主动搭话」已关闭");
             return o;
         }
 
@@ -135,7 +135,7 @@ namespace LolisChat.Plugin
             chat.MinWidth = 110;
             foreach (var c in Chattiness) chat.Items.Add(new ComboBoxItem { Content = c.name, Tag = c.perHour });
             chat.SelectedIndex = 1;
-            var run = SettingsTheme.Button("跑一天", primary: true);
+            var run = SettingsTheme.Button("模拟一天", primary: true);
             var result = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
             int runs = 0;
             run.Click += async (_, __) =>
@@ -151,7 +151,7 @@ namespace LolisChat.Plugin
                     Show(result, o, runs);
                     Log.Write($"一天模拟器：{name}、{per}/时 → " + o.Summary);
                 }
-                catch (Exception ex) { result.Children.Clear(); result.Children.Add(SettingsTheme.Small("没跑成：" + ex.Message, SettingsTheme.Bad)); Log.Write("一天模拟器出错：" + ex); }
+                catch (Exception ex) { result.Children.Clear(); result.Children.Add(SettingsTheme.Small("模拟失败：" + ex.Message, SettingsTheme.Bad)); Log.Write("一天模拟器出错：" + ex); }
                 finally { run.IsEnabled = true; }
             };
             var row = new WrapPanel();
@@ -173,7 +173,7 @@ namespace LolisChat.Plugin
             head.FontWeight = FontWeights.SemiBold;
             into.Children.Add(head);
             foreach (var n in o.Notes) into.Children.Add(SettingsTheme.Small("· " + n, SettingsTheme.Darken(SettingsTheme.PaleGold, 0.75)));
-            var note = SettingsTheme.Small($"第 {runs} 次：每次的骰子不一样，多跑几次看个大概。下面只列她的事（干活、他说话略过）。", SettingsTheme.Faint);
+            var note = SettingsTheme.Small($"第 {runs} 次模拟。每次的结果会有随机变化，可以多模拟几次，看大概的情况。下面只列出她主动做的事，不列工作，也不列你说的话。", SettingsTheme.Faint);
             note.Margin = new Thickness(0, 4, 0, 6);
             into.Children.Add(note);
             var list = new StackPanel();

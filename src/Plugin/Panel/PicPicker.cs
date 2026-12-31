@@ -115,7 +115,7 @@ namespace LolisChat.Plugin
             _faves = faves.Select(p => p.Name).ToHashSet();
             if (faves.Count > 0) Section("收藏", faves.Select(Again));
             if (used.Count > 0) Section("最近发过", used.Select(p => Again(p!)));
-            Section(_unsaved ? "全部（刚才没收藏上，再试一次）" : faves.Count > 0 ? "全部" : "全部（右键可以收藏）", shelf.Select(s => _tiles[s.pic.Name]));
+            Section(_unsaved ? "全部（刚才没有收藏成功，请再试一次）" : faves.Count > 0 ? "全部" : "全部（右键可以收藏）", shelf.Select(s => _tiles[s.pic.Name]));
             _page.Children.Add(AddMine());
             if (fresh.Count == 0) return;
             _loading ??= new CancellationTokenSource();

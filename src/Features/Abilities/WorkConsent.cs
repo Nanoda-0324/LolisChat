@@ -33,10 +33,10 @@ namespace LolisChat.Features.Abilities
         public string Title => Kind switch
         {
             WorkActKind.Write => IsNew ? "新建文件" : "覆盖文件",
-            WorkActKind.Edit => "改文件",
+            WorkActKind.Edit => "修改文件",
             WorkActKind.Command => "执行命令",
-            WorkActKind.Memory => "改长期记忆",
-            _ => "用外来工具",
+            WorkActKind.Memory => "修改长期记忆",
+            _ => "使用外部工具",
         };
 
         /// <summary>写、改的文件在不在 dir 里面。</summary>
@@ -118,7 +118,7 @@ namespace LolisChat.Features.Abilities
         {
             if (act.Look.Kind != CommandKind.Plain) return new WorkQuestion(act.Look.ToString(), false);
             if (act.MustAsk != null) return new WorkQuestion(act.MustAsk, false);
-            lock (_sync) return _fromChat && !_allowed ? new WorkQuestion("这件活是从聊天带来的", true) : null;
+            lock (_sync) return _fromChat && !_allowed ? new WorkQuestion("这个任务是从聊天带来的", true) : null;
         }
     }
 

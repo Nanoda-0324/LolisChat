@@ -139,7 +139,7 @@ namespace LolisChat.Plugin
             string Save()
             {
                 string tier = eTier.SelectedIndex >= 0 ? tiers[eTier.SelectedIndex] : MemoryTier.Common;
-                if (string.IsNullOrWhiteSpace(eContent.Text)) { status.Foreground = Brushes.Firebrick; return status.Text = "全文不能是空的"; }
+                if (string.IsNullOrWhiteSpace(eContent.Text)) { status.Foreground = Brushes.Firebrick; return status.Text = "全文不能为空"; }
                 int id;
                 if (current == null)
                     id = mem.AddFromPanel(tier, eContent.Text, eSummary.Text, eTopic.Text, ePinned.IsChecked == true).Id;
@@ -150,13 +150,13 @@ namespace LolisChat.Plugin
                     {
                         current = null;   // 改着的工夫被整理或删掉了：字还在框里，再存就当新的一条
                         status.Foreground = Brushes.Firebrick;
-                        return status.Text = $"#{id} 已经不在了（刚被整理或删掉）。再存一次就当新的一条记下";
+                        return status.Text = $"#{id} 已不存在（刚被整理或删除），再次保存会作为新记忆记下";
                     }
                 }
                 Log.Write($"设置页：记忆 #{id} 已保存");
                 RefreshList(id);
                 Show(mem.Get(id));
-                status.Foreground = Brushes.SeaGreen; status.Text = $"#{id} 已保存。下次重建时进 system（或点「立即生效」）";
+                status.Foreground = Brushes.SeaGreen; status.Text = $"#{id} 已保存，下次重建时加入系统提示（或点「立即生效」）";
                 unsaved.Recheck();
                 return null;
             }
@@ -173,7 +173,7 @@ namespace LolisChat.Plugin
             var delBtn = Btn("删除", () =>
             {
                 if (current == null) return;
-                if (MessageBox.Show($"删除 #{current.Id}「{current.Summary}」？（软删除，memory.json 里还留着）", "删除记忆", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+                if (MessageBox.Show($"删除 #{current.Id}「{current.Summary}」？（软删除，memory.json 中仍会保留）", "删除记忆", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
                 mem.ForgetId(current.Id);
                 Log.Write($"设置页：删除记忆 #{current.Id}");
                 Show(null); RefreshList();

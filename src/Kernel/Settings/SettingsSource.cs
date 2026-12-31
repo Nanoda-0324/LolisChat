@@ -148,7 +148,7 @@ namespace LolisChat.Kernel.Settings
                     last.Files.RemoveAt(i);
                 }
                 lock (_sync) _done.Remove(last);
-                return last.What + (last.Kept > 0 ? $"（后来又改过的 {last.Kept} 项没动）" : "");
+                return last.What + (last.Kept > 0 ? $"（后来改过的 {last.Kept} 项没有变动）" : "");
             }
             finally { lock (_sync) _undoing = false; }
         }

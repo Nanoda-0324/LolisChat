@@ -24,7 +24,7 @@ namespace LolisChat.Plugin
             var msgs = _host.WorkHistory.Messages;
             var results = msgs.Where(m => m.Role == "tool" && m.ToolCallId != null).GroupBy(m => m.ToolCallId).ToDictionary(g => g.Key, g => g.Last().Content);
             int start = Math.Max(0, msgs.Count - 300);
-            if (start > 0) AddNote($"（更早的 {start} 条没显示）", Brushes.Gray);
+            if (start > 0) AddNote($"（更早的 {start} 条没有显示）", Brushes.Gray);
             for (int i = start; i < msgs.Count; i++)
             {
                 var m = msgs[i];
@@ -35,7 +35,7 @@ namespace LolisChat.Plugin
                     if (m.HasToolCalls) foreach (var c in m.ToolCalls) AddToolCard(c, results.TryGetValue(c.Id, out var o) ? o : "（没有结果）", TimeSpan.Zero);
                 }
             }
-            if (msgs.Count == 0) AddNote($"「{_host.Projects.CurrentProject.Name}」：说说要干什么，她在「{Txt.Folder(_host.WorkbenchDir())}」文件夹里动手。每一步都看得到，随时能停。", Brushes.Gray, _host.WorkbenchDir());
+            if (msgs.Count == 0) AddNote($"「{_host.Projects.CurrentProject.Name}」：请写下要做的任务，她会在「{Txt.Folder(_host.WorkbenchDir())}」文件夹里完成。每一步都看得到，随时可以停止。", Brushes.Gray, _host.WorkbenchDir());
             _scroll.ScrollToEnd();
         }
 

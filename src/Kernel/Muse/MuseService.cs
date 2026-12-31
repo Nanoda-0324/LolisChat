@@ -78,11 +78,13 @@ namespace LolisChat.Kernel.Muse
         public string Text { get; init; } = "";
         /// <summary>开头的表情标签（没有为 null）。</summary>
         public string? Mood { get; init; }
-        /// <summary>她选择不说（回了「嗯」「……」或空的）。</summary>
+        /// <summary>她选择不说（回了「嗯」「……」或空的）。没写完的不算，见 <see cref="Unfinished"/>。</summary>
         public bool Silent { get; init; }
         /// <summary>没成的原因（预算到了、接口出错）。</summary>
         public string? Error { get; init; }
         public bool OverBudget { get; init; }
+        /// <summary>没成，因为到了输出上限还没写完。马上再问多半还是这样，又花得多：别隔几分钟就追着重来。</summary>
+        public bool Unfinished { get; init; }
         /// <summary>没真的试成，不算失败：线路在歇、时段内停用、没连上、被取消。数失败次数的地方别把它算进去，过一会儿再来。</summary>
         public bool Skipped { get; init; }
         // 退出仍退本地预算，但已经发走的请求不能据此认定可以重发。
@@ -177,7 +179,23 @@ namespace LolisChat.Kernel.Muse
             {
                 ctx = _context(req);
                 var messages = Build(req, ctx);
-                reply = await _model.CompleteAsync(messages, new ModelOptions { MaxTokens = req.MaxTokens, Thinking = req.Thinking, Tag = req.Purpose, OnSent = () => sent = true }, ct).ConfigureAwait(false);
+                // 拼接实况也可能等到下一时段，发出前再看一次。手动请求和已开工的例外照旧。
+                if (!req.ByUser && _hours?.Wait(req.Matter) is string paused)
+                {
+                    _budget.Refund(req.Cost, day);
+                    return new MuseReply { Ok = false, Skipped = true, Error = paused };
+                }
+                Action? ReserveRetry()
+                {
+                    if (ct.IsCancellationRequested || _model.Resting != null || (!req.ByUser && _hours?.Wait(req.Matter) != null)) return null;
+                    return _budget.TryUse(req.Cost, req.Purpose, out _, out string retryDay)
+                        ? () => _budget.Refund(req.Cost, retryDay) : null;
+                }
+                reply = await _model.CompleteAsync(messages, new ModelOptions
+                {
+                    MaxTokens = req.MaxTokens, Thinking = req.Thinking, Tag = req.Purpose,
+                    OnSent = () => sent = true, ReserveRetry = ReserveRetry
+                }, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -191,7 +209,7 @@ namespace LolisChat.Kernel.Muse
             {
                 if (!sent) _budget.Refund(req.Cost, day);
                 _log.Write("灵感", $"「{req.Purpose}」没成：{reply.Error}");
-                return new MuseReply { Ok = false, Skipped = !sent, Error = reply.Error };
+                return new MuseReply { Ok = false, Skipped = !sent, Unfinished = reply.Unfinished, Error = reply.Error };
             }
             string raw = (reply.Text ?? "").Trim();
             if (req.System != null) return new MuseReply { Ok = true, Text = raw, StateLine = req.WithState ? ctx?.StateLine : null };   // 办事：原样给

@@ -92,9 +92,9 @@ internal static partial class Program
         await Next();
 
         // ---- 先不接模型，一路点到底 ----
-        Ok(await Ui(() => Page().Contains("不接也能用")), "接上模型那页写着不接也能用", await Ui(Page));
+        Ok(await Ui(() => Page().Contains("不接模型也能用")), "接上模型那页写着不接模型也能用", await Ui(Page));
         for (int i = 0; i < 3; i++) await Next();
-        Ok(await Ui(() => Step() == 4 && Page().Contains("还没接模型，先这样用也行")), "没接模型也走得到最后一页", await Ui(Page));
+        Ok(await Ui(() => Step() == 4 && Page().Contains("还没有接入模型，先这样使用也可以")), "没接模型也走得到最后一页", await Ui(Page));
         await Shot("guide-5-no-model");
         await Ui(() => Press("开始吧", Guide()));
         Ok(await Soon(() => Guide() == null, 5) && File.Exists(Path.Combine(_root, "data", "state", "welcome.json")), "点「开始吧」就走完了，不报错、不再自己弹出来");
@@ -135,11 +135,11 @@ internal static partial class Program
         var seen = await Ui(() => _main.ToolBar.MainGrid.Children);
         var other = await Ui(() => new OtherTalk());
         bool InCharge() => (bool)Get(Get(Get(Get(mod, "Kernel"), "World"), "Current"), "InCharge");
-        Ok(await Ui(() => Step() == 2 && Page().Contains("现在是 VPet 原版的对话")), "在哪跟她聊：认得出是原版对话，说就这样也行", await Ui(Page));
+        Ok(await Ui(() => Step() == 2 && Page().Contains("当前是 VPet 原版的对话")), "在哪跟她聊：认得出是原版对话，说就这样也行", await Ui(Page));
         Ok(await Soon(InCharge, 8), "用着原版对话：她的日子照过");
         await Shot("guide-3-original");
         await Ui(() => { ((MainPlugin)mod).MW.TalkAPI.Add(other); seen.Add(other.This); Press("再看一眼", Guide()); });
-        Ok(await Ui(() => Page().Contains("别的聊天 mod 在管")), "换成别的聊天 mod：说得出是谁在管", await Ui(Page));
+        Ok(await Ui(() => Page().Contains("其他聊天模组接管")), "换成别的聊天 mod：说得出是谁在管", await Ui(Page));
         Ok(await Soon(() => !InCharge(), 8), "…她先不出声");
         await Ui(() => { seen.Remove(other.This); seen.Add((UIElement)Get(mod, "TalkBox")); Press("再看一眼", Guide()); });
         Ok(await Ui(() => Page().Contains("现在是 LolisChat 的输入框")), "换成 LolisChat 的输入框", await Ui(Page));

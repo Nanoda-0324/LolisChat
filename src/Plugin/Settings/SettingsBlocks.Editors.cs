@@ -54,9 +54,9 @@ namespace LolisChat.Plugin
                 bool dirty = Dirty();
                 save.IsEnabled = dirty;
                 box.IsReadOnly = saved == null;
-                revert.Content = saved == null ? "再读一次" : "还原";
+                revert.Content = saved == null ? "重新读取" : "还原";
                 revert.Visibility = dirty || saved == null ? Visibility.Visible : Visibility.Collapsed;
-                state.Text = saved == null ? "文件被别的程序占着，先不能改" : dirty ? "改了，还没保存" : "";
+                state.Text = saved == null ? "文件被其他程序占用，暂时无法修改" : dirty ? "已修改，还没有保存" : "";
                 v.Unsaved.Recheck();
             }
             box.TextChanged += (_, __) => Sync();
@@ -64,7 +64,7 @@ namespace LolisChat.Plugin
             string Save()
             {
                 string text = box.Text.Replace("\r\n", "\n"), why = null;
-                if (!allowEmpty && text.Trim().Length == 0) { v.Toast($"「{label}」不能是空的", undo: false, error: true); return "不能是空的"; }
+                if (!allowEmpty && text.Trim().Length == 0) { v.Toast($"「{label}」不能为空", undo: false, error: true); return "不能为空"; }
                 try
                 {
                     VersionPanel.Store.Keep(path, file);
@@ -76,7 +76,7 @@ namespace LolisChat.Plugin
                     Log.Write($"设置页：保存了 {file}（{text.Length} 字）");
                     v.Toast($"已保存「{label}」" + (rebuild ? "，下一轮生效" : ""), undo: false);
                 }
-                catch (Exception ex) { why = ex.Message; v.Toast($"「{label}」没存上：{why}", undo: false, error: true); }
+                catch (Exception ex) { why = ex.Message; v.Toast($"「{label}」未能保存：{why}", undo: false, error: true); }
                 Sync();
                 return why;
             }
@@ -96,7 +96,7 @@ namespace LolisChat.Plugin
 
         // ---------------- 密钥：只写不读 ----------------
 
-        private const string KeyMoved = "接口已换，请清空密钥框后重填";
+        private const string KeyMoved = "接口已更换，请清空密钥框后重新填写";
 
         private sealed class KeyBox
         {
@@ -125,8 +125,8 @@ namespace LolisChat.Plugin
             pb.Width = 260;
             SettingsTheme.Soften(pb);
             bool locked = Secret.Locked(path);
-            VPetStyle.KeyHint(pb, File.Exists(path) && !locked, locked ? "这台电脑解不开，重填" : emptyHint);
-            var save = SettingsTheme.Button("存");
+            VPetStyle.KeyHint(pb, File.Exists(path) && !locked, locked ? "这台电脑无法解密，请重新填写" : emptyHint);
+            var save = SettingsTheme.Button("保存");
             save.Margin = new Thickness(8, 0, 0, 0);
             string Save()
             {
@@ -135,7 +135,7 @@ namespace LolisChat.Plugin
                     string target = address();
                     string k = ReadFor(target);
                     if (k == null) { v.Toast(KeyMoved, undo: false, error: true); return KeyMoved; }
-                    if (k.Length == 0) { v.Toast("框里是空的，没改", undo: false); return null; }
+                    if (k.Length == 0) { v.Toast("输入框是空的，没有修改", undo: false); return null; }
                     OwnKeys.Save(path, k, target);
                     pb.Clear();
                     VPetStyle.KeyHint(pb, true, emptyHint);
@@ -144,7 +144,7 @@ namespace LolisChat.Plugin
                     v.Unsaved.Recheck();
                     return null;
                 }
-                catch (Exception ex) { v.Toast($"{label} 没存上：{ex.Message}", undo: false, error: true); return ex.Message; }
+                catch (Exception ex) { v.Toast($"{label} 未能保存：{ex.Message}", undo: false, error: true); return ex.Message; }
             }
             save.Click += (_, __) => Save();
             v.Unsaved.Add(label, () => pb.Password.Trim().Length > 0, Save);

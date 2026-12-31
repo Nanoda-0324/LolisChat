@@ -10,15 +10,15 @@ using LolisChat.Kernel.Settings;
 namespace LolisChat.Core
 {
     /// <summary>发给模型前的脱敏。默认覆盖所有接口，用户可改为只对中转站生效。</summary>
-    [SettingsSection("privacy", "能力与安全", "隐私防护", Summary = "默认给所有模型接口发送脱敏后的文字。", Order = 5)]
+    [SettingsSection("privacy", "能力与安全", "隐私防护", Summary = "默认先隐去文字里的隐私信息，再发送给所有模型接口。", Order = 5)]
     public sealed class PrivacyConfig
     {
         [Setting("隐私防护", Hint = "发给模型前，抹掉密钥、公网 IP 和联系方式", Switch = true)]
         public bool Enabled { get; set; } = true;
         /// <summary>true = 只对不在 TrustedHosts 里的接口生效；false = 发给谁都脱敏。</summary>
-        [Setting("只对中转站生效", Hint = "打开后，信得过的接口会收到未脱敏的原文和窗口标题", Level = SettingLevel.Tune)]
+        [Setting("只对中转站生效", Hint = "开启后，受信任的接口会收到未隐去隐私的原文和窗口标题", Level = SettingLevel.Tune)]
         public bool RelayOnly { get; set; }
-        [Setting("信得过的接口", Hint = "一行一个域名，比如 api.deepseek.com", Rows = 4, Level = SettingLevel.Tune)]
+        [Setting("受信任的接口", Hint = "一行一个域名，比如 api.deepseek.com", Rows = 4, Level = SettingLevel.Tune, Keywords = "信得过的接口")]
         public List<string> TrustedHosts { get; set; } = new List<string>
         {
             "api.deepseek.com", "api.openai.com", "api.anthropic.com", "generativelanguage.googleapis.com",

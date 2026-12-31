@@ -47,7 +47,7 @@ namespace LolisChat.Plugin
                 foreach (var s in Timetable.Pending(_state.Value, now).Where(x => x.Item.IsSay))
                 {
                     double late = (now - s.At).TotalSeconds;
-                    if (late > Timetable.SayLateHours * 3600) Timetable.Mark(_state.Value, s, RowState.Missed, "那会儿 VPet 没开着", now);
+                    if (late > Timetable.SayLateHours * 3600) Timetable.Mark(_state.Value, s, RowState.Missed, "当时 VPet 没有打开", now);
                     else if (!on && late > NudgeDesk.LateSeconds) Timetable.Mark(_state.Value, s, RowState.Missed, Off, now);   // 刚到点的先留着：手滑关了马上打开，不会丢
                     else if (on && nudges.Due(Call(s, pays), late: late > NudgeDesk.LateSeconds))
                     {
@@ -86,7 +86,7 @@ namespace LolisChat.Plugin
                 var slot = says.FirstOrDefault(x => x.At == n.At && NudgeKey(x.Item) == n.Key);
                 bool old = (now - n.At).TotalHours > Timetable.SayLateHours;
                 if (on && slot != null && !old || !nudges.Withdraw(n.Key)) continue;   // false：已经说出口了
-                if (slot != null && old) Timetable.Mark(s, slot, RowState.Missed, "你没看见", now);
+                if (slot != null && old) Timetable.Mark(s, slot, RowState.Missed, "你没有看到", now);
                 else s.Marks.RemoveAll(m => m.Key == Timetable.DateKey(n.At) + " " + n.Key.Substring(NudgePrefix.Length));
                 moved = true;
             }

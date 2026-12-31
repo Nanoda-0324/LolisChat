@@ -46,7 +46,7 @@ namespace LolisChat.Kernel.Settings
         public bool Asking => _ask != null;
 
         /// <summary>问的那句：「人设」「记忆」改了还没存。</summary>
-        public string Question => _ask == null ? "" : string.Concat(Dirty(_ask.Only).Select(i => "「" + i.Name + "」").Distinct()) + "改了还没存。";
+        public string Question => _ask == null ? "" : string.Concat(Dirty(_ask.Only).Select(i => "「" + i.Name + "」").Distinct()) + "有修改还没有保存。";
 
         /// <summary>刚才没存成的原因；没有就是 null。</summary>
         public string? Trouble { get; private set; }

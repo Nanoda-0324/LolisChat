@@ -12,6 +12,8 @@ namespace LolisChat.Core
         Stopped,
         /// <summary>步数用完了，活没干完。</summary>
         OutOfSteps,
+        /// <summary>最后这句到了输出上限还没写完：正文是空的（全用来想了），或者断在半句。</summary>
+        Unfinished,
     }
 
     /// <summary>一轮对话结束的信息。</summary>

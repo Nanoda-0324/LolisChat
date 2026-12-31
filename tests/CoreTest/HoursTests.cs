@@ -105,7 +105,20 @@ internal static partial class Program
         Check(hours.Behind("乙") == "甲", "跨过零点撞上的也认得");
         cfg = HoursWith(new HourProfile { Id = "甲", Name = "甲", Spans = { Span(HourDays.Sun, "9:00", "10:00") } }, new HourProfile { Id = "乙", Name = "乙", Spans = { Span(HourDays.Workday, "9:00", "10:00") } });
         Check(hours.Behind("乙") == null, "不在同一天的不算重叠");
+        var monday = new ManualClock(new DateTime(2026, 12, 28, 10, 0, 0));
+        cfg = HoursWith(One("工作日", "9:00", "12:00"), One("每天", "9:00", "12:00"));
+        cfg.Profiles[0].Spans[0].Days = HourDays.Workday;
+        var closed = new SpendHours(monday, () => cfg, d => d > monday.Now.Date);
+        Check(closed.Behind("每天") == "工作日", "正在重叠但之后连续放假，仍要标明现在谁优先");
         cfg = new HoursSettings();
+        var grid = new HoursSettings { Profiles = Enumerable.Range(0, 12).Select(i => new HourProfile
+        {
+            Id = i.ToString(), Name = "档" + i, Spans = Enumerable.Range(0, 24).Select(k =>
+                Span(HourDays.Workday, HourSpan.Word(i * 60 + k * 2), HourSpan.Word(i * 60 + k * 2 + 1))).ToList()
+        }).ToList() };
+        int queries = 0;
+        var measured = new SpendHours(clock, () => grid, _ => { queries++; return false; });
+        Check(measured.Behind("11") == null && queries <= 12, $"一行重叠检查只按日期查休息日，实查 {queries} 次");
         Check(hours.Behind(HourProfile.PeakId) == null && hours.Behind("没有这份") == null, "自带的两份不打架");
     }
 
@@ -147,6 +160,12 @@ internal static partial class Program
         var x = odd.Profiles[0];
         Check(x.Name == "安静时段" && x.Spans.Count == 1 && x.Spans[0].From == "" && x is { TalkGapMinutes: 0, QuestGapMinutes: 1440, NeedsGapMinutes: 5, ModelPickChance: 1 }, "手改坏了的：收拾一下，不出错");
         Check(odd.Profiles.Select(p => p.Id).Distinct().Count() == 4 && odd.Profiles[2].Name == "未命名档案" && odd.Profiles[2].When() == "未设置时段", "…编号重了的、没写的给一个，没名字的也有个叫法");
+        var badDay = HoursOf(Span((HourDays)10, "09:00", "12:00"));
+        HoursSettings.Normalize(badDay);
+        bool ignored;
+        try { ignored = badDay.Profiles[0].When() == "未设置时段" && badDay.Profiles[0].Spans[0].Range() == null; }
+        catch (InvalidOperationException) { ignored = false; }
+        Check(ignored, "无效的星期数字不冒充周一，也不让设置页抛异常");
         string ids = string.Join(",", odd.Profiles.Select(p => p.Id));
         HoursSettings.Normalize(odd);
         Check(ids == string.Join(",", odd.Profiles.Select(p => p.Id)), "…再收拾一遍不变");
@@ -188,7 +207,7 @@ internal static partial class Program
         Check(At(10) == null, "…总开关关着就没有");
         cfg = new HoursSettings();
         SpendHours Of(int h) => new SpendHours(new ManualClock(new DateTime(2026, 12, 28, h, 0, 0)), () => cfg);
-        Check(Of(1).Hush == "安静时段：08:00 前不主动开口" && Of(12).Hush == null && Of(1).Wait(Matter.Talk) == null, "安静时段里说得出为什么不开口；不拦他叫她做的");
+        Check(Of(1).Hush == "安静时段：08:00 前不主动搭话" && Of(12).Hush == null && Of(1).Wait(Matter.Talk) == null, "安静时段里说得出为什么不开口；不拦他叫她做的");
         Check(Of(12).Morning == TimeSpan.FromHours(8), "「今晚」到明早 8 点");
         cfg.Profiles[0].Spans[0].To = "07:30";
         Check(Of(12).Morning == new TimeSpan(7, 30, 0), "…安静时段改到几点就到几点");
@@ -222,6 +241,13 @@ internal static partial class Program
             Check(s.Hours.Value.Changed() == 0 && Gone() && !System.IO.File.ReadAllText(file).Contains("profiles"), "没改过的：就是自带的那份，不多写");
             s = Open("{\"companion\":{\"quietFrom\":1},\"hours\":{\"profiles\":[{\"id\":\"quiet\",\"quiet\":true,\"spans\":[{\"days\":\"Daily\",\"from\":\"21:00\",\"to\":\"06:00\"}]}]}}");
             Check(s.Hours.Value.Find(HourProfile.QuietId)!.When() == "每天 21:00 至次日 06:00" && Gone(), "已经有档案的：听新的");
+            s = Open("{\"companion\":{\"QuietFrom\":1},\"hours\":{\"Profiles\":[{\"id\":\"own\",\"name\":\"通勤\"}]}}");
+            Check(s.Hours.Value.Profiles[0].Name == "通勤" && s.Hours.Value.Profiles.Count == 3 && Gone(), "手写成大写开头的 Profiles：建的那份不会被旧键盖掉");
+            bool Off(string old) => !Open("{\"companion\":{" + old + "}}").Hours.Value.Find(HourProfile.QuietId)!.Enabled && Gone();
+            string When(string old) => Open("{\"companion\":{" + old + "}}").Hours.Value.Find(HourProfile.QuietId)! is { Enabled: true } p ? p.When() : "关";
+            Check(Off("\"QUIETENABLED\":\"False\"") && Off("\"quietEnabled\":0") && !Off("\"quietEnabled\":\"看不懂\"") && !Off("\"quietEnabled\":1"), "手改成字符串 False、数字 0 的开关：以前就算关，搬过来还是关；看不懂的照旧当开着");
+            Check(Off("\"quietTo\":24") && When("\"quietTo\":-3") == "每天 23:00 至 00:00", "越界的时刻照以前那样夹在 0 到 23，和开始撞上就是关");
+            Check(When("\"quietFrom\":\"21\",\"quietTo\":\"7\"") == "每天 21:00 至次日 07:00" && When("\"quietFrom\":21.6") == "每天 22:00 至次日 08:00" && When("\"quietFrom\":\"晚上\"") == "每天 23:00 至次日 08:00", "时刻写成字符串、带小数的照样搬；看不懂的用原来的默认");
             const string away = "\"companion\":{\"quietEnabled\":false,\"quietFrom\":22,\"quietTo\":7}";
             s = Open("{" + away + ",\"hours\":{\"Profiles\":[{\"id\":\"x\",\"name\":\"午休\",\"quiet\":true,\"spans\":[{\"days\":\"Daily\",\"from\":\"12:00\",\"to\":\"13:00\"}]}," + System.Text.Json.JsonSerializer.Serialize(HourProfile.QuietHours(), LolisChat.Kernel.KernelJson.Settings) + "]}}");
             q = s.Hours.Value.Find(HourProfile.QuietId)!;
@@ -276,10 +302,18 @@ internal static partial class Program
 
         var now = new DateTime(2026, 12, 28, 10, 0, 0);
         var env = new SelfCareEnv { PetState = "Nomal", Mode = "Nomal", FoodRatio = 1, DrinkRatio = 1, HoursOff = true };
+        var pre = new SelfCareConfig { ModelPickChance = 1 };
+        var choosing = new SelfCareLogic();
+        Check(choosing.WantModel(pre, now) && !choosing.UseModel(pre.During(HourProfile.PeakHours()), now.AddSeconds(1)) &&
+            choosing.ModelUse.count == 0, "等待界面时进入不问模型的时段，不再占一次自动挑活名额");
+        Check(choosing.UseModel(pre.During(HourProfile.PeakHours()), now.AddSeconds(2), byUser: true),
+            "他主动指定问她仍可占一次，照旧受每日上限约束");
         var quick = new SelfCareConfig { RestMinMinutes = 0, RestMaxMinutes = 0, UserQuietMinutes = 0 };
         var logic = new SelfCareLogic();
         logic.Tick(quick, now, env);
         Check(!logic.Tick(quick, now.AddMinutes(5), env).Pick, "时段内停用自动安排活动：不挑");
+        var pausedCare = quick.During(new HourProfile { Activity = false });
+        Check(!logic.StillWanted(pausedCare, now, now.AddMinutes(1)) && quick.Enabled, "等模型时进了停用活动的档案，回来不自动开工，不改常态");
         env.HoursOff = false;
         logic.Tick(quick, now.AddMinutes(6), env);
         Check(logic.Tick(quick, now.AddMinutes(12), env).Pick, "…过了时段：照常挑");
@@ -313,6 +347,14 @@ internal static partial class Program
             && Only(Matter.Quest, h => h.Quest = true) && Only(Matter.Paint, h => h.Paint = true) && Only(Matter.Research, h => h.Research = true) && Only(Matter.Write, h => h.Write = true), "开哪一个，就只放行哪一类");
         cfg = HoursWith(Peak());
         clock.Set(new DateTime(2026, 12, 28, 12, 0, 0));
+        var edgeClock = new ManualClock(new DateTime(2026, 12, 28, 8, 59, 59));
+        var edgeModel = new KModel();
+        var edgeBudget = new BudgetBook(null, edgeClock, () => new BudgetSettings { SidePerDay = 5 });
+        var edgeMuse = new MuseService(edgeModel, edgeBudget, _ => { edgeClock.Advance(TimeSpan.FromSeconds(1)); return new MuseContext(); },
+            hours: new SpendHours(edgeClock, () => cfg));
+        var stopped = await edgeMuse.AskAsync(new MuseRequest("跨界", "写") { Matter = Matter.Write });
+        Check(stopped.Skipped && !stopped.Tried && edgeModel.Calls.Count == 0 && edgeBudget.Used(CostKind.Side) == 0,
+            "拼上下文时进入停写时段，不调模型并退回名额");
         Check((await Ask(Matter.Talk)).Ok && hours.Here == null, "过了点：照常");
         cfg = new HoursSettings();
         clock.Set(new DateTime(2026, 12, 28, 23, 30, 0));
@@ -440,6 +482,15 @@ internal static partial class Program
     {
         Console.WriteLine("[分时段·一天模拟器] 关着和没有它一样；开着，时段里她不起头");
         var day = new DateTime(2026, 12, 28);
+        var noon = day.AddHours(12);
+        var askedOnly = new ProactiveConfig { Talk = TalkStyle.Asked };
+        var normal = new SpendHours(new ManualClock(noon), () => new HoursSettings { Enabled = false });
+        var passive = new CompanionSim(askedOnly, 20, 30, noon, hours: normal);
+        void Sleep(DateTime t) => passive.Tick(new SimWorld { Now = t, Quiet = true, PetSleeping = true }, new List<SimEvent>());
+        Sleep(noon);
+        double startMorale = passive.Morale;
+        Sleep(noon.AddMinutes(10));
+        Check(passive.Morale <= startMorale, "被动应答不等于安静时段，中午睡觉不额外回心气");
         SimResult Run(HoursSettings? cfg)
         {
             var pc = new ProactiveConfig { ScheduledTime = "15:00" };

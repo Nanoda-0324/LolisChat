@@ -47,7 +47,7 @@ namespace LolisChat.Plugin
             host.Pet.Picked += _ => _said.Picked(_k.Clock.Now);
             host.State.AddOneShot(() => _cfg.NativeToHistory ? _logic.TakeNativeFragment() : null);
 
-            // 角落卡片：他让她安静一会儿时先攒着；全屏时藏不藏跟「全屏时只记不弹」走
+            // 角落卡片：他让她安静一会儿时先攒着；全屏时藏不藏跟「全屏时只记录，不弹出」走
             CornerCards.Held = () => _k.Hush.Active;
             CornerCards.HideOnFullscreen = () => _cfg.PauseOnFullscreen;
             _k.Console.Register("卡片", "卡片 [一句话]：右下角弹一张补看卡片看样子（回话只记日志，不发给她）；「卡片 排队」再排一张样例纸条，看「还有 1 张」", args =>

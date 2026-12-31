@@ -42,7 +42,7 @@ namespace LolisChat.Plugin
                 Log.Write($"画画：从仓库拿了 {pick.Key}，还剩 {all.Count(p => !_state.Value.StockUsed.Contains(p.Key))} 张");
                 return (path, title);
             }
-            catch (Exception ex) { Log.Write("画画：从仓库拿图失败 " + ex.Message); _host.Note("down", "画作没拿出来"); return (null, null); }
+            catch (Exception ex) { Log.Write("画画：从仓库拿图失败 " + ex.Message); _host.Note("down", "没能从仓库取出画作"); return (null, null); }
         }
 
         /// <summary>设置页「学画画」卡片上的一行：仓库里还剩几张。</summary>

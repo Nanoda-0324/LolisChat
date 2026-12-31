@@ -107,7 +107,7 @@ namespace LolisChat.Features.Companion
         /// <summary>给他看的那句（状态栏提示）：「心愿成真，心气还能稳住约 9 小时（她睡着不算）」；没有是 null。</summary>
         public string ContentNote()
         {
-            lock (_sync) return !ContentLocked ? null : "心愿成真，心气还能稳住约 " + (_content >= 60 ? Num.Format($"{_content / 60:0} 小时") : Num.Format($"{Math.Ceiling(_content):0} 分钟")) + "（她睡着不算）";
+            lock (_sync) return !ContentLocked ? null : "心愿达成，心气还能保持约 " + (_content >= 60 ? Num.Format($"{_content / 60:0} 小时") : Num.Format($"{Math.Ceiling(_content):0} 分钟")) + "（她睡着时不计时）";
         }
 
         /// <summary>伤着心（低落）：样子、动作、压低 VPet 心情都看它。</summary>

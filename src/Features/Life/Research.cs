@@ -21,10 +21,10 @@ namespace LolisChat.Features.Life
     [SettingsSection("research", "她的生活", "研究", Summary = "研究写成一篇笔记，翻资料记几句小记。", Order = 3)]
     public sealed class OutputsConfig
     {
-        [Setting("研究时真的研究", Hint = "研究花三次小请求，翻资料花两次", Costs = true, Switch = true)]
+        [Setting("研究时真的研究", Hint = "研究消耗三次小请求，翻资料消耗两次", Costs = true, Switch = true)]
         public bool Enabled { get; set; } = false;
         /// <summary>哪些活有研究成果（活动显示名包含其中一个就算）。</summary>
-        [Setting("算研究的活", Hint = "一行一个", Rows = 2, Level = SettingLevel.Tune)]
+        [Setting("算作研究的活动", Hint = "一行一个", Rows = 2, Level = SettingLevel.Tune, Keywords = "算研究的活")]
         public List<string> Works { get; set; } = new List<string> { "研究" };
         /// <summary>查资料时能上网搜（书架的题目不搜，直接读书）。</summary>
         [Setting("能上网查资料", Costs = true)]
@@ -33,13 +33,13 @@ namespace LolisChat.Features.Life
         [Setting("选题从哪来", Hint = "一行一个：book 在读的书、chat 你提过的事、curious 她好奇的", Rows = 3, Level = SettingLevel.Tune)]
         public List<string> Sources { get; set; } = new List<string> { "book", "chat", "curious" };
         /// <summary>笔记存哪；空 = 数据目录的 作品\笔记（见 <see cref="OutputFolders"/>）。</summary>
-        [Setting("笔记存在哪", Hint = "空 = 数据目录里的 作品\\笔记", Level = SettingLevel.Tune)]
+        [Setting("笔记保存位置", Hint = "不填时为数据目录里的 作品\\笔记", Level = SettingLevel.Tune, Keywords = "笔记存在哪")]
         public string OutputDir { get; set; } = "";
         /// <summary>研究完后实况里挂「刚研究完」多久（分钟）。</summary>
         [Setting("刚研究完的她记多久", Unit = "分钟", Min = 1, Max = 1440, Level = SettingLevel.Tune)]
         public int AnnounceMinutes { get; set; } = 90;
         /// <summary>中途停了也把已经记下的要点写成半份笔记（默认不写）。</summary>
-        [Setting("中途停了也写半份", Level = SettingLevel.Tune)]
+        [Setting("中途停止时，也写出半份笔记", Level = SettingLevel.Tune, Keywords = "中途停了也写半份")]
         public bool WriteWhenStopped { get; set; } = false;
     }
 
@@ -109,8 +109,8 @@ namespace LolisChat.Features.Life
         public static string SourceWord(string source) => source switch
         {
             "book" => "书架上的书",
-            "chat" => "他提过的事",
-            "curious" => "自己好奇的",
+            "chat" => "你提过的事",
+            "curious" => "她自己好奇的",
             _ => source,
         };
 

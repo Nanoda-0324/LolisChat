@@ -336,6 +336,8 @@ namespace LolisChat.Plugin
                 DeepSeekClient.Privacy = Privacy;
                 Line = new LineGuard { Backup = BackupFor, Main = () => Config };
                 DeepSeekClient.Line = Line;
+                Answers = new AnswerWatch { Main = () => Config };
+                DeepSeekClient.Answers = Answers;
                 { var pc = Settings.Privacy.Value; Log.Write($"隐私防护：{(pc.Enabled ? (pc.RelayOnly ? "只对中转站" : "对所有接口") : "关")}，当前接口 {PrivacyGuard.HostOf(Config.ChatEndpoint)} {(Privacy.ActiveFor(Config.ChatEndpoint) ? "会脱敏" : "不脱敏")}"); }
 
                 // 三层：只聊天（ITool.AlwaysInChat 的那些）→ 开着「小助手」多出替他看、查、办的（不改文件、不跑命令，只读工作目录和她自己的画/笔记等明确目录）→ 改东西、跑命令去工作台。
@@ -415,7 +417,7 @@ namespace LolisChat.Plugin
             {
                 Log.Write("启动失败：" + ex);
                 StartError = ex.Message;
-                try { MW.Dispatcher.BeginInvoke(new Action(() => MW.Main?.Say($"（LolisChat 这次没启动成：{StartError}。重启 VPet 再试一次；还不行，设置最后一页能导出诊断报告。）")), System.Windows.Threading.DispatcherPriority.ApplicationIdle); } catch { }
+                try { MW.Dispatcher.BeginInvoke(new Action(() => MW.Main?.Say($"（LolisChat 这次启动失败：{StartError}。请重启 VPet 后再试。如果仍然不行，可以在设置最后一页导出诊断报告。）")), System.Windows.Threading.DispatcherPriority.ApplicationIdle); } catch { }
             }
         }
 

@@ -41,8 +41,8 @@ namespace LolisChat.Plugin
 
             host.State.AddFragment(() => Cfg.Enabled ? Today(s => DayPlanner.Fragment(s)) : null);
             host.PlanPrefer = (options, level) => Cfg.Enabled ? Today(s => DayPlanner.Prefer(s, options, level)) : null;
-            host.PlanStatus = () => Today(s => s.Items.Count == 0 ? "今天没定（能干的活一件都没有）"
-                : "今天的：" + string.Join("；", s.Items.Select(i => $"{i.Text}（{(i.Done ? "做完了" : i.Target > 1 ? $"{i.Progress}/{i.Target}" : "还没")}）")) + (s.Review == null ? "" : "。晚上对过了：" + s.Review));
+            host.PlanStatus = () => Today(s => s.Items.Count == 0 ? "今天没有定（没有她能做的活动）"
+                : "今天的计划：" + string.Join("；", s.Items.Select(i => $"{i.Text}（{(i.Done ? "已完成" : i.Target > 1 ? $"{i.Progress}/{i.Target}" : "未完成")}）")) + (s.Review == null ? "" : "。晚上的小结：" + s.Review));
             host.PlanToday = () => Cfg.Enabled ? Today(s => (System.Collections.Generic.IReadOnlyList<string>)s.Items.Select(i => i.Text).ToList()) : null;
             host.PlanHint = () => Cfg.Enabled ? Today(s =>
             {

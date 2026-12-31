@@ -226,7 +226,7 @@ namespace LolisChat.Plugin
             var k = _host.Kernel;
             if (k == null)
             {
-                ShowGreetError("内部组件没启动", "内核没建起来", "请看日志，或到主面板「设置 → 概览 → 导出诊断报告」排查。");
+                ShowGreetError("内部组件没有启动", "内核没建起来", "请看日志，或到主面板「设置 → 概览 → 导出诊断报告」排查。");
                 return;
             }
             if (!_host.ModelReady)   // 不接也能用：这一页上写着，没有招呼可打
@@ -253,7 +253,7 @@ namespace LolisChat.Plugin
                 if (!r.Ok || silent)
                 {
                     // MuseService 会把取消转成「取消了」，这里区分成超时
-                    string err = cts.IsCancellationRequested ? "超时（25 秒没回应）" : r.Error;
+                    string err = cts.IsCancellationRequested ? "超时（25 秒没有响应）" : r.Error;
                     Log.Write("新手引导：招呼没打成（" + (err ?? "没出声") + "）");
                     var (kind, where) = ConnectTrouble.Greeting(modelReady: _host.ModelReady, overBudget: r.OverBudget, error: err, silent: silent);
                     ShowGreetError(kind, err, where);
@@ -272,7 +272,7 @@ namespace LolisChat.Plugin
             catch (OperationCanceledException)
             {
                 if (_closed || cts != _greetCts) return;
-                const string err = "超时（25 秒没回应）";
+                const string err = "超时（25 秒没有响应）";
                 Log.Write("新手引导：招呼没打成（" + err + "）");
                 var (kind, where) = ConnectTrouble.Greeting(modelReady: true, overBudget: false, error: err, silent: false);
                 ShowGreetError(kind, err, where);

@@ -10,16 +10,16 @@ using LolisChat.Kernel.Settings;
 namespace LolisChat.Features.Life
 {
     // 全放在实验室层：旅行还没单独做完，这张卡先不摆在设置里，照默认的跑
-    [SettingsSection("travel", "她的生活", "旅行", Summary = "她旅行回来写一段游记，要有旅行 DLC。", Order = 5)]
+    [SettingsSection("travel", "她的生活", "旅行", Summary = "她旅行回来写一段游记，需要旅行 DLC。", Order = 5)]
     public sealed class TravelConfig
     {
-        [Setting("回来写游记", Level = SettingLevel.Lab, Costs = true, Hint = "每趟花一次小请求")]
+        [Setting("回来写游记", Level = SettingLevel.Lab, Costs = true, Hint = "每趟消耗一次小请求")]
         public bool Notes { get; set; } = true;
         [Setting("出门不到多久不写", Unit = "分钟", Min = 0, Max = 600, Level = SettingLevel.Lab)]
         public int MinMinutes { get; set; } = 10;
         [Setting("每天最多写几篇", Unit = "篇", Min = 1, Max = 20, Level = SettingLevel.Lab)]
         public int DailyMax { get; set; } = 3;
-        [Setting("写好了弹卡片", Level = SettingLevel.Lab)]
+        [Setting("写好后弹出卡片", Level = SettingLevel.Lab, Keywords = "写好了弹卡片")]
         public bool Card { get; set; } = true;
         [Setting("记进记忆", Level = SettingLevel.Lab, Hint = "以后聊天、写日记会提到")]
         public bool Remember { get; set; } = true;

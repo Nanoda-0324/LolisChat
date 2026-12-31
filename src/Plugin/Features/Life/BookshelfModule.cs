@@ -30,7 +30,7 @@ namespace LolisChat.Plugin
                 Directory.CreateDirectory(dir);
                 string readme = Path.Combine(dir, "书架说明.txt");
                 if (!File.Exists(readme))
-                    File.WriteAllText(readme, "这是" + Who.Name + "的小书架。\r\n往这个文件夹里放 .txt 或 .md（短文、诗、冷知识卡片都行，UTF-8 编码），按空行分段，一段算一页。\r\n她开始学习、或者闲了几个小时，就会翻一页，翻到的内容会写进她那一刻的实况里。\r\n这份说明本身不会被读。注意：翻到的内容会随对话发给模型接口。\r\n", new System.Text.UTF8Encoding(false));
+                    File.WriteAllText(readme, "这是" + Who.Name + "的小书架。\r\n请把 .txt 或 .md 文件放进这个文件夹（短文、诗、冷知识卡片都可以，用 UTF-8 编码）。按空行分段，一段算一页。\r\n她开始学习，或者空闲几个小时后，会翻一页。翻到的内容会写进她当时的状态说明，和对话一起发给模型接口。\r\n她不会读这份说明。\r\n", new System.Text.UTF8Encoding(false));
             }
             catch (Exception ex) { Log.Write("书架文件夹建不了：" + ex.Message); }
 

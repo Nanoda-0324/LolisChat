@@ -48,6 +48,7 @@ namespace LolisChat.Plugin
         private DateTime _noteRetryAfter = DateTime.MinValue;
         private DateTime _unlockRetryAfter = DateTime.MinValue;
         private int _unlockFails;
+        private (int at, MuseReply reply)? _pausedUnlock;   // 同一约定恢复时复用已拿到的回复
         private DateTime _sittingSince = DateTime.MinValue;    // 他这一段连着在电脑前从什么时候开始（离开 5 分钟以上重新算）
 
         public string Name => "小委托";
@@ -134,6 +135,24 @@ namespace LolisChat.Plugin
                 _host.Float?.Invoke("陪聊 " + QuestText.Progress(q), true);
         }
 
+        private void Settle(DateTime now)
+        {
+            _book.RetryRewards(_k.Journal, now);
+
+            // 过期
+            foreach (var q in _book.Expire(now))
+            {
+                if (!q.Announced) continue;   // 没说出口就过期的（一直没机会开口）：悄悄作废
+                // 记在到点那一刻：隔夜没开 VPet 的，也是昨天没完成，不算到今天头上
+                _host.Note("down", "委托过期 · " + QuestText.Title(q), at: q.Deadline);
+                // 她管你的（喝水、走走、早点睡）是为他好，没做不怪他；别的心气 -3（陪伴订事件簿去扣）
+                var data = ExpiredData(q);
+                QuestBook.ExpiredReward(q, now)?.ToData(data);
+                _k.Journal.Add(JournalKinds.QuestExpired, "委托过期 · " + QuestText.Title(q), data, q.Deadline);
+                Log.Write($"小委托：过期「{QuestText.Title(q)}」");
+            }
+        }
+
         private void Tick(WorldSnapshot w)
         {
             try
@@ -143,23 +162,12 @@ namespace LolisChat.Plugin
                 double minutes = _lastTick == DateTime.MinValue ? 0 : Math.Clamp((now - _lastTick).TotalMinutes, 0, 5);
                 _lastTick = now;
                 _book.FlushDelivery();
-                if (!cfg.Enabled || _host.QuestsWait(now)) return;   // 跨年零点那几分钟先不结算、不出题，过后再来
+                if (!cfg.Enabled) return;
                 if (!_book.TryReload()) return;   // 委托簿还没读到：不出题、不结算（存盘会盖掉原来的纸条和回信）
 
-                _book.RetryRewards(_k.Journal, now);
-
-                // 过期
-                foreach (var q in _book.Expire(now))
-                {
-                    if (!q.Announced) continue;   // 没说出口就过期的（一直没机会开口）：悄悄作废
-                    // 记在到点那一刻：隔夜没开 VPet 的，也是昨天没完成，不算到今天头上
-                    _host.Note("down", "委托过期 · " + QuestText.Title(q), at: q.Deadline);
-                    // 她管你的（喝水、走走、早点睡）是为他好，没做不怪他；别的心气 -3（陪伴订事件簿去扣）
-                    var data = ExpiredData(q);
-                    QuestBook.ExpiredReward(q, now)?.ToData(data);
-                    _k.Journal.Add(JournalKinds.QuestExpired, "委托过期 · " + QuestText.Title(q), data, q.Deadline);
-                    Log.Write($"小委托：过期「{QuestText.Title(q)}」");
-                }
+                // 暂停结算和开口，已发出的委托仍按原截止时间记进度。
+                bool wait = _host.QuestsWait(now);
+                if (!wait) Settle(now);
 
                 double idle = w.IdleSeconds;
                 bool off = w.Presence == LolisChat.Kernel.World.Presence.ScreenOff;
@@ -178,7 +186,7 @@ namespace LolisChat.Plugin
                 if (_book.Wants(QuestKind.Sleep) && (off || idle >= 15 * 60))
                     Completed(_book.Asleep(now));
 
-                if (w.Speaking || Volatile.Read(ref _speaking) == 1) return;
+                if (wait || w.Speaking || Volatile.Read(ref _speaking) == 1) return;
                 if (!w.CanSee) return;
                 if (w.Activity == PetActivity.Sleeping) return;   // 睡着：进度照记，不出题不开口
                 // 聊天接口选的不是 LolisChat（选回别的就不插手），或者还没接上模型、线路都不通（说不出口）：进度照记，不出新题、不开口
@@ -236,26 +244,28 @@ namespace LolisChat.Plugin
             catch (Exception ex) { Log.Write("小委托检查出错：" + ex.Message); }
         }
 
-        private static MuseRequest LineRequest(string instruction) => new MuseRequest(QuestPrompts.TurnTag, instruction) { RecentChat = 8, MaxTokens = 400, Matter = Matter.Quest };
+        private static MuseRequest LineRequest(string instruction, bool byUser = false) => new MuseRequest(QuestPrompts.TurnTag, instruction) { RecentChat = 8, MaxTokens = 400, Matter = Matter.Quest, ByUser = byUser };
 
-        private MuseRequest NoteRequest(string reason)
+        private MuseRequest NoteRequest(string reason, bool byUser = false)
         {
             var recent = _book.Snapshot(_k.Clock.Now).stickers.Take(6).Select(x => x.Title).Distinct().ToList();
-            return new MuseRequest(QuestPrompts.TurnTag, QuestPrompts.Note(reason, recent).Trim()) { System = QuestPrompts.NoteTask, AllowMood = false, RecentChat = 6, MaxTokens = 500, Matter = Matter.Quest };
+            return new MuseRequest(QuestPrompts.TurnTag, QuestPrompts.Note(reason, recent).Trim()) { System = QuestPrompts.NoteTask, AllowMood = false, RecentChat = 6, MaxTokens = 500, Matter = Matter.Quest, ByUser = byUser };
         }
 
-        /// <summary>刚完成的委托：马上发奖励（爱心、心气、小标签）；报喜那句等他在电脑前再说。</summary>
+        /// <summary>刚完成的委托：暂停时先记完成，恢复后补发奖励（爱心、心气、小标签）；报喜那句等他在电脑前再说。</summary>
         private void Completed(List<Quest> done)
         {
             if (done == null || done.Count == 0) return;
+            bool wait = _host.QuestsWait(_k.Clock.Now);
             foreach (var q in done)
             {
                 Log.Write($"小委托：完成「{QuestText.Title(q)}」");
                 int streak = _book.State.Streak;
                 _host.Note("up", "委托完成 · " + QuestText.Title(q) + (q.Daily && streak >= 2 ? $"（连续 {streak} 天）" : ""));
                 // 奖励记进事件簿：表现冒爱心、陪伴加心气，各自订（见 Reward）
-                _book.Award(_k.Journal, q);
+                _book.Award(_k.Journal, q, defer: wait);
             }
+            if (wait) return;
             // 马上排报喜那句（仲裁等他看得见再说；手上已经排着一句的，Tick 里接着补）
             try { var first = _book.Unreported(_k.Clock.Now).FirstOrDefault(); if (first != null && _k.Hours.Wait(Matter.Quest) == null) OfferLine(first, report: true); } catch { }
         }
@@ -295,11 +305,12 @@ namespace LolisChat.Plugin
             _k.Voice.Offer(new Utterance(report ? "委托报喜" : "委托出题", async ct =>
             {
                 var r = await _k.Muse.AskAsync(LineRequest(instruction), ct).ConfigureAwait(false);
-                if (!Cfg.Enabled) return null;
+                // 暂停期间回来的沉默或失败也不划掉待办、不启动重试冷却。
+                if (!Cfg.Enabled || _host.QuestsWait(_k.Clock.Now)) return null;
                 if (!r.Ok)
                 {
                     Log.Write("小委托：开口失败 " + r.Error);
-                    if (!report) _sayRetryAfter = _k.Clock.Now.AddMinutes(10);
+                    if (!report) _sayRetryAfter = _k.Clock.Now.AddMinutes(r.Unfinished ? 60 : 10);   // 没写完的：马上再来多半还是这样，一次又要花好几千
                     else ReportFailed(q, count: r.Tried);
                     return null;
                 }
@@ -371,8 +382,17 @@ namespace LolisChat.Plugin
             {
                 string ask = QuestPrompts.UnlockAsk(at, kind, _book.UnlockTexts(kind)).Trim();
                 if (!Cfg.Enabled || !Cfg.Unlocks || !_host.ModelReady || !_k.MayLead || !_book.BeginUnlock(at)) return null;
-                var r = await _k.Muse.AskAsync(new MuseRequest(QuestPrompts.TurnTag, ask) { System = QuestPrompts.UnlockTask, AllowMood = false, RecentChat = 6, MaxTokens = 300, Matter = Matter.Quest }, ct).ConfigureAwait(false);
+                var r = _pausedUnlock is { } saved && saved.at == at ? saved.reply
+                    : await _k.Muse.AskAsync(new MuseRequest(QuestPrompts.TurnTag, ask) { System = QuestPrompts.UnlockTask, AllowMood = false, RecentChat = 6, MaxTokens = 300, Matter = Matter.Quest }, ct).ConfigureAwait(false);
+                _pausedUnlock = null;
                 if (!Cfg.Enabled || !Cfg.Unlocks) { _book.ReturnUnlock(at); return null; }
+                // 生成中进入暂停，仲裁的第二次检查已晚于解锁落盘。先归还待办，不记失败。
+                if (_host.QuestsWait(_k.Clock.Now))
+                {
+                    if (r.Ok) _pausedUnlock = (at, r);
+                    _book.ReturnUnlock(at);
+                    return null;
+                }
                 if (!r.Ok) { UnlockFailed(at, "解锁失败 " + r.Error, count: r.Tried); return null; }
                 var (mood, body) = MoodTag.Parse(r.Text);
                 var (item, speech) = QuestPrompts.SplitUnlock(body);

@@ -38,11 +38,11 @@ namespace LolisChat.Plugin
                 _state.Save();
             }
             if (!notify) return;
-            const string tail = "，这张没画出来。";
-            string head = paidLost ? "学画画 · 图片没保存下来" : "学画画 · 首次出图失败";
+            const string tail = "，这张画没有完成。";
+            string head = paidLost ? "学画画 · 图片未能保存" : "学画画 · 首次出图失败";
             string msg = paidLost
-                ? $"学画画时{why}{tail}接口已出图并记账，之后不再重复弹窗；请检查网络或「学画画 · 画存在哪」的保存目录。"
-                : $"学画画时出图失败：{why}{tail}之后不再重复弹窗；要改或试画请到「连接与花费 · 绘画接口」，不想用接口可以把「她的画」改成「预设仓库」或「不产出」。";
+                ? $"学画画时{why}{tail}接口已出图，并计入花费。之后不再弹出提示。请检查网络，以及「学画画 · 画作保存位置」里填的文件夹。"
+                : $"学画画时出图失败：{why}{tail}之后不再弹出提示。可以到「连接与花费 · 绘画接口」修改或试画，不想用接口时，把「她的画」改成「预设仓库」或「不产出」。";
             try
             {
                 _host.MW.Dispatcher.BeginInvoke(new Action(() => CornerCards.Show(new CornerCard
@@ -82,7 +82,7 @@ namespace LolisChat.Plugin
             var refs = PaintLogic.ImageFiles(dir);
             if (refs.Count == 0) return (false, "参考图文件夹是空的：" + dir);
             var see = _host.Vision;
-            if (see == null) return (false, "看图工具没准备好，看看日志");
+            if (see == null) return (false, "看图功能没有准备好，原因见日志");
             var pick = refs.OrderBy(_ => _rng.Next()).Take(6).ToList();
             var styles = new List<string>();
             string firstErr = null;
@@ -92,11 +92,11 @@ namespace LolisChat.Plugin
                 if (ok) styles.Add(Txt.Brief(text.Replace("\r", " ").Replace("\n", " "), 500));
                 else firstErr ??= text;
             }
-            if (styles.Count == 0) return (false, "参考图一张都没看成：" + firstErr);
+            if (styles.Count == 0) return (false, "参考图都没有识别成功：" + firstErr);
             var r = await _k.Muse.AskAsync(MuseRequest.Errand(TurnTag, "你帮忙写给绘画模型用的提示词模板。", PaintLogic.StyleWriterUser(styles), 900, byUser: true)).ConfigureAwait(false);
-            if (!r.Ok) return (false, "合成提示词没成：" + r.Error);
+            if (!r.Ok) return (false, "生成提示词失败：" + r.Error);
             string t = PaintLogic.FinishStyleTemplate(r.Text, _k.Clock.Now, styles.Count);
-            if (t == null) return (false, "模型没写出东西");
+            if (t == null) return (false, "模型没有返回内容");
             Log.Write($"画画：看了 {styles.Count} 张参考图，写了一份风格提示词（{t.Length} 字）");
             return (true, t);
         }

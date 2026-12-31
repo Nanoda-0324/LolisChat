@@ -54,8 +54,8 @@ namespace LolisChat.Plugin
         private string DescribePass()
         {
             var p = SchedulePass.Read(MW);
-            return "VPet 日程表里签的套餐——" + p.Describe() + (p.ScheduleOn ? "；VPet 的日程表开着，她照日程来" : "")
-                + $"\n没有套餐的：{(_cfg.AskToWork ? $"想去时来问你（今天问过 {_ask.Today(_k.Clock.Now)} 次，最多 {_cfg.AskToWorkDailyCap} 次）" : "不去，只自己去玩")}。套餐在 VPet 的日程表里签"
+            return "VPet 日程表里的套餐：" + p.Describe() + (p.ScheduleOn ? "。VPet 的日程表已开启，她按日程行动" : "")
+                + $"\n没有签套餐的：{(_cfg.AskToWork ? $"想去时会先问你（今天问过 {_ask.Today(_k.Clock.Now)} 次，最多 {_cfg.AskToWorkDailyCap} 次）" : "不会去，她只会自己去玩")}。套餐在 VPet 的日程表里签"
                 + (_ask.Asking is { } o ? $"\n正在问：{o.Name}" : "");
         }
 
@@ -128,7 +128,7 @@ namespace LolisChat.Plugin
             var now = _k.Clock.Now;
             _ask.Drop(o, now);
             _logic.NotePicked(now, false);
-            Settle(o, Going.Wait, "没问成你");
+            Settle(o, Going.Wait, "没能来问你");
             SpeakLog.Write("想去干活：这次作罢（" + why + "）");
         }
 
@@ -141,7 +141,7 @@ namespace LolisChat.Plugin
             if (o == null) return;
             if (_planned is { } p && ReferenceEquals(p.o, o) && !p.still())
             {
-                Settle(o, Going.Wait, "日程上没有这条了");
+                Settle(o, Going.Wait, "日程里已经没有这一条");
                 return;
             }
             string times = "";
@@ -149,7 +149,7 @@ namespace LolisChat.Plugin
             bool went = yes == true && busy == null && StartOption(o, ActSource.Agreed, out times);
             _logic.NotePicked(now, went);
             if (went) _logic.ResetRests();
-            Settle(o, went ? Going.Went : yes == true ? Going.Wait : Going.No, yes == null ? "来问你，你没理" : yes == false ? "你说先不去" : busy ?? "VPet 没让她开工", agreed: yes == true);
+            Settle(o, went ? Going.Went : yes == true ? Going.Wait : Going.No, yes == null ? "问过你，你没有回应" : yes == false ? "你说先不去" : busy ?? "VPet 没有让她开始", agreed: yes == true);
             Log.Write($"自理：想去「{o.Name}」，他{how}" + (went ? "，去了" + times : yes == true ? $"，可是没开起来（{busy ?? "VPet 没让"}）" : ""));
         }
 
@@ -168,7 +168,7 @@ namespace LolisChat.Plugin
             if (_ask.Asking is not { } o) return;
             _ask.Drop(o, _k.Clock.Now);
             _askCard?.Close();
-            Settle(o, Going.Wait, "没问成你");
+            Settle(o, Going.Wait, "没能来问你");
             SpeakLog.Write("想去干活：不用问了（" + why + "）");
         }
 
@@ -182,7 +182,7 @@ namespace LolisChat.Plugin
             MW.Dispatcher.Invoke(() =>
             {
                 if (gone) ForgetAsking("她睡了，或者出门了");
-                else if (off) ForgetAsking("日程上没有这条了");
+                else if (off) ForgetAsking("日程里已经没有这一条");
                 else if (!_ask.Waiting) Unasked(o, "一直没说出来");
                 else if (_askCard is { Open: true, Showing: false }) ForgetAsking("卡片他没看见");
                 else Answered(null, "没理");
@@ -193,7 +193,7 @@ namespace LolisChat.Plugin
     /// <summary>「她想去学画画」：去吧 / 先不去。</summary>
     internal sealed class WorkAskCard : SideCard
     {
-        public WorkAskCard(LolisChatPlugin host) : base(host, "LolisChat 想去干活") { }
+        public WorkAskCard(LolisChatPlugin host) : base(host, "LolisChat 想去工作") { }
 
         public Action Yes { get; init; } = () => { };
 

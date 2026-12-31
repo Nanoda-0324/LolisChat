@@ -99,7 +99,7 @@ namespace LolisChat.Plugin
             }
             catch (Exception ex) when (PhotoThumbs.BadPicture(ex))
             {
-                tile.Child = new TextBlock { Text = "（图打不开）", FontSize = SettingsTheme.SmallSize, Foreground = SettingsTheme.Faint, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                tile.Child = new TextBlock { Text = "（图片无法打开）", FontSize = SettingsTheme.SmallSize, Foreground = SettingsTheme.Faint, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             }
         }
 

@@ -58,6 +58,19 @@ internal static partial class Program
         Check(File.Exists(Path.Combine(backup, "settings.json")) && !Directory.Exists(Path.Combine(backup, "workspace")), "整份备份不带工作区（他自己放的书和图，mod 不改它们）");
         try { Directory.Delete(root, true); } catch { }
 
+        // 工作区从 mod 文件夹搬到数据目录以后，旧的又冒出来也不跟过去（传创意工坊会带上里面的存档快照）；东西只在旧的里才接着用旧的
+        string wd = KTemp("release_workspace"), was = Path.Combine(wd, "旧"), now = Path.Combine(wd, "新");
+        Check(DataLayout.PickWorkspace(was, now) == now, "两个工作区都没有：用数据目录的");
+        Directory.CreateDirectory(was);
+        Check(DataLayout.PickWorkspace(was, now) == now, "旧工作区是空的：用数据目录的");
+        File.WriteAllText(Path.Combine(was, "书.txt"), "书");
+        Check(DataLayout.PickWorkspace(was, now) == was, "东西只在旧工作区：接着用旧的");
+        Directory.CreateDirectory(now);
+        Check(DataLayout.PickWorkspace(was, now) == was, "数据目录的工作区还是空的：接着用旧的");
+        File.WriteAllText(Path.Combine(now, "书.txt"), "书");
+        Check(DataLayout.PickWorkspace(was, now) == now, "两边都有：用数据目录的，旧的冒出来也不跟过去");
+        try { Directory.Delete(wd, true); } catch { }
+
         // 测试新装用的 data-dir.txt：第一行有效内容是完整路径（带环境变量、引号也行），没有这个文件或者写的不是完整路径就不换
         string rd = KTemp("release_redirect");
         string rf = Path.Combine(rd, DataLayout.RedirectFile);

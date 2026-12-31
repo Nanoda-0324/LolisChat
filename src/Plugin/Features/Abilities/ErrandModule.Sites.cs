@@ -151,7 +151,7 @@ namespace LolisChat.Plugin
                 catch (Exception ex)
                 {
                     Log.Write("小助手：撤销收藏失败 " + ex.GetType().Name);
-                    _host.Say("（没能撤掉收藏，过会儿再点一次）");
+                    _host.Say("（没能撤销收藏，请过一会儿再点一次）");
                     return;
                 }
                 _memo.Tell(batch, $"他把刚记的「{kept.Entry.Name}」从收藏里去掉了，可能是记错了网站");

@@ -14,11 +14,11 @@ namespace LolisChat.Features.Abilities
     /// 联网搜索用哪家（「连接与花费 · 搜索服务」）。不填 = 免费的网页搜索（扒 Bing 的结果页，不用密钥）；
     /// 填了就改用这里的服务，密钥是 search.key（Tavily 也认早先的 tavily.key）。
     /// </summary>
-    [SettingsSection("search", "连接与花费", "搜索服务", Summary = "不填就用免费的网页搜索。", Order = 2.4)]
+    [SettingsSection("search", "连接与花费", "搜索服务", Summary = "不填时，使用免费的网页搜索。", Order = 2.4)]
     public sealed class SearchConfig
     {
-        [Setting("搜索服务", Options = "web=不填（免费的网页搜索）|tavily=Tavily|bocha=博查（国内直连）|brave=Brave Search|searxng=SearXNG（自己搭的）",
-            Hint = "SearXNG 填网址，别的填密钥")]
+        [Setting("搜索服务", Options = "web=默认（免费的网页搜索）|tavily=Tavily|bocha=博查（国内直连）|brave=Brave Search|searxng=SearXNG（自建服务）",
+            Hint = "SearXNG 填写网址，其他服务填写密钥")]
         public string Provider { get; set; } = SearchProviders.Web;
 
         [Setting("搜索网址", Hint = "SearXNG 必填，其他服务可留空用官方地址", Level = SettingLevel.Tune)]
@@ -96,12 +96,12 @@ namespace LolisChat.Features.Abilities
                 if (lk.Length > 0)
                 {
                     if (!PrivacyGuard.SameHost(targetUrl, legacyUrl))
-                        return new SearchTarget { Fallback = "这个接口要单独填密钥（搜索地址和 tavily.key 来源的协议、主机或端口不同）" };
+                        return new SearchTarget { Fallback = "这个接口需要单独填写密钥（搜索地址和 tavily.key 来源的协议、主机或端口不同）" };
                     key = lk;
                     url = targetUrl;
                 }
             }
-            if (NeedsKey(p) && key.Length == 0) return new SearchTarget { Fallback = Label(p) + (other == null ? " 没填密钥" : $" 要重新填密钥（存着的是给 {other} 的）") };
+            if (NeedsKey(p) && key.Length == 0) return new SearchTarget { Fallback = Label(p) + (other == null ? " 没有填写密钥" : $" 需要重新填写密钥（已保存的是 {other} 的）") };
             return new SearchTarget { Provider = p, Url = url, Key = key };
         }
 

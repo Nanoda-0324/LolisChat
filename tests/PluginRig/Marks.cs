@@ -213,7 +213,7 @@ internal static partial class Program
             _skew = TimeSpan.FromDays(1); string forth = await Tick();
             Ok(rolled == "3" && forth == "" && Journal() == sum, "日期往回调过又调回来：收回、再数出来，不弹第二张", $"{rolled}；{forth}；{Journal()}");
             string rows = await (Task<string>)Call(Get(kernel, "Console"), "RunAsync", "里程碑");
-            Ok(rows.Contains("✓ 认识 7 天：2026-12-23 达成") && rows.Contains("○ 认识 30 天：2027-01-15 那天到，还有 23 天"), "调试命令「里程碑」列得出来", rows);
+            Ok(rows.Contains("✓ 认识 7 天：2026-12-23 达成") && rows.Contains("○ 认识 30 天：将在 2027-01-15 达成，还有 23 天"), "调试命令「里程碑」列得出来", rows);
 
             // 陪伴多少小时：从 Steam 的记录里看
             async Task<string> Row() => ((string)await (Task<string>)Call(Get(kernel, "Console"), "RunAsync", "里程碑")).Split('\n').FirstOrDefault(l => l.Contains("陪伴"));

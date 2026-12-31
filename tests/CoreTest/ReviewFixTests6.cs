@@ -188,7 +188,7 @@ internal static partial class Program
         w.Add("记忆", () => b, () => { b = false; w.Recheck(); return null; });
         w.Leave(() => went++);
         b = true; w.Recheck();
-        Check(w.Question == "「人设」「记忆」改了还没存。", "问的那句跟着变");
+        Check(w.Question == "「人设」「记忆」有修改还没有保存。", "问的那句跟着变");
         w.Save();
         Check(went == 1 && !a && !b, "点保存：后来改的那处也存上才走");
         a = true; w.Leave(() => went++); b = true; a = false; w.Recheck();

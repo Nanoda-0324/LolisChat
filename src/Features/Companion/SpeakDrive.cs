@@ -189,54 +189,54 @@ namespace LolisChat.Features.Companion
         /// <summary>off = 不用；shadow = 只算、只写日志（"本来会开口"），开口仍走旧的静默线；on = 接管普通搭话。</summary>
         [Setting("开口欲", Options = "off=关（只用静默时长）|shadow=只记录（日志里写「本来会开口」）|on=接管（由开口欲决定什么时候说）", Level = SettingLevel.Tune, Hint = "你越久没理她，她越想说话")]
         public string Mode { get; set; } = "on";
-        [Setting("每分钟自然涨多少", Level = SettingLevel.Lab, Min = 0, Max = 10)]
+        [Setting("开口欲每分钟增加多少", Level = SettingLevel.Lab, Min = 0, Max = 10, Keywords = "每分钟自然涨多少")]
         public double BasePerMinute { get; set; } = 1;
         /// <summary>低于这个值不会开口。</summary>
-        [Setting("门槛（低于它不开口）", Hint = "30 大约是安静半小时", Level = SettingLevel.Tune, Min = 0, Max = 150)]
+        [Setting("开口门槛（低于此值不开口）", Hint = "30 大约是安静半小时", Level = SettingLevel.Tune, Min = 0, Max = 150, Keywords = "门槛（低于它不开口）")]
         public double Threshold { get; set; } = 30;
         /// <summary>超出门槛 Scale 时，每分钟开口概率 = PerMinuteAtScale；按平方往上长。</summary>
-        [Setting("超出门槛多少时，开口概率达到下面那个数", Level = SettingLevel.Lab, Min = 1, Max = 300)]
+        [Setting("超出门槛多少时，开口概率达到下一项的数值", Level = SettingLevel.Lab, Min = 1, Max = 300, Keywords = "超出门槛多少时，开口概率达到下面那个数")]
         public double Scale { get; set; } = 60;
-        [Setting("到那个值时每分钟开口概率", Level = SettingLevel.Lab, Min = 0, Max = 1)]
+        [Setting("超出上一项的数值时，每分钟开口的概率", Level = SettingLevel.Lab, Min = 0, Max = 1, Keywords = "到那个值时每分钟开口概率")]
         public double PerMinuteAtScale { get; set; } = 0.12;
         [Setting("每分钟开口概率上限", Level = SettingLevel.Lab, Min = 0, Max = 1)]
         public double MaxPerMinute { get; set; } = 0.25;
-        [Setting("开口欲最多涨到", Level = SettingLevel.Lab, Min = 1, Max = 500)]
+        [Setting("开口欲上限", Level = SettingLevel.Lab, Min = 1, Max = 500, Keywords = "开口欲最多涨到")]
         public double Max { get; set; } = 150;
-        [Setting("主动说了多久没回算被晾着", Unit = "分钟", Level = SettingLevel.Tune, Min = 1, Max = 240)]
+        [Setting("主动搭话后，多久没回应算不理她", Unit = "分钟", Level = SettingLevel.Tune, Min = 1, Max = 240, Keywords = "主动说了多久没回算被晾着")]
         public double IgnoreMinutes { get; set; } = 20;
         /// <summary>判过「没回」后，他多少分钟内开口仍算回了她那句（晚回）。0 = 不算。</summary>
-        [Setting("判了没回，之后多久内回她仍算回了", Unit = "分钟", Hint = "晚回也算，0 = 不算", Level = SettingLevel.Tune, Min = 0, Max = 1440)]
+        [Setting("算作不理她后，多久内回复仍算回应", Unit = "分钟", Hint = "超过上一项的时间后再回复也算，0 表示不算", Level = SettingLevel.Tune, Min = 0, Max = 1440, Keywords = "判了没回，之后多久内回她仍算回了")]
         public double LateAnswerMinutes { get; set; } = 180;
-        [Setting("被晾着之后懒多久", Unit = "分钟", Level = SettingLevel.Tune, Min = 0, Max = 240)]
+        [Setting("没得到回应后，开口变少的时长", Unit = "分钟", Level = SettingLevel.Tune, Min = 0, Max = 240, Keywords = "被晾着之后懒多久")]
         public double ColdMinutes { get; set; } = 60;
-        [Setting("懒的时候开口欲涨速", Level = SettingLevel.Lab, Min = 0, Max = 1, Unit = "倍")]
+        [Setting("没得到回应后，开口欲的增长速度", Level = SettingLevel.Lab, Min = 0, Max = 1, Unit = "倍", Keywords = "懒的时候开口欲涨速")]
         public double ColdRate { get; set; } = 0.4;
         [Setting("你回了她以后，下一轮从多少涨起", Level = SettingLevel.Lab, Min = 0, Max = 150, Hint = "你回了她，她会更想接着聊")]
         public double WarmStart { get; set; } = 15;
 
         // 一次性加减
-        [Setting("你回到电脑前时加", Level = SettingLevel.Lab, Min = 0, Max = 150)]
+        [Setting("你回到电脑前时，开口欲增加多少", Level = SettingLevel.Lab, Min = 0, Max = 150, Keywords = "你回到电脑前时加")]
         public double BumpReturn { get; set; } = 30;
-        [Setting("她开一件活时加", Level = SettingLevel.Lab, Min = 0, Max = 150)]
+        [Setting("她开始做事时，开口欲增加多少", Level = SettingLevel.Lab, Min = 0, Max = 150, Keywords = "她开一件活时加")]
         public double BumpActivityStart { get; set; } = 5;
-        [Setting("她干完活时加", Level = SettingLevel.Lab, Min = 0, Max = 150)]
+        [Setting("她做完事时，开口欲增加多少", Level = SettingLevel.Lab, Min = 0, Max = 150, Keywords = "她干完活时加")]
         public double BumpActivityEnd { get; set; } = 15;
         /// <summary>他离开多久（无键鼠输入）再回来算"回来了"。</summary>
-        [Setting("多久没动键鼠算你不在", Unit = "分钟", Hint = "/2 熄屏也算不在", Level = SettingLevel.Tune, Min = 1, Max = 120)]
+        [Setting("多久没动键盘鼠标，算你不在", Unit = "分钟", Hint = "用指令 /2 关闭屏幕，也算你不在", Level = SettingLevel.Tune, Min = 1, Max = 120, Keywords = "多久没动键鼠算你不在")]
         public double AwayMinutes { get; set; } = 10;
 
         // 倍率
-        [Setting("你放歌时开口欲涨速", Level = SettingLevel.Lab, Min = 0, Max = 5, Unit = "倍")]
+        [Setting("你播放音乐时，开口欲的增长速度", Level = SettingLevel.Lab, Min = 0, Max = 5, Unit = "倍", Keywords = "你放歌时开口欲涨速")]
         public double MusicRate { get; set; } = 1.3;
-        [Setting("VPet 心情好（80% 以上）时涨速", Level = SettingLevel.Lab, Min = 0, Max = 5, Unit = "倍")]
+        [Setting("VPet 心情好（80% 以上）时的增长速度", Level = SettingLevel.Lab, Min = 0, Max = 5, Unit = "倍", Keywords = "VPet 心情好（80% 以上）时涨速")]
         public double HighMoodRate { get; set; } = 1.2;
-        [Setting("VPet 心情差（40% 以下）时涨速", Level = SettingLevel.Lab, Min = 0, Max = 5, Unit = "倍")]
+        [Setting("VPet 心情差（40% 以下）时的增长速度", Level = SettingLevel.Lab, Min = 0, Max = 5, Unit = "倍", Keywords = "VPet 心情差（40% 以下）时涨速")]
         public double LowMoodRate { get; set; } = 0.7;
-        [Setting("深夜（22 点到 7 点）涨速", Level = SettingLevel.Lab, Min = 0, Max = 5, Unit = "倍")]
+        [Setting("深夜（22 点到 7 点）的增长速度", Level = SettingLevel.Lab, Min = 0, Max = 5, Unit = "倍", Keywords = "深夜（22 点到 7 点）涨速")]
         public double NightRate { get; set; } = 0.5;
         /// <summary>他不在电脑前（息屏或 AwayMinutes 没动键鼠）时开口欲涨速再乘这个。</summary>
-        [Setting("你不在时开口欲涨速", Hint = "1 = 不减", Level = SettingLevel.Tune, Min = 0, Max = 1, Unit = "倍")]
+        [Setting("你不在时，开口欲的增长速度", Hint = "1 表示不变慢", Level = SettingLevel.Tune, Min = 0, Max = 1, Unit = "倍", Keywords = "你不在时开口欲涨速")]
         public double AwayRate { get; set; } = 0.5;
 
         public bool Shadow => string.Equals(Mode, "shadow", StringComparison.OrdinalIgnoreCase);

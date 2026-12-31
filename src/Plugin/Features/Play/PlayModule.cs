@@ -74,7 +74,7 @@ namespace LolisChat.Plugin
         {
             if (args.Length > 0 && args[0] == "问") { Invite(Pick(), force: true); return "交给开口仲裁了，几秒后看气泡（要先玩过一局、话写好了才有）"; }
             if (args.Length > 0) return Games.Named(args[0]) is Game g ? Open(g) ? "开了一局" + g.Name : "关着" : "没有这种";
-            return (On ? "" : "（关着）") + _desk.Describe() + "；" + (_desk.WhyNot(Moment()) is string why ? "现在不来叫：" + why : "现在可以来叫");
+            return (On ? "" : "（已关闭）") + _desk.Describe() + "；" + (_desk.WhyNot(Moment()) is string why ? "现在不来叫：" + why : "现在可以来叫");
         }
 
         private void Ui(Action a) => _host.MW.Dispatcher.BeginInvoke(new Action(() => Safe(a)));

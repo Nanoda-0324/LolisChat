@@ -26,7 +26,7 @@ namespace LolisChat.Plugin
             _o = o;
             _grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(48) });
             _grid.ColumnDefinitions.Add(new ColumnDefinition());
-            var when = SettingsTheme.Small(ActRulesPanel.Shown(o.When) + "。" + (o.Group == ActBook.Heard ? "靠前的先做，刚做过的往后让。" : rules.Chosen(o).Count(panel.Can) > 1 ? "每回随便挑一样。" : ""), SettingsTheme.Faint);
+            var when = SettingsTheme.Small(ActRulesPanel.Shown(o.When) + "。" + (o.Group == ActBook.Heard ? "排在前面的优先做，刚做过的排到后面。" : rules.Chosen(o).Count(panel.Can) > 1 ? "每回随便挑一样。" : ""), SettingsTheme.Faint);
             when.Margin = new Thickness(0, 0, 0, 8);
             Grid.SetColumnSpan(when, 2);
             _grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -57,7 +57,7 @@ namespace LolisChat.Plugin
             int now = Enumerable.Range(0, sets.Count).FirstOrDefault(i => sets[i].Matches(chosen), -1);
             var pick = SettingsTheme.Segments(sets.Select(p => p.Name).ToList(), now + 1, n => _panel.Save(_o, $"「{ActRulesPanel.Title(_o)}」换成「{sets[n - 1].Name}」", acts: sets[n - 1].Acts));
             var reset = SettingsTheme.LinkButton("重置");
-            reset.ToolTip = "动作、间隔、开关都回到默认";
+            reset.ToolTip = "动作、间隔和开关都恢复默认";
             reset.VerticalAlignment = VerticalAlignment.Center;
             reset.Margin = new Thickness(12, 0, 8, 0);
             reset.Visibility = rules.Touched(_o) ? Visibility.Visible : Visibility.Hidden;
@@ -68,7 +68,7 @@ namespace LolisChat.Plugin
         }
 
         /// <summary>「VPet 原版」在这一条里是什么。</summary>
-        private string Stock => _o.Own is { } own ? $"VPet 自带的「{own}」" : "照 VPet 本来的那一段";
+        private string Stock => _o.Own is { } own ? $"VPet 自带的「{own}」" : "使用 VPet 原本的动作";
 
         private FrameworkElement Chips(ActRules rules)
         {
@@ -77,7 +77,7 @@ namespace LolisChat.Plugin
             foreach (string tag in chosen.Where(_panel.Can))
             {
                 bool native = tag == ActBook.Native;
-                chips.Children.Add(ActChip.Make(ActRulesPanel.ActName(tag), native ? Stock : "点一下，她做给你看", true,
+                chips.Children.Add(ActChip.Make(ActRulesPanel.ActName(tag), native ? Stock : "点击后，她会做一遍", true,
                     native ? _o.Own is { } own ? () => _panel.Rehearse(own, _o) : null : () => _panel.Rehearse(tag, _o),
                     () => _panel.Save(_o, $"「{ActRulesPanel.Title(_o)}」不做「{ActRulesPanel.ActName(tag)}」", acts: rules.ForEdit(_o).Where(t => t != tag).ToList())));
             }
@@ -99,12 +99,12 @@ namespace LolisChat.Plugin
                 if (!double.TryParse(box.Text, System.Globalization.NumberStyles.Float, Num.Culture, out double v) || v < 0 || !double.IsFinite(v)) { box.Text = now.ToString(Num.Culture); return; }
                 v = ActRule.LimitGap(v) ?? now;
                 box.Text = v.ToString(Num.Culture);
-                if (v != now) _panel.Save(_o, $"「{ActRulesPanel.Title(_o)}」至少隔 {box.Text} 分钟", gap: v);
+                if (v != now) _panel.Save(_o, $"「{ActRulesPanel.Title(_o)}」最短间隔 {box.Text} 分钟", gap: v);
             }
             box.LostKeyboardFocus += (_, _) => Commit();
             box.KeyDown += (_, e) => { if (e.Key == Key.Enter) Commit(); };
             TextBlock Word(string text, double left) => new TextBlock { Text = text, FontSize = SettingsTheme.SmallSize + 0.5, Foreground = SettingsTheme.SubText, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(left, 0, 8, 0) };
-            return new StackPanel { Orientation = Orientation.Horizontal, Children = { Word("两次至少隔", 0), box, Word("分钟", 8) } };
+            return new StackPanel { Orientation = Orientation.Horizontal, Children = { Word("两次最短间隔", 0), box, Word("分钟", 8) } };
         }
     }
 
@@ -115,7 +115,7 @@ namespace LolisChat.Plugin
         {
             var line = new StackPanel { Orientation = Orientation.Horizontal };
             line.Children.Add(Part(text, tip, have ? SettingsTheme.Text : SettingsTheme.Faint, click, new Thickness(10, 3, remove == null ? 10 : 4, 4)));
-            if (remove != null) line.Children.Add(Part("×", "拿掉", SettingsTheme.Faint, remove, new Thickness(3, 3, 9, 4)));
+            if (remove != null) line.Children.Add(Part("×", "移除", SettingsTheme.Faint, remove, new Thickness(3, 3, 9, 4)));
             return new Border
             {
                 Child = line, Background = SettingsTheme.CardBg, BorderBrush = SettingsTheme.InputBorder, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12),

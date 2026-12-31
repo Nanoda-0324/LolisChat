@@ -125,7 +125,7 @@ namespace LolisChat.Kernel.Settings
                     if ((Format == SettingFormat.Time || (Format == SettingFormat.OptionalTime && text.Length > 0))
                         && !TimeSpan.TryParseExact(text, @"h\:mm", CultureInfo.InvariantCulture, out _))
                     {
-                        error = Format == SettingFormat.Time ? "要写成 23:00 这样" : "要写成 23:00 这样，或者留空";
+                        error = Format == SettingFormat.Time ? "请按 23:00 这样的格式填写" : "请按 23:00 这样的格式填写，也可以不填";
                         return false;
                     }
                     value = text;
@@ -362,7 +362,7 @@ namespace LolisChat.Kernel.Settings
                 var kv = c.When!.Split('=', 2);
                 var on = settings.FirstOrDefault(s => s.Path == kv[0].Trim()) ?? throw new InvalidOperationException($"{type.Name} 的卡「{c.Card}」写的 When 里没有「{kv[0].Trim()}」这一项");
                 if (!on.TryParse(kv[^1], out var value, out var why)) throw new InvalidOperationException($"{type.Name} 的卡「{c.Card}」写的 When：{why}");
-                return (on, value, c.Otherwise ?? "这会儿用不上");
+                return (on, value, c.Otherwise ?? "现在不生效");
             });
             return new SectionDescriptor(type, sec, settings, presets, cards, moot);
         }

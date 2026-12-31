@@ -44,7 +44,7 @@ namespace LolisChat.Plugin
             var panel = new StackPanel();
             var src = v.Host.Knowledge.Sources();
             panel.Children.Add(SettingsTheme.Small(src.Count == 0
-                ? "还是空的。往文件夹里放 .txt 或 .md（UTF-8），「#」开头的行当小标题；放进去一分钟内生效。"
+                ? "目前是空的。请在文件夹里放入 .txt 或 .md（UTF-8），「#」开头的行作为小标题，放入后一分钟内生效。"
                 : $"现在有 {src.Sum(s => s.chunks)} 段，来自 {src.Count} 个来源（文件 {src.Count(s => s.source.StartsWith(KnowledgeModule.FilePrefix))} 个）。", SettingsTheme.SubText));
             panel.Children.Add(Buttons(("打开知识库文件夹", () => { Directory.CreateDirectory(KnowledgeModule.Folder); OpenFolder(KnowledgeModule.Folder); })));
             return panel;

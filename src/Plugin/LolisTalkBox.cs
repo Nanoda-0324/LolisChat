@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using LolisChat.Core;
+using LolisChat.Features.Dialogue;
 using VPet_Simulator.Windows.Interface;
 
 namespace LolisChat.Plugin
@@ -20,38 +20,29 @@ namespace LolisChat.Plugin
         /// <summary>过程提示：不是她"说的话"，气泡补看不收。</summary>
         internal static readonly string[] Hints = { HintFiles, HintRecall, HintLook };
 
-        private readonly object _sync = new object();
-        private readonly List<UserLine> _queue = new List<UserLine>();   // 她还在说别的时候他发来的
-        private string _sending;                                       // 正要发的那句（可能还没进历史）
-        private bool _draining;
+        /// <summary>他发来的话排着队交给她；开着「连发合并」时，连着发的几条当一次说。</summary>
+        private readonly TalkQueue _talk;
 
-        /// <summary>正在回的那句进历史了没有。他连着说两句一样的，光比字分不清进去的是哪句。</summary>
-        internal bool SendingKept { get { lock (_sync) return _sending != null && _plugin.History.Messages.Count > _had; } }
-        private int _had;   // 发出去那会儿历史里有几条
+        /// <summary>收到了、还没进聊天历史的话，一条一条的（聊天记录窗口刷新时接着显示）。</summary>
+        internal List<string> Waiting => _talk.Waiting.ConvertAll(l => LookNote.Short(l.ForModel));
 
-        /// <summary>收到了、可能还没进聊天历史的话（聊天记录窗口刷新时接着显示）。</summary>
-        internal List<string> Waiting
+        /// <summary>输入框里的字变了（头顶这个、聊天页那个）：只看有没有字。她在听他打字；开着「连发合并」时也先不急着回上一条。</summary>
+        internal void Typed(bool hasText)
         {
-            get
-            {
-                lock (_sync)
-                {
-                    var l = _queue.ConvertAll(q => q.ForModel);
-                    if (_sending != null) l.Insert(0, _sending);
-                    return l.ConvertAll(LookNote.Short);
-                }
-            }
+            _talk.Typed(hasText);
+            _plugin.Pose?.Typed(hasText);
         }
 
         public LolisTalkBox(LolisChatPlugin plugin) : base(plugin)
         {
             _plugin = plugin;
+            _talk = new TalkQueue(plugin.Agent, plugin.History, () => plugin.Settings.Merge.Value, lines => _plugin.Think?.Begin(HisPic.Words(UserLine.Join(lines))), Answer, () => _plugin.Think?.End());   // 一收到就播思考动作（意思明摆着的先当场反应一下），说话前收尾
             _plugin.Agent.ToolStarted += OnToolStarted;
             // 原生输入框是 Ctrl+Enter 发送、Enter 换行；改成 Enter 发送、Shift+Enter 换行。
             // 输入法组字时按的 Enter 会以 ImeProcessed 到达，不会被当成发送。
             try
             {
-                tbTalk.TextChanged += (_, __) => _plugin.Pose?.Typed(tbTalk.Text.Length > 0);   // 她在听他打字（只看有没有字）
+                tbTalk.TextChanged += (_, __) => Typed(tbTalk.Text.Length > 0);
                 tbTalk.PreviewKeyDown += (_, e) =>
                 {
                     if (e.Key != System.Windows.Input.Key.Enter) return;
@@ -122,48 +113,28 @@ namespace LolisChat.Plugin
         {
             if (string.IsNullOrWhiteSpace(text)) return;
             _plugin.Events.RaiseUserSpoke(source == LineSource.Pic ? "" : text);   // 一张图也算理她了，可图名不是他说的话：不拿去判断凶没凶她、翻记忆
-            lock (_sync)
-            {
-                _queue.Add(new UserLine(text.Trim(), _plugin.Now, note, source));
-                if (_draining) return;
-                _draining = true;
-            }
-            Task.Run(Drain);
+            _talk.Add(new UserLine(text.Trim(), _plugin.Now, note, source));
         }
 
-        /// <summary>一轮一轮发出去。她正说着别的（上一句、自己开的口）就等它结束；等的时候他又发来的，并成一条一起发。</summary>
-        private async Task Drain()
+        /// <summary>回他这一次（可能是连着的几条）。</summary>
+        private async Task Answer(TalkTurn turn)
         {
-            while (true)
+            try
             {
-                await _plugin.Agent.IdleAsync().ConfigureAwait(false);
-                string text;
-                List<UserLine> lines;
-                lock (_sync)
-                {
-                    if (_queue.Count == 0) { _draining = false; return; }
-                    lines = new List<UserLine>(_queue);
-                    text = _sending = UserLine.Join(lines);
-                    _had = _plugin.History.Messages.Count;
-                    _queue.Clear();
-                }
-                try
-                {
-                    _plugin.ReloadConfig();
-                    _plugin.Think?.Begin(HisPic.Words(text));   // 她在想怎么回：播思考动作（意思明摆着的先当场反应一下），说话前收尾
-                    string reply = await _plugin.Agent.RunTurnAsync(text, _plugin.State.Line(his: text), CancellationToken.None, wait: true, lines: lines).ConfigureAwait(false);
-                    _plugin.Speech.Say(string.IsNullOrWhiteSpace(reply) ? "……" : reply.Trim(), _plugin.Agent.LastMood, _plugin.DeskPics?.Follow(_plugin.Agent.LastPic));
-                }
-                catch (Exception ex)
-                {
-                    // 气泡还可能进入补看和下一轮实况，和诊断日志一样不能带接口回显。
-                    string reason = Diagnosis.TurnFailure(ex);
-                    Log.Write("这一轮失败：" + reason);
-                    Say(ex is InvalidOperationException && ex.Message.EndsWith("还没填密钥。", StringComparison.Ordinal)
-                        ? "（先在设置里填好密钥。）" : "（" + reason + "失败，请检查设置。）");
-                    if (_plugin.Line?.Current == LineGuard.Line.Down) _plugin.LineTold?.Invoke();
-                }
-                finally { lock (_sync) _sending = null; _plugin.Think?.End(); }
+                _plugin.ReloadConfig();
+                string reply = await _plugin.Agent.RunTurnAsync(turn.Text, _plugin.State.Line(his: turn.Text, once: turn.Once), turn.Stop, wait: true, lines: turn.Lines).ConfigureAwait(false);
+                // 没写出来（全用来想了）和她没话说是两回事：前一种他再发一次就好，得告诉他
+                if (string.IsNullOrWhiteSpace(reply) && _plugin.Agent.LastEnd == TurnEnd.Unfinished) { Say("（模型的字数都用在思考上了，没有写出回答。请再发一次。）"); return; }
+                _plugin.Speech.Say(string.IsNullOrWhiteSpace(reply) ? "……" : reply.Trim(), _plugin.Agent.LastMood, _plugin.DeskPics?.Follow(_plugin.Agent.LastPic));
+            }
+            catch (Exception ex) when (ex is not TurnTakenBackException)
+            {
+                // 气泡还可能进入补看和下一轮实况，和诊断日志一样不能带接口回显。
+                string reason = Diagnosis.TurnFailure(ex);
+                Log.Write("这一轮失败：" + reason);
+                Say(ex is InvalidOperationException && ex.Message.EndsWith("还没填密钥。", StringComparison.Ordinal)
+                    ? "（请先在设置里填写密钥。）" : "（" + reason + "失败，请检查设置。）");
+                if (_plugin.Line?.Current == LineGuard.Line.Down) _plugin.LineTold?.Invoke();
             }
         }
 
@@ -176,7 +147,7 @@ namespace LolisChat.Plugin
                 _ => null,
             };
             if (hint == null) return;
-            lock (_sync) if (_sending == null) return;   // 她自己起的头：过程不念出来（可能正安静着、他全屏着、她还睡着）
+            if (!_talk.Answering) return;   // 她自己起的头：过程不念出来（可能正安静着、他全屏着、她还睡着）
             Say(hint);
         }
 

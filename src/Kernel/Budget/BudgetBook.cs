@@ -33,25 +33,25 @@ namespace LolisChat.Kernel.Budget
     }
 
     /// <summary>预算设置。档位决定各类每天的默认上限；细调里可以单独改某一类。</summary>
-    [SettingsSection("budget", "连接与花费", "预算", Order = 3, Summary = "她自己花钱的事每天有上限，你找她聊天不算。")]
+    [SettingsSection("budget", "连接与花费", "预算", Order = 3, Summary = "她自己发起的花费每天有上限，你找她聊天不算。")]
     public sealed class BudgetSettings
     {
-        [Setting("预算档位", Options = "Thrifty=省钱|Balanced=平衡|Generous=尽兴", Hint = "每天最多花多少，凌晨 4 点重算")]
+        [Setting("预算档位", Options = "Thrifty=省钱|Balanced=平衡|Generous=尽兴", Hint = "每天的花费上限，凌晨 4 点重新计算")]
         public BudgetLevel Level { get; set; } = BudgetLevel.Balanced;
 
-        [Setting("她主动开口每天最多", Unit = "次", Hint = "0 = 按档位", Level = SettingLevel.Tune, Min = 0, Max = 1000)]
+        [Setting("她主动搭话每天最多", Unit = "次", Hint = "0 表示按档位", Level = SettingLevel.Tune, Min = 0, Max = 1000, Keywords = "她主动开口每天最多")]
         public int ProactivePerDay { get; set; }
 
-        [Setting("后台小请求每天最多", Unit = "次", Hint = "嘀咕、出委托、写纸条这些，0 = 按档位", Level = SettingLevel.Tune, Min = 0, Max = 5000, Keywords = "旁路")]
+        [Setting("后台小请求每天最多", Unit = "次", Hint = "比如自言自语、发布委托、写纸条，0 表示按档位", Level = SettingLevel.Tune, Min = 0, Max = 5000, Keywords = "旁路")]
         public int SidePerDay { get; set; }
 
-        [Setting("看图每天最多", Unit = "张", Hint = "0 = 按档位", Level = SettingLevel.Tune, Min = 0, Max = 1000)]
+        [Setting("看图每天最多", Unit = "张", Hint = "0 表示按档位", Level = SettingLevel.Tune, Min = 0, Max = 1000)]
         public int VisionPerDay { get; set; }
 
-        [Setting("出图每天最多", Unit = "张", Hint = "0 = 按档位", Level = SettingLevel.Tune, Min = 0, Max = 500, Costs = true)]
+        [Setting("出图每天最多", Unit = "张", Hint = "0 表示按档位", Level = SettingLevel.Tune, Min = 0, Max = 500, Costs = true)]
         public int ImagePerDay { get; set; }
 
-        [Setting("联网搜索每天最多", Unit = "次", Hint = "0 = 按档位", Level = SettingLevel.Tune, Min = 0, Max = 1000)]
+        [Setting("联网搜索每天最多", Unit = "次", Hint = "0 表示按档位", Level = SettingLevel.Tune, Min = 0, Max = 1000)]
         public int SearchPerDay { get; set; }
     }
 
@@ -156,7 +156,7 @@ namespace LolisChat.Kernel.Budget
                 _ledger.Used.TryGetValue(kind, out int used);
                 if (cap > 0 && _unread)
                 {
-                    why = $"预算账本暂时读不到，{Word(kind)}先不发（读到了再说）";
+                    why = $"预算账本暂时无法读取，{Word(kind)}暂不发送（恢复后再发送）";
                     return false;
                 }
                 if (cap > 0 && used >= cap)
@@ -171,7 +171,7 @@ namespace LolisChat.Kernel.Budget
                     if (!Save() && cap > 0)
                     {
                         _ledger.Used[kind] = used;
-                        why = $"预算账本存不上，{Word(kind)}先不发";
+                        why = $"预算账本未能保存，{Word(kind)}暂不发送";
                         return false;
                     }
                     why = null;
@@ -208,7 +208,7 @@ namespace LolisChat.Kernel.Budget
 
         public static string Word(CostKind kind) => kind switch
         {
-            CostKind.Proactive => "主动开口",
+            CostKind.Proactive => "主动搭话",
             CostKind.Side => "后台小请求",
             CostKind.Vision => "看图",
             CostKind.Image => "出图",

@@ -42,16 +42,16 @@ namespace LolisChat.Features.Bond
         {
             JsonObject root;
             try { root = JsonNode.Parse(json, null, Loose) as JsonObject ?? throw new FormatException("最外面要是一对大括号"); _ = root.Count; }
-            catch (JsonException ex) { throw new FormatException($"第 {ex.LineNumber + 1} 行附近写法不对，看看是不是少了逗号、引号或者括号"); }
-            catch (ArgumentException) { throw new FormatException("有同一个名字写了两遍"); }
+            catch (JsonException ex) { throw new FormatException($"第 {ex.LineNumber + 1} 行附近格式有误，请检查是否缺少逗号、引号或括号"); }
+            catch (ArgumentException) { throw new FormatException("有重复的名字"); }
 
             string id = Text(root, "id") ?? "";
-            if (!Regex.IsMatch(id, "^[a-z0-9_-]{2,32}$")) throw new FormatException("id 要写，2～32 个小写字母、数字、横线，定了别改");
+            if (!Regex.IsMatch(id, "^[a-z0-9_-]{2,32}$")) throw new FormatException("必须写 id：2～32 个小写字母、数字、横线，发布以后不要改");
             if (root.TryGetPropertyValue("format", out var version))
             {
                 if (version is not JsonValue v || !v.TryGetValue<int>(out int f) || f < 1)
                     throw new FormatException("format 要写正整数，当前版本是 1");
-                if (f > Format) throw new FormatException("这个包的写法比现在装的 LolisChat 新，先更新 LolisChat");
+                if (f > Format) throw new FormatException("这个内容包的格式比当前的 LolisChat 新，请先更新 LolisChat");
             }
             var problems = new List<string>();
             var looks = new List<LookItem>();
@@ -62,7 +62,7 @@ namespace LolisChat.Features.Bond
                 Try(label, problems, () =>
                 {
                     var look = Look(o, world, ours, Full, m => problems.Add($"{label}：{m}")) with { Pack = ours ? "" : id };
-                    if (looks.Any(l => l.Id == look.Id)) throw new FormatException("id 和前面的重了");
+                    if (looks.Any(l => l.Id == look.Id)) throw new FormatException("id 和前面的重复");
                     looks.Add(look);
                 });
 
@@ -71,14 +71,14 @@ namespace LolisChat.Features.Bond
                 {
                     string own = Need(o, "id");
                     bool known = world.KnownDay(own);
-                    if (!known && days.Any(d => d.Id == Full(own))) throw new FormatException($"日期 id「{own}」和前面的重了");
-                    if (!known && Text(o, "name") == null) throw new FormatException("不认识这个日子：要新加一个就写上 name、on、hint");
+                    if (!known && days.Any(d => d.Id == Full(own))) throw new FormatException($"日期 id「{own}」和前面的重复");
+                    if (!known && Text(o, "name") == null) throw new FormatException("无法识别这个日子。要新加一个，请写上 name、on、hint");
                     var day = known ? new PackDay(own, null, null, "") : new PackDay(Full(own), Short(Need(o, "name"), 8, "name"), PackDate.Parse(Need(o, "on")), Line(Text(o, "hint") ?? "", HintLength));
                     int from = Number(o, "from") is double y ? (int)y : 0;
                     foreach (string gift in Strings(o, "gifts"))
                     {
                         int at = looks.FindIndex(l => l.Id == Full(gift));
-                        if (at < 0) { problems.Add($"{label}：没有「{gift}」这一件，没法送"); continue; }
+                        if (at < 0) { problems.Add($"{label}：没有「{gift}」这一件，无法赠送"); continue; }
                         if (looks[at].At > 0) { problems.Add($"{label}：「{gift}」是攒贴纸解锁的，不当节日专属"); continue; }
                         var item = looks[at];
                         int first = Math.Max(item.First, from);
@@ -108,14 +108,14 @@ namespace LolisChat.Features.Bond
             var kind = word switch
             {
                 "bubble" => LookKind.Bubble, "pat" => LookKind.Pat, "paper" => LookKind.Paper, "chat" => LookKind.Chat, "panel" => LookKind.Panel,
-                _ => throw new FormatException($"kind 写的「{word}」不认识，只有 bubble、pat、paper、chat、panel 五种"),
+                _ => throw new FormatException($"无法识别 kind 的值「{word}」，只能填 bubble、pat、paper、chat、panel"),
             };
             string name = Short(Need(o, "name"), NameLength, "name");
             string about = Line(Text(o, "about") ?? "", AboutLength);
             int at = 0;
             if (Number(o, "at") is double n)
             {
-                if (ours) at = (int)n; else note("at（第几枚贴纸）只有自带的包能写，当没写");
+                if (ours) at = (int)n; else note("at（第几枚贴纸）只有自带的内容包能写，已忽略");
             }
             int price = -1;
             if (Number(o, "price") is double p)
@@ -142,7 +142,7 @@ namespace LolisChat.Features.Bond
         private static bool Bursts(JsonObject o) => (Text(o, "move") ?? "rise") switch
         {
             "rise" => false, "burst" => true,
-            var other => throw new FormatException($"move 写的「{other}」不认识，只有 rise（往上飘，不写就是）、burst（从头顶两边喷出来再落下）"),
+            var other => throw new FormatException($"无法识别 move 的值「{other}」，只能填 rise（向上飘，默认）或 burst（从头顶两侧喷出再落下）"),
         };
 
         private static LookArt[] Art(JsonObject o, PackWorld world)
@@ -157,7 +157,7 @@ namespace LolisChat.Features.Bond
 
         private static LookDress Dress(JsonObject o, LookKind kind, PackWorld world, Action<string> note)
         {
-            LookColor Color(string key) => LookPacks.Color(o, key) ?? throw new FormatException($"少了 {key}");
+            LookColor Color(string key) => LookPacks.Color(o, key) ?? throw new FormatException($"缺少 {key}");
             LookColor? Maybe(string key) => LookPacks.Color(o, key);
             LookColor Paper(string key, LookColor c)
             {
@@ -167,7 +167,7 @@ namespace LolisChat.Features.Bond
             }
             var fill = Paper("fill", Color("fill"));
             string pattern = Text(o, "pattern") ?? "";
-            if (pattern is not ("" or "grid" or "lines" or "dots")) throw new FormatException($"pattern 写的「{pattern}」不认识，只有 grid、lines、dots");
+            if (pattern is not ("" or "grid" or "lines" or "dots")) throw new FormatException($"无法识别 pattern 的值「{pattern}」，只能填 grid、lines、dots");
             return new LookDress(fill, Color("edge"))
             {
                 Title = kind == LookKind.Bubble ? (Maybe("title") ?? LookColor.Black).AsInk(fill) : null,
@@ -229,7 +229,7 @@ namespace LolisChat.Features.Bond
         {
             if (root[key] is null) yield break;
             if (root[key] is not JsonArray list) { problems.Add($"{key} 要写成一对方括号"); yield break; }
-            if (list.Count > max) problems.Add($"{key} 最多 {max} 个，后面的没读");
+            if (list.Count > max) problems.Add($"{key} 最多 {max} 个，超出的部分没有读取");
             for (int i = 0; i < Math.Min(list.Count, max); i++)
             {
                 string where = (key == "looks" ? "第 " : "days 第 ") + (i + 1) + " 件";
@@ -243,14 +243,14 @@ namespace LolisChat.Features.Bond
         private static void Try(string label, List<string> problems, Action read)
         {
             try { read(); }
-            catch (FormatException ex) { problems.Add($"{label}没用上：{ex.Message}"); }
-            catch (ArgumentException) { problems.Add($"{label}没用上：有同一个名字写了两遍"); }
+            catch (FormatException ex) { problems.Add($"{label}没有生效：{ex.Message}"); }
+            catch (ArgumentException) { problems.Add($"{label}没有生效：有重复的名字"); }
         }
 
         private static string? Text(JsonObject o, string key) =>
             o[key] is not JsonNode n ? null : n is JsonValue v && v.TryGetValue(out string? s) ? (s!.Trim() is { Length: > 0 } t ? t : null) : throw new FormatException($"{key} 要写成带引号的字");
 
-        private static string Need(JsonObject o, string key) => Text(o, key) ?? throw new FormatException($"少了 {key}");
+        private static string Need(JsonObject o, string key) => Text(o, key) ?? throw new FormatException($"缺少 {key}");
 
         private static LookColor? Color(JsonObject o, string key) =>
             Text(o, key) is not string text ? null : LookColor.Parse(text) ?? throw new FormatException($"{key} 要写成 #RRGGBB");
@@ -269,7 +269,7 @@ namespace LolisChat.Features.Bond
         private static string Short(string text, int max, string key)
         {
             string t = Line(text, 200);
-            return t.Length > max ? throw new FormatException($"{key} 最多 {max} 个字") : t.IndexOfAny(new[] { '[', ']', '［', '］', '【', '】', '「', '」', '<', '>' }) >= 0 ? throw new FormatException($"{key} 里别用括号") : t;
+            return t.Length > max ? throw new FormatException($"{key} 最多 {max} 个字") : t.IndexOfAny(new[] { '[', ']', '［', '］', '【', '】', '「', '」', '<', '>' }) >= 0 ? throw new FormatException($"{key} 里不能用括号") : t;
         }
 
         /// <summary>压成一行，太长的截掉。</summary>
@@ -299,7 +299,7 @@ namespace LolisChat.Features.Bond
                 int weekday = "日一二三四五六".IndexOf(w.Groups[3].Value.Replace('天', '日'), StringComparison.Ordinal);
                 return y => new DateTime(y, mm, 1).AddDays((weekday - (int)new DateTime(y, mm, 1).DayOfWeek + 7) % 7 + 7 * (nth - 1));
             }
-            throw new FormatException($"on 写的「{text}」不认识，写成「10-24」「农历 08-15」或者「11月第4个周四」");
+            throw new FormatException($"无法识别 on 的值「{text}」，请写成「10-24」「农历 08-15」或「11月第4个周四」");
         }
 
         /// <summary>落在公历 y 年里的那天：腊月的多半已经是下一个公历年了，上一个农历年的也要看。</summary>

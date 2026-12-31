@@ -25,7 +25,7 @@ internal static partial class Program
         await OpenPanel(mod);
         await Ui(() => GoPage("LolisActions"));
         string page = await Ui(() => Words(PageBody));
-        ok(page.Contains("装着 LolisActions") && page.Contains("低落时的动作") && page.Contains("动作库") && await Ui(() => Nav().Contains("LolisActions") == !Inside(_settings).OfType<Button>().Any(b => b.Content is string s && s.StartsWith("‹ 概览"))), "「LolisActions」页打得开，说得出装没装", page);
+        ok(page.Contains("已安装 LolisActions") && page.Contains("低落时的动作") && page.Contains("动作库") && await Ui(() => Nav().Contains("LolisActions") == !Inside(_settings).OfType<Button>().Any(b => b.Content is string s && s.StartsWith("‹ 概览"))), "「LolisActions」页打得开，说得出装没装", page);
 
         List<string> Nav() => ((StackPanel)_settings.GetType().GetField("_nav", Any).GetValue(_settings)).Children.OfType<Border>().Select(Words).Select(w => w.Trim()).ToList();
         void Shelf(string name) => PickSegment(Inside(PageBody).OfType<TextBlock>().First(t => t.Text.StartsWith(name + " ") && char.IsDigit(t.Text[^1])).Text, PageBody);
@@ -78,7 +78,7 @@ internal static partial class Program
         string Said(ContextMenu m) => m == null ? "没弹" : string.Join("｜", m.Items.OfType<MenuItem>().Select(i => i.Header));
         await stand();
         var links = await Ui(() => Links("骄傲"));
-        ok(await Ui(() => Said(links)) is var said && said.StartsWith("「骄傲」用在") && said.Contains("闲着时 · 很开心") && said.Contains("说话时 · 她自己挑"), "右键「骄傲」：列出用在哪几条", said);
+        ok(await Ui(() => Said(links)) is var said && said.StartsWith("「骄傲」用于") && said.Contains("闲着时 · 很开心") && said.Contains("说话时 · 她自己挑"), "右键「骄傲」：列出用在哪几条", said);
         await Ui(() => { var go = links.Items.OfType<MenuItem>().First(i => (string)i.Header == "闲着时 · 很开心"); links.IsOpen = false; go.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)); });
         ok(await Soon(() => Words(Inside(PageBody).OfType<Border>().Last(b => b.Tag as string == "闲着/很开心")).Contains("预设"), 3), "…点一条：翻到那一条，已经点开", await Ui(() => Words(PageBody)));
         await Ui(() => Click(Inside(PageBody).OfType<StackPanel>().First(p => p.Children.Count == 2 && p.Children[0] is DockPanel d && Inside(d).OfType<TextBlock>().Any(t => t.Text == "闲着时")).Children[0]));   // 收回去
@@ -120,7 +120,7 @@ internal static partial class Program
         await stand(); await Ui(() => Flip(Tile("喝茶")));
         HashSet<string> Idles() => _main.Core.Graph.GraphsName[GraphInfo.GraphType.Idel];
         ok(await Ui(() => !Idles().Contains("tea") && Idles().Count > 0), "关掉「喝茶」：VPet 自己闲着时也挑不到它", await Ui(() => string.Join("、", Idles())));
-        await Ui(() => Press("关着 2 个，都打开", PageBody));
+        await Ui(() => Press("已关闭 2 个，全部开启", PageBody));
         ok(await Ui(() => Idles().Contains("tea") && (bool)Call(speech, "ActNow", "招手")), "…「都打开」：又做了，VPet 也挑得到了", Played());
 
         // ---- 规矩 ----

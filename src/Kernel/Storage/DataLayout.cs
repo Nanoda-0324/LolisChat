@@ -41,8 +41,20 @@ namespace LolisChat.Kernel.Storage
         public string MemoryDir => Path.Combine(Root, "memory");
         public string LogsDir => Path.Combine(Root, "logs");
         public string BackupsDir => Path.Combine(Root, "backups");
-        /// <summary>工作区（用到时才建）。早先的版本放在 VPet\mod\LolisChat\workspace，那边已经有的照旧用那边的（插件层判断）。</summary>
+        /// <summary>工作区（用到时才建）。早先的版本放在 VPet\mod\LolisChat\workspace，见 <see cref="PickWorkspace"/>。</summary>
         public string WorkspaceDir => Path.Combine(Root, "workspace");
+
+        /// <summary>
+        /// 新旧两个工作区用哪个：数据目录里的有东西就用它，只有旧的里面有东西才接着用旧的。
+        /// 搬走以后旧文件夹又冒出来（搬的时候 VPet 还开着、别的工具建的），不能再跟过去：传创意工坊会把里面的存档快照一起传上去。
+        /// </summary>
+        public static string PickWorkspace(string old, string fresh) => HasAny(old) && !HasAny(fresh) ? old : fresh;
+
+        private static bool HasAny(string dir)
+        {
+            try { return Directory.Exists(dir) && Directory.EnumerateFileSystemEntries(dir).GetEnumerator().MoveNext(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }   // 暂时读不了，不等于没有
+        }
 
         /// <summary>她的作品（画、笔记）默认放这里，见 Features/Life/OutputFolders。</summary>
         public const string Works = "作品";

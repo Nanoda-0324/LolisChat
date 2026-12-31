@@ -92,7 +92,7 @@ namespace LolisChat.Features.Bond
             {
                 case JournalKinds.QuestDone when e.Get(JournalKeys.Quest) == "daily":
                     yield return One("daily:" + quest, "今日委托", Daily);
-                    if (int.TryParse(e.Get(JournalKeys.Streak), out int n) && n > 0 && n % 7 == 0) yield return One("week:" + quest, $"连着 {n} 天", Week);
+                    if (int.TryParse(e.Get(JournalKeys.Streak), out int n) && n > 0 && n % 7 == 0) yield return One("week:" + quest, $"连续 {n} 天", Week);
                     break;
                 case JournalKinds.QuestDone: yield return One(SmallKey + quest, "小委托", Small); break;
                 case JournalKinds.WishMet:
@@ -241,7 +241,7 @@ namespace LolisChat.Features.Bond
         }
 
         /// <summary>到手的一件在事件簿里写的那行。</summary>
-        public static string Line(StarBuy b) => (b.Price > 0 ? "小铺换了 · " : "过节到手 · ") + b.Name;
+        public static string Line(StarBuy b) => (b.Price > 0 ? "小铺兑换 · " : "节日赠送 · ") + b.Name;
 
         public static Dictionary<string, string> Data(StarBuy b) =>
             new Dictionary<string, string> { [IdKey] = b.Id, [NameKey] = b.Name, [PriceKey] = b.Price.ToString(CultureInfo.InvariantCulture) };

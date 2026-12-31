@@ -30,7 +30,7 @@ namespace LolisChat.Plugin
         {
             (TalkWindow.Pet, "桌宠式", "VPet 自带的，挑一句现成的话跟她说"),
             (TalkWindow.Agent, "Agent 式", "LolisChat 的输入框，打字跟她聊"),
-            (TalkWindow.Off, "关闭", "她身上不摆聊天窗口，主面板里照样能聊"),
+            (TalkWindow.Off, "关闭", "她身上不显示聊天窗口，主面板里仍然可以聊天"),
         };
 
         /// <summary>现在摆着哪种；是别的聊天 mod 的、VPet 还没装好，返回 null。</summary>

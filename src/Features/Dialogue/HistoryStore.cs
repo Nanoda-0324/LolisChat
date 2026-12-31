@@ -172,7 +172,7 @@ namespace LolisChat.Features.Dialogue
             if (_unread || _provisional != null)
             {
                 var r = ReadHistory();
-                if (!r.CanOverwrite) throw new IOException($"{System.IO.Path.GetFileName(_path)} 还是读不到（{r.Error}），先不存，免得盖掉原来的记录");
+                if (!r.CanOverwrite) throw new IOException($"{System.IO.Path.GetFileName(_path)} 仍然无法读取（{r.Error}），先不保存，避免覆盖原来的记录");
                 var earlier = Read(r.Value);
                 if (_provisional == null || r.State is ReadState.Ok or ReadState.FromBackup)
                 {

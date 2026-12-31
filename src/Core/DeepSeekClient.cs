@@ -21,6 +21,8 @@ namespace LolisChat.Core
         private readonly HttpClient _http;
         private readonly Func<LolisConfig> _cfg;
         internal UsageLedger Ledger { get; set; }
+        internal string RetryTag { get; set; }
+        internal Func<Action> ReserveRetry { get; set; }
 
         public DeepSeekClient(Func<LolisConfig> cfg, HttpMessageHandler handler = null)
         {
@@ -36,20 +38,70 @@ namespace LolisChat.Core
         /// <summary>线路看护：主线路连不上时改走备用。所有客户端共用；null = 不切。</summary>
         public static LineGuard Line { get; set; }
 
+        /// <summary>看着模型有没有老是写不完。所有客户端共用；null = 不看。</summary>
+        public static AnswerWatch Answers { get; set; }
+
         /// <param name="onSent">请求真的发出去了（可能已经在算钱）时叫一声；重试、换备用时可能叫几次。没填密钥、压根没连上不叫。</param>
         public Task<ChatResult> SendAsync(IReadOnlyList<Msg> messages, JsonArray tools, CancellationToken ct, Action onSent = null) =>
-            LineGuard.RunAsync(Line, _cfg(), cfg => SendOnceAsync(cfg, messages, tools, ct, onSent), ct);
+            SendPlainAsync(new LineGuard.Turn(Line, _cfg()), messages, tools, ct, onSent, RetryTag);
 
-        private async Task<ChatResult> SendOnceAsync(LolisConfig cfg, IReadOnlyList<Msg> messages, JsonArray tools, CancellationToken ct, Action onSent)
+        private Task<ChatResult> SendPlainAsync(LineGuard.Turn route, IReadOnlyList<Msg> messages, JsonArray tools, CancellationToken ct, Action onSent, string tag)
         {
-            cfg = ThinkRoom.For(cfg);
-            var r = await AskOnceAsync(cfg, messages, tools, ct, onSent).ConfigureAwait(false);
-            if (ThinkRoom.Again(cfg, r) is not { } wide) return r;
-            var again = await AskOnceAsync(wide, messages, tools, ct, onSent).ConfigureAwait(false);
-            // 两回都花了：并在一起记账
-            again.Usage ??= new Usage();
-            if (r.Usage is { } u) { again.Usage.Prompt += u.Prompt; again.Usage.Completion += u.Completion; again.Usage.CacheHit += u.CacheHit; again.Usage.CacheMiss += u.CacheMiss; again.Usage.Reasoning += u.Reasoning; }
-            return again;
+            // 首个回答已经产生用量，扩容失败不能再让线路看护重发或切到备用。
+            bool answered = false;
+            return route.SendAsync(cfg => SendOnceAsync(cfg, messages, tools, ct, onSent, () => answered = true, tag, route), ct, () => !answered);
+        }
+
+        private async Task<ChatResult> SendOnceAsync(LolisConfig cfg, IReadOnlyList<Msg> messages, JsonArray tools, CancellationToken ct, Action onSent, Action answered, string tag, LineGuard.Turn route)
+        {
+            Task<ChatResult> Ask(LolisConfig c) => AskOnceAsync(c, messages, tools, ct, onSent);
+            var (sent, r) = await FitAsync(cfg, Ask).ConfigureAwait(false);
+            if (ThinkRoom.Again(sent, r) is { } wide)
+            {
+                // 换了档案、断了线、次数用完：停在首答。没放宽过，也不算它写不完
+                if (!route.CanRepeat(cfg, Line, _cfg())) return r;
+                Action refund = null;
+                if (ReserveRetry != null && (refund = ReserveRetry()) == null) return r;
+                answered();
+                // 首笔先按原档案、原价落账，重问被拒、超时或取消也不丢。
+                Ledger?.Record(r, tag);
+                bool went = false;
+                try
+                {
+                    var (_, again) = await FitAsync(wide, c => AskOnceAsync(c, messages, tools, ct, () => { went = true; onSent?.Invoke(); })).ConfigureAwait(false);
+                    // 调用方看到两次合计，外层账本只再记最后一笔。
+                    var a = r.Usage ?? new Usage();
+                    var b = again.Usage ?? new Usage();
+                    if (Ledger != null) again.Unrecorded = b;
+                    again.Usage = new Usage
+                    {
+                        Prompt = a.Prompt + b.Prompt, Completion = a.Completion + b.Completion,
+                        CacheHit = a.CacheHit + b.CacheHit, CacheMiss = a.CacheMiss + b.CacheMiss,
+                        Reasoning = a.Reasoning + b.Reasoning
+                    };
+                    r = again;
+                }
+                catch (Exception ex) when (!ct.IsCancellationRequested)
+                {
+                    // 刚才那次是通的：按没写完算，别当成线路断了。它已经记过账，外层不再记
+                    r.Recorded = Ledger != null;
+                    Log.Write("没写完，放宽了再问没成：" + LineGuard.Reason(ex));
+                }
+                finally { if (!went) refund?.Invoke(); }
+            }
+            Answers?.Note(cfg, r);
+            return r;
+        }
+
+        /// <summary>照这个模型的脾气发（见 <see cref="ThinkRoom"/>）：接口不认最低一档的，照原来的写法重发。</summary>
+        private static async Task<(LolisConfig sent, ChatResult r)> FitAsync(LolisConfig cfg, Func<LolisConfig, Task<ChatResult>> ask)
+        {
+            var sent = ThinkRoom.For(cfg);
+            ChatResult r;
+            try { r = await ask(sent).ConfigureAwait(false); }
+            catch (HttpRequestException ex) when (ThinkRoom.LowRefused(sent, ex)) { r = await ask(sent = ThinkRoom.For(cfg)).ConfigureAwait(false); }
+            ThinkRoom.Learn(sent, r);
+            return (sent, r);
         }
 
         private async Task<ChatResult> AskOnceAsync(LolisConfig cfg, IReadOnlyList<Msg> messages, JsonArray tools, CancellationToken ct, Action onSent)
@@ -121,13 +173,17 @@ namespace LolisChat.Core
             SendStepAsync(new LineGuard.Turn(Line, _cfg()), messages, tools, ct, true, onContent, onReasoning, onSent);
 
         internal Task<ChatResult> SendStepAsync(LineGuard.Turn route, IReadOnlyList<Msg> messages, JsonArray tools,
-            CancellationToken ct, bool stream, Action<string> onContent, Action<string> onReasoning, Action onSent)
+            CancellationToken ct, bool stream, Action<string> onContent, Action<string> onReasoning, Action onSent, string tag = null)
         {
-            if (!stream) return route.SendAsync(cfg => SendOnceAsync(cfg, messages, tools, ct, onSent), ct, () => true);
+            if (!stream) return SendPlainAsync(route, messages, tools, ct, onSent, tag);
             // 工具片段也算开始生成。每次尝试用自己的累加器，断流后不重复付费。
             StreamAccumulator acc = null;
-            return route.SendAsync(cfg => StreamOnceAsync(cfg, messages, tools, ct, onSent,
-                onContent, onReasoning, acc = new StreamAccumulator()), ct, () => acc?.Started != true);
+            return route.SendAsync(async cfg =>
+            {
+                var (_, r) = await FitAsync(cfg, c => StreamOnceAsync(c, messages, tools, ct, onSent, onContent, onReasoning, acc = new StreamAccumulator())).ConfigureAwait(false);
+                Answers?.Note(cfg, r);
+                return r;
+            }, ct, () => acc?.Started != true);
         }
 
         private async Task<ChatResult> StreamOnceAsync(LolisConfig cfg, IReadOnlyList<Msg> messages, JsonArray tools, CancellationToken ct, Action onSent,
@@ -153,7 +209,7 @@ namespace LolisChat.Core
             }
             var r = acc.Result();
             // 连接正常关了，但既没有结束标志也没有结束原因：是中途断了，不能当成一句完整的回答存进历史（已经显示出来的那半截照样看得见）
-            if (!ended && string.IsNullOrEmpty(r.FinishReason)) throw new System.IO.IOException("回复中途断了（接口没给结束标志）");
+            if (!ended && string.IsNullOrEmpty(r.FinishReason)) throw new System.IO.IOException("回复中途断开（接口没有返回结束标志）");
             r.Profile = cfg.Profile; r.BaseUrl = cfg.ApiBaseUrl; r.SentRate = rate;
             return r;
         }
@@ -170,7 +226,7 @@ namespace LolisChat.Core
                 ["max_tokens"] = cfg.MaxTokens,
             };
             string level = cfg.EffectiveThinkingLevel;
-            new ThinkingSwitch(cfg.ThinkingParam, cfg.EffortStyle).Write(body, level);
+            ThinkingSwitch.Of(cfg).Write(body, level);
             if (tools != null && tools.Count > 0)
                 body["tools"] = tools.DeepClone();
             return body;
@@ -204,7 +260,7 @@ namespace LolisChat.Core
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("choices", out var choices) || choices.ValueKind != JsonValueKind.Array || choices.GetArrayLength() == 0)
-                throw new HttpRequestException("接口没返回内容" + ErrorOf(root), null, System.Net.HttpStatusCode.OK);
+                throw new HttpRequestException("接口没有返回内容" + ErrorOf(root), null, System.Net.HttpStatusCode.OK);
             var choice = choices[0];
             var msg = choice.GetProperty("message");
 

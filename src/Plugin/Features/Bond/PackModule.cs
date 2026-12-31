@@ -55,7 +55,7 @@ namespace LolisChat.Plugin
 
         /// <summary>给他看的几行：每个包几件、哪里不对。</summary>
         public string Report() => string.Join("\n", Seen.Select(p =>
-            (p.Pack is { } k ? $"「{k.Name}」{(k.Author.Length > 0 ? " · " + k.Author : "")}：{Count(p)}" : $"{p.From}：没读成") + string.Concat(p.Why.Select(w => "\n  " + w))));
+            (p.Pack is { } k ? $"「{k.Name}」{(k.Author.Length > 0 ? " · " + k.Author : "")}：{Count(p)}" : $"{p.From}：无法读取") + string.Concat(p.Why.Select(w => "\n  " + w))));
 
         /// <summary>每个包放画的文件夹（<see cref="PaintStock"/>），没有的不列。</summary>
         public IReadOnlyList<(string id, string dir)> PaintingDirs() =>
@@ -64,10 +64,10 @@ namespace LolisChat.Plugin
         public static string Count(PackSeen seen)
         {
             var parts = new List<string>();
-            if (seen.Pack is not { } k) return "没读成";
-            if (k.Looks.Count > 0) parts.Add($"{k.Looks.Count} 件样子");
+            if (seen.Pack is not { } k) return "无法读取";
+            if (k.Looks.Count > 0) parts.Add($"{k.Looks.Count} 件装扮");
             if (k.Days.Count > 0) parts.Add($"{k.Days.Count} 个日子（她那天会来祝贺）");
-            if (k.Knowledge.Count > 0) parts.Add($"{k.Knowledge.Count} 份资料（聊到时她会翻）");
+            if (k.Knowledge.Count > 0) parts.Add($"{k.Knowledge.Count} 份资料（聊到时她会查阅）");
             if (PaintLogic.ImageFiles(Path.Combine(seen.Dir, PaintStock.PackFolder)).Count is > 0 and int n) parts.Add($"{n} 张画（她的预设仓库）");
             return parts.Count == 0 ? "空的" : string.Join("、", parts);
         }
@@ -95,13 +95,13 @@ namespace LolisChat.Plugin
                     {
                         if (shelf.Size(FileName) > MaxJsonBytes) throw new FormatException($"{FileName} 太大，最多 {MaxJsonBytes / 1024} KB");
                         pack = LookPacks.Read(Words(shelf.Bytes(FileName)), new PackWorld(shelf.Size, Known), ours);
-                        if (seen.Any(p => p.Pack?.Id == pack.Id)) throw new FormatException($"id「{pack.Id}」和前面一个包重了，整包没用上");
+                        if (seen.Any(p => p.Pack?.Id == pack.Id)) throw new FormatException($"id「{pack.Id}」和前面的内容包重复，整个包没有加载");
                         why.AddRange(pack.Problems);
                         looks.AddRange(pack.Looks.Where(l => Draw(l, shelf, art, why)));
                         days.AddRange(pack.Days.Select(d => new SpecialDay(d.Id, d.Name!, d.On!, d.Hint) { From = pack.Name }));
                         foreach (string file in pack.Knowledge) Learn(pack.Id, file, shelf, shelves, why);
                     }
-                    catch (Exception ex) { pack = null; why.Add(ex is FormatException ? ex.Message : "读不了：" + ex.Message); }
+                    catch (Exception ex) { pack = null; why.Add(ex is FormatException ? ex.Message : "无法读取：" + ex.Message); }
                     seen.Add(new PackSeen(shelf.From, pack, why, shelf.Dir));
                 }
 
@@ -117,7 +117,7 @@ namespace LolisChat.Plugin
         private static string Words(byte[] bytes)
         {
             try { return new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(bytes).TrimStart('\uFEFF'); }
-            catch (DecoderFallbackException) { throw new FormatException("要存成 UTF-8（记事本「另存为」，编码选 UTF-8）"); }
+            catch (DecoderFallbackException) { throw new FormatException("请保存为 UTF-8 编码（用记事本「另存为」，编码选 UTF-8）"); }
         }
 
         private static bool Known(string day) => day == SpecialDays.Birthday || SpecialDays.Table.Any(d => d.Id == day);
@@ -129,7 +129,7 @@ namespace LolisChat.Plugin
             {
                 if (art.ContainsKey((look.Pack, file))) continue;
                 try { art[(look.Pack, file)] = SvgArt.Read(file, shelf.Bytes(file)); }
-                catch (Exception ex) { why.Add($"「{look.Name}」没用上：{file} {(ex is FormatException ? ex.Message : "读不了，" + ex.Message)}"); return false; }
+                catch (Exception ex) { why.Add($"「{look.Name}」没有生效：{file} {(ex is FormatException ? ex.Message : "无法读取，" + ex.Message)}"); return false; }
             }
             return true;
         }
@@ -142,7 +142,7 @@ namespace LolisChat.Plugin
                 _host.Knowledge.SetText(source, Path.GetFileNameWithoutExtension(file), Words(shelf.Bytes(file)));
                 shelves.Add(source);
             }
-            catch (Exception ex) { why.Add($"资料「{file}」没用上：{ex.Message}"); }
+            catch (Exception ex) { why.Add($"资料「{file}」没有生效：{ex.Message}"); }
         }
 
         // ---------------- 从哪儿读 ----------------
@@ -153,7 +153,7 @@ namespace LolisChat.Plugin
         private static Shelf Own()
         {
             string? dir = Path.GetDirectoryName(LolisChatPlugin.PluginDir);
-            return dir != null && File.Exists(Path.Combine(dir, Folder, FileName)) ? At("自带的", dir) : new Shelf("自带的", "", _ => null, _ => throw new FormatException($"mod 文件夹里少了 {Folder}\\{FileName}，自带的气泡、特效、皮肤都没有；重新装一遍 LolisChat"));
+            return dir != null && File.Exists(Path.Combine(dir, Folder, FileName)) ? At("自带的", dir) : new Shelf("自带的", "", _ => null, _ => throw new FormatException($"模组文件夹里缺少 {Folder}\\{FileName}，自带的气泡、特效和皮肤都无法使用，请重新安装 LolisChat"));
         }
 
         /// <summary>VPet 里开着的 mod，文件夹里放了内容包的。按文件夹名排，每次先后都一样。</summary>
@@ -167,14 +167,14 @@ namespace LolisChat.Plugin
                     if (m?.Path is { } dir && File.Exists(Path.Combine(dir.FullName, Folder, FileName)) && !string.Equals(dir.FullName.TrimEnd('\\'), own, StringComparison.OrdinalIgnoreCase)) dirs.Add(dir);
             }
             catch (Exception ex) { Log.Write("内容包：读不到开着的 mod 清单 " + ex.Message); }
-            return dirs.OrderBy(d => d.Name, StringComparer.Ordinal).Select(d => At($"mod「{d.Name}」", d.FullName)).ToList();
+            return dirs.OrderBy(d => d.Name, StringComparer.Ordinal).Select(d => At($"模组「{d.Name}」", d.FullName)).ToList();
         }
 
         private static Shelf At(string from, string mod)
         {
             string root = Path.GetFullPath(Path.Combine(mod, Folder)) + Path.DirectorySeparatorChar;
             // LookPacks 已经只放行文件夹里面的相对路径，这里再对一遍
-            string Full(string file) => Path.GetFullPath(Path.Combine(root, file)) is var full && full.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? full : throw new FormatException($"「{file}」不在包的文件夹里");
+            string Full(string file) => Path.GetFullPath(Path.Combine(root, file)) is var full && full.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? full : throw new FormatException($"「{file}」不在内容包的文件夹里");
             return new Shelf(from, root, file => new FileInfo(Full(file)) is { Exists: true } f ? f.Length : null, file => File.ReadAllBytes(Full(file)));
         }
 

@@ -11,7 +11,7 @@ namespace LolisChat.Core
     public sealed class AddressConfig
     {
         [Setting("提到你时用哪个字", Options = "他=他|她=她|TA=TA", Level = SettingLevel.Tune,
-            Hint = "写给模型看的背景里怎么称呼你，她嘴上照样叫「主人」", Keywords = "他 她 TA 代称 提示词")]
+            Hint = "写给模型的内容里怎么称呼你。她当面仍然叫你「主人」", Keywords = "他 她 TA 代称 提示词")]
         public string Pronoun { get; set; } = "他";
 
         [Setting("告诉她你的称呼", Level = SettingLevel.Tune,

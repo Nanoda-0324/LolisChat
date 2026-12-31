@@ -48,6 +48,6 @@ internal static partial class Program
         Check(!sad.IsHurt, "伤了心，哄三句、一个词都没说中：好了");
 
         c.HearTone = false;
-        Check(Turn(Loop(new Morale(60, null, t)), t, "离我远点行不行", "凶") == "--", "关了「她自己听你的口气」：只看词表");
+        Check(Turn(Loop(new Morale(60, null, t)), t, "离我远点行不行", "凶") == "--", "关了「让她自己判断你的语气」：只看词表");
     }
 }

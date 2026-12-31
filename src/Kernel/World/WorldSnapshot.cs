@@ -59,7 +59,7 @@ namespace LolisChat.Kernel.World
         public bool Speaking { get; init; }
         /// <summary>心气 0~100（平常 60）。</summary>
         public double Morale { get; init; } = 60;
-        /// <summary>开口欲：0 到「开口欲最多涨到」（drive.max，默认 150）。</summary>
+        /// <summary>开口欲：0 到「开口欲上限」（drive.max，默认 150）。</summary>
         public double Drive { get; init; }
         /// <summary>VPet 心情 / 上限，0~1；还没读到为 -1。</summary>
         public double Feeling { get; init; } = -1;

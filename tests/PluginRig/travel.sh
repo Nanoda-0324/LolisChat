@@ -9,7 +9,8 @@ W=$(cygpath -m "$(mktemp -d "$OUT/travel.XXXXXX")")
 # 三种一起跑：装着 DLC、没装、装着可是它的接口坏了。后两种要和从来没有这个 DLC 一样
 ok=0
 for s in 没装 坏了; do NODLC=$s "$EXE" travel "$OUT/dll/now" "$W/$s" > "$W/$s.txt" 2>&1 & done
+PART=游记 "$EXE" travel "$OUT/dll/now" "$W/游记" > "$W/游记.txt" 2>&1 &   # 游记补写、停用时段里手动试写和试说
 "$EXE" travel "$OUT/dll/now" "$W/装着" || ok=1
 wait
-for s in 没装 坏了; do echo "== $s"; cat "$W/$s.txt"; grep -q "^全部通过" "$W/$s.txt" || ok=1; done
+for s in 没装 坏了 游记; do echo "== $s"; cat "$W/$s.txt"; grep -q "^全部通过" "$W/$s.txt" || ok=1; done
 exit $ok

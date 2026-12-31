@@ -44,7 +44,7 @@ namespace LolisChat.Plugin
             if (!on) lock (_sync) _loan.Clear();
             Log.Write("装扮：试穿" + (on ? "全开" : "收回了"));
             Refresh();
-            return on ? $"全开了：主面板「小铺 · 已拥有」里 {Rows().Count(r => r.Unlocked)} 件都能换。只是借来试，不存，「装扮 收回」或者重启 VPet 就变回来" : "收回了，换回你自己选着的";
+            return on ? $"已全部解锁：主面板「小铺 · 已拥有」里 {Rows().Count(r => r.Unlocked)} 件都能换。只是临时试用，不会保存，输入「装扮 收回」或重启 VPet 后恢复" : "已收回，恢复为你之前的选择";
         }
     }
 }

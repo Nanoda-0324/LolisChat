@@ -43,7 +43,7 @@ namespace LolisChat.Plugin
         }
 
         /// <summary>改一下；返回为什么改不了，改成了是 null。改成以后各块自己会刷新（模块报一声）。</summary>
-        public string? Change(Func<TimetableBook, string?> op) => IsSample ? null : Host.Timetable is { } t ? t.Change(op) : "日程没启动";
+        public string? Change(Func<TimetableBook, string?> op) => IsSample ? null : Host.Timetable is { } t ? t.Change(op) : "日程未启动";
 
         public string? Undoable => IsSample ? null : Host.Timetable?.Undoable;
         public string? Worry(TimetableItem item, IEnumerable<TimetableItem> with, DateTime day) => IsSample ? null : Host.Timetable?.Worry(item, with, day);
@@ -54,8 +54,8 @@ namespace LolisChat.Plugin
 
         /// <summary>关着、停着的时候顶上那句；都正常是 null。</summary>
         public string? Halted => IsSample ? null
-            : !Host.Settings.Timetable.Value.Enabled ? "「照日程来」关着：在「设置 → 她的生活 → 日程」里打开。"
-            : Host.Timetable?.Paused == true ? "VPet 自己的日程表开着：她的活先停下，提醒照说。" : null;
+            : !Host.Settings.Timetable.Value.Enabled ? "「按日程行动」已关闭，请在「设置 → 她的生活 → 日程」里开启。"
+            : Host.Timetable?.Paused == true ? "VPet 自己的日程表已开启，她的工作暂停，提醒照常。" : null;
     }
 
     /// <summary>时刻表里的一行、每一套的颜色、「刚才……撤销」。</summary>
@@ -143,7 +143,7 @@ namespace LolisChat.Plugin
         private readonly ContentControl _kind = new ContentControl { VerticalAlignment = VerticalAlignment.Center, Focusable = false };
         private readonly ComboBox _act = SettingsTheme.Choice();
         private readonly CheckBox _hers = new CheckBox { Content = "换成她自己的话", FontSize = SettingsTheme.SmallSize, Foreground = SettingsTheme.SubText, VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
-        private readonly Button _ok = SettingsTheme.Button("加上"), _cancel = SettingsTheme.LinkButton("不改了");
+        private readonly Button _ok = SettingsTheme.Button("添加"), _cancel = SettingsTheme.LinkButton("取消");
         private readonly TextBlock _said = SettingsTheme.Small("");
         private TimetableItem? _old;
         private bool _isSay;
@@ -155,11 +155,11 @@ namespace LolisChat.Plugin
             _title = title;
             _place = place;
             Margin = new Thickness(0, 10, 0, 0);
-            _at.ToolTip = "几点，写成 15:00";
+            _at.ToolTip = "几点，例如 15:00";
             _say.MaxLength = TimetableBook.SayChars;
-            _say.ToolTip = "到点照着说";
+            _say.ToolTip = "到时间按原文提醒";
             _act.MinWidth = 210;
-            _hers.ToolTip = "让她换成自己的话说，每次花一次小请求";
+            _hers.ToolTip = "让她用自己的话说，每次消耗一次小请求";
             _ok.Click += (_, _) => Submit();
             _cancel.Click += (_, _) => Stop();
             foreach (var box in new[] { _at, _say }) box.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) Submit(); };
@@ -205,7 +205,7 @@ namespace LolisChat.Plugin
             _hers.IsChecked = item.Hers;
             if (!item.IsSay) Pick(item.Do);
             Kind(item.IsSay);
-            _ok.Content = "改好";
+            _ok.Content = "保存";
             _cancel.Visibility = Visibility.Visible;
             Tell("");
             _at.Focus();
@@ -220,7 +220,7 @@ namespace LolisChat.Plugin
             _head.Text = _title;
             if (was) (_say.Text, _hers.IsChecked) = ("", false);
             Kind(_isSay);
-            _ok.Content = "加上";
+            _ok.Content = "添加";
             _cancel.Visibility = Visibility.Collapsed;
             Tell("");
         }
@@ -244,7 +244,7 @@ namespace LolisChat.Plugin
         private void Submit()
         {
             string act = (_act.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
-            if (!_isSay && act.Length == 0) { Tell("现在没有能选的活"); return; }
+            if (!_isSay && act.Length == 0) { Tell("现在没有可以选的活动"); return; }
             var item = _isSay ? new TimetableItem { At = _at.Text, Say = _say.Text, Hers = _hers.IsChecked == true } : new TimetableItem { At = _at.Text, Do = act };
             if (_face.Change(b => b.Put(_place(), item, _face.Now, _old)) is string no) { Tell(no); return; }
             if (_old != null) { Stop(); return; }
@@ -254,7 +254,7 @@ namespace LolisChat.Plugin
             if (_face.MinutesOf(item) is not { } m || Timetable.Clock(item.At) is not { } at) return;
             var end = at + TimeSpan.FromMinutes(m);
             if (end < TimeSpan.FromDays(1)) _at.Text = end.ToString(@"hh\:mm");
-            else Tell("这天排到头了。", bad: false);
+            else Tell("这天的日程已经排满。", bad: false);
         }
     }
 }

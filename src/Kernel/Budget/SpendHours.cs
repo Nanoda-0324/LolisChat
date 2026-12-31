@@ -30,6 +30,18 @@ namespace LolisChat.Kernel.Budget
             _dayOff = dayOff ?? (_ => false);
         }
 
+        /// <summary>一次绘制或查询内，同一天只查一次休息日。下次重新取，文件改动照常生效。</summary>
+        internal SpendHours ForDisplay()
+        {
+            var days = new Dictionary<DateTime, bool>();
+            bool Off(DateTime d)
+            {
+                if (!days.TryGetValue(d.Date, out bool off)) days[d.Date] = off = _dayOff(d.Date);
+                return off;
+            }
+            return new SpendHours(_clock, _settings, Off);
+        }
+
         /// <summary>现在归哪份档案管；常态是 null。</summary>
         public HourProfile? Here => At(_clock.Now);
 
@@ -47,7 +59,9 @@ namespace LolisChat.Kernel.Budget
         }
 
         /// <summary>下一次换档案（进、出、换成另一份）是几点；一直是现在这样（往后八天都没变）是 null。</summary>
-        public DateTime? Next(DateTime at)
+        public DateTime? Next(DateTime at) => ForDisplay().NextChange(at);
+
+        private DateTime? NextChange(DateTime at)
         {
             var s = _settings();
             string? now = At(s, at)?.Id;
@@ -88,11 +102,17 @@ namespace LolisChat.Kernel.Budget
         }
 
         /// <summary>这份档案和排在它前面的哪一份撞上了（往后八天里看，两份都开着才算）：那份的名字；没撞是 null。</summary>
-        public string? Behind(string id)
+        public string? Behind(string id) => ForDisplay().Overlap(id);
+
+        private string? Overlap(string id)
         {
             var all = _settings().Profiles;
             if (all.FirstOrDefault(p => p.Id == id) is not { Enabled: true } mine) return null;
-            return all.TakeWhile(p => p.Id != id).FirstOrDefault(p => p.Enabled && Edges(new[] { mine, p }, _clock.Now).Any(t => In(mine, t) && In(p, t)))?.Name;
+            // 这一段可能早就开始了，八天内也未必会再来一次。
+            var now = _clock.Now;
+            bool Both(HourProfile p, DateTime t) => In(mine, t) && In(p, t);
+            return all.TakeWhile(p => p.Id != id).FirstOrDefault(p => p.Enabled &&
+                (Both(p, now) || Edges(new[] { mine, p }, now).Any(t => Both(p, t))))?.Name;
         }
 
         /// <summary>界面上的一句：现在归哪份管，下一次什么时候变。总开关关着是 null。</summary>
@@ -115,7 +135,7 @@ namespace LolisChat.Kernel.Budget
         public bool QuietAt(DateTime at) => At(at)?.Quiet == true;
 
         /// <summary>现在该安静：一句为什么（写进日志）；不用是 null。</summary>
-        public string? Hush => Here is { Quiet: true } p ? Till(p) + "不主动开口" : null;
+        public string? Hush => Here is { Quiet: true } p ? Till(p) + "不主动搭话" : null;
 
         private string Till(HourProfile p)
         {

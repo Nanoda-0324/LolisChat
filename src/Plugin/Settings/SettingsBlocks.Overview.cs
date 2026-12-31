@@ -36,11 +36,11 @@ namespace LolisChat.Plugin
                 : world.Activity == LolisChat.Kernel.World.PetActivity.Traveling ? LolisChat.Features.Life.TripWords.Short(world.Trip, world.ActivityName)
                 : world.ActivityName ?? world.Activity switch
             {
-                LolisChat.Kernel.World.PetActivity.Working => "干活",
+                LolisChat.Kernel.World.PetActivity.Working => "工作",
                 LolisChat.Kernel.World.PetActivity.Studying => "学习",
                 LolisChat.Kernel.World.PetActivity.Playing => "玩",
                 LolisChat.Kernel.World.PetActivity.Sleeping => "睡觉",
-                LolisChat.Kernel.World.PetActivity.Other => "别的事",
+                LolisChat.Kernel.World.PetActivity.Other => "其他事",
                 _ => "闲着",
             };
             string talks = "—";
@@ -48,7 +48,7 @@ namespace LolisChat.Plugin
             {
                 var now = h.Now;
                 var said = h.Kernel?.Journal.Read(DayStart(now), now, e => e.Kind == JournalKinds.HerInitiative || e.Kind == JournalKinds.Monologue);
-                if (said != null) talks = $"主动找你 {said.Count(e => e.Kind == JournalKinds.HerInitiative)} 次，嘀咕 {said.Count(e => e.Kind == JournalKinds.Monologue)} 次";
+                if (said != null) talks = $"主动搭话 {said.Count(e => e.Kind == JournalKinds.HerInitiative)} 次，自言自语 {said.Count(e => e.Kind == JournalKinds.Monologue)} 次";
             }
             catch { }
             if (world?.OnlyAsked == true) talks += "（被动应答）";
@@ -73,16 +73,16 @@ namespace LolisChat.Plugin
                 if (book != null)
                 {
                     string Part(CostKind k, string name) { int cap = book.Cap(k); return cap <= 0 ? null : $"{name} {book.Used(k)}/{cap}"; }
-                    var parts = new[] { Part(CostKind.Proactive, "主动开口"), Part(CostKind.Image, "出图"), Part(CostKind.Search, "联网"), Part(CostKind.Vision, "看图") }.Where(x => x != null).ToList();
-                    budget = BudgetBook.Word(h.Settings.Store.Section<BudgetSettings>().Value.Level) + (parts.Count == 0 ? "，今天都不限" : "：" + string.Join("，", parts));
+                    var parts = new[] { Part(CostKind.Proactive, "主动搭话"), Part(CostKind.Image, "出图"), Part(CostKind.Search, "联网"), Part(CostKind.Vision, "看图") }.Where(x => x != null).ToList();
+                    budget = BudgetBook.Word(h.Settings.Store.Section<BudgetSettings>().Value.Level) + (parts.Count == 0 ? "，今天都不限制" : "：" + string.Join("，", parts));
                 }
             }
             catch { }
             // 还没填密钥的（第一次装上）别写「正常」：一封请求都还没发出去过
-            string line = h.StartError != null ? "这次没启动成：" + h.StartError + "。重启 VPet 再试"
+            string line = h.StartError != null ? "这次启动失败：" + h.StartError + "。请重启 VPet 后再试"
                 : string.IsNullOrWhiteSpace(h.Config?.ApiKey)
-                ? (Secret.AnyLocked ? "密钥在这台电脑上解不开（换过电脑或 Windows 账户），重新填一次：在" : "还没接上：在「连接与花费 · 对话线路」填接口地址和密钥（新手引导里也能填）")
-                : h.Line?.Text() ?? $"正常（{(string.IsNullOrWhiteSpace(h.Config?.Profile) ? h.Config?.Model : h.Config.Profile)}）";
+                ? (Secret.AnyLocked ? "密钥在这台电脑上无法解密（可能换过电脑或 Windows 账户），请重新填写：在" : "还没有连接：请在「连接与花费 · 对话线路」填写接口地址和密钥（新手引导里也可以填）")
+                : h.Line?.Text() ?? h.Answers?.Text() ?? $"正常（{(string.IsNullOrWhiteSpace(h.Config?.Profile) ? h.Config?.Model : h.Config.Profile)}）";
             string art = "还没有";
             try
             {
@@ -104,7 +104,7 @@ namespace LolisChat.Plugin
             var name = SettingsTheme.Body($"LolisChat {LolisChatPlugin.Version}　作者 {LolisChatPlugin.Author}");
             name.FontWeight = FontWeights.SemiBold;
             panel.Children.Add(name);
-            panel.Children.Add(SettingsTheme.Small("MIT 许可证，代码可以拿去改。桌宠本体是 VPet（虚拟桌宠模拟器），桌宠的动画和图片归它的制作组。", SettingsTheme.Faint));
+            panel.Children.Add(SettingsTheme.Small("MIT 许可证，代码可以拿去改。桌宠本体是 VPet（虚拟桌宠模拟器），动画和图片归它的制作组。", SettingsTheme.Faint));
             if (LolisChatPlugin.Home is { } home) panel.Children.Add(Buttons(("在 GitHub 上看", () => Process.Start(new ProcessStartInfo(home) { UseShellExecute = true })?.Dispose())));
             var packs = v.Host.Packs?.Seen.Where((p, i) => i > 0 || p.Why.Count > 0).ToList();   // 第一个是自带的，好好的不用说
             if (packs?.Count > 0)
@@ -112,7 +112,7 @@ namespace LolisChat.Plugin
                 panel.Children.Add(SettingsTheme.Body("内容包"));
                 foreach (var p in packs)
                 {
-                    panel.Children.Add(SettingsTheme.Small(p.Pack is { } k ? $"「{k.Name}」{(k.Author.Length > 0 ? " · " + k.Author : "")}　{PackModule.Count(p)}" : $"{p.From}　没读成", p.Pack == null ? SettingsTheme.Bad : SettingsTheme.SubText));
+                    panel.Children.Add(SettingsTheme.Small(p.Pack is { } k ? $"「{k.Name}」{(k.Author.Length > 0 ? " · " + k.Author : "")}　{PackModule.Count(p)}" : $"{p.From}　无法读取", p.Pack == null ? SettingsTheme.Bad : SettingsTheme.SubText));
                     foreach (string why in p.Why.Take(8)) panel.Children.Add(SettingsTheme.Small("　" + why, SettingsTheme.Faint));
                 }
             }
@@ -122,11 +122,11 @@ namespace LolisChat.Plugin
                 {
                     string path = DiagnosticReport.Write(v.Host);
                     OpenFile(path);
-                    v.Toast("写好了：logs\\" + System.IO.Path.GetFileName(path) + "。贴进反馈之前自己看一眼", undo: false);
+                    v.Toast("已导出：logs\\" + System.IO.Path.GetFileName(path) + "。放进反馈前，请先自己查看一遍", undo: false);
                 }
-                catch (Exception ex) { v.Toast("没写成：" + ex.Message, undo: false); }
+                catch (Exception ex) { v.Toast("导出失败：" + ex.Message, undo: false); }
             })));
-            panel.Children.Add(SettingsTheme.Small("报 bug 时附上。里面没有密钥和聊天内容。", SettingsTheme.Faint));
+            panel.Children.Add(SettingsTheme.Small("反馈问题时附上，里面没有密钥和聊天内容。", SettingsTheme.Faint));
             return panel;
         }
 
@@ -187,20 +187,20 @@ namespace LolisChat.Plugin
                     var morning = k.NextMorning();
                     var night = SettingsTheme.Button("今晚");
                     night.ToolTip = $"到明早 {morning:H:mm}";
-                    night.Click += (_, __) => { k.Hush.To(k.NextMorning()); v.Toast($"今晚先不出声，到明早 {k.Hush.Until:H:mm}", undo: false); };
+                    night.Click += (_, __) => { k.Hush.To(k.NextMorning()); v.Toast($"今晚不再主动说话，到明早 {k.Hush.Until:H:mm}", undo: false); };
                     right.Children.Add(hour);
                     right.Children.Add(night);
                 }
                 else
                 {
                     var stop = SettingsTheme.Button("恢复", primary: true);
-                    stop.Click += (_, __) => { k.Hush.Stop(); v.Toast("不安静了，照常", undo: false); };
+                    stop.Click += (_, __) => { k.Hush.Stop(); v.Toast("已结束安静，恢复正常", undo: false); };
                     right.Children.Add(stop);
                 }
                 var label = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0) };
                 label.Children.Add(SettingsTheme.Body("安静一会儿"));
                 label.Children.Add(SettingsTheme.Small(until == null
-                    ? "她先不出声，要紧的事除外"
+                    ? "她暂时不主动说话，重要的事除外"
                     : $"安静到 {until:MM-dd HH:mm}", until == null ? SettingsTheme.Faint : SettingsTheme.Darken(SettingsTheme.BlueGray, 0.8)));
                 var row = new DockPanel { Margin = new Thickness(0, 6, 0, 6) };
                 DockPanel.SetDock(right, Dock.Right);

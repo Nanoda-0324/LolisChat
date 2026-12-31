@@ -163,7 +163,7 @@ namespace LolisChat.Core
                 list.Add(e with { Name = Unique(LowMark + e.Name, e.Graph), Shelf = ActShelf.Low, Addable = false, Of = e.Name, From = null });
             foreach (var x in Stock) if (have.TryGetValue(x.graph, out var art)) Put(art, x.name, x.about, ActShelf.Stock, false, x.add);
             foreach (var art in have.Values.OrderBy(a => !Jobs.Contains(a.Graph)).ThenBy(a => a.Graph, StringComparer.OrdinalIgnoreCase).ToList())
-                Put(art, art.Job ?? art.Graph, art.Job != null ? "干这份活时" : "别的 mod 带来的", Jobs.Contains(art.Graph) ? ActShelf.Stock : ActShelf.Other, false, Stands(art.Kind));
+                Put(art, art.Job ?? art.Graph, art.Job != null ? "干这份活时" : "其他模组带来的", Jobs.Contains(art.Graph) ? ActShelf.Stock : ActShelf.Other, false, Stands(art.Kind));
             return list;
         }
 

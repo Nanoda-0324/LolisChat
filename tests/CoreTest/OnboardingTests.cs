@@ -120,17 +120,17 @@ internal static partial class Program
 
         Console.WriteLine("[修复乙-4] 新手引导打招呼失败归类");
         {
-            Check(ConnectTrouble.Greeting(false, false, "", false).kind == "没接模型", "没填密钥 → 没接模型");
-            Check(ConnectTrouble.Greeting(true, false, "档案「DeepSeek 官方」还没填密钥。", false).kind == "没接模型", "报错含还没填密钥 → 没接模型");
-            Check(ConnectTrouble.Greeting(true, true, "今天的旁路请求额度用完了", false).kind == "今天预算用完了", "预算用完优先于额度词");
-            Check(ConnectTrouble.Greeting(true, false, "「DeepSeek 官方」连不上（接口报 401）", false).kind == "密钥不对", "401 → 密钥不对");
-            Check(ConnectTrouble.Greeting(true, false, "「DeepSeek 官方」连不上（接口报 402）", false).kind == "余额或额度不足", "402 → 余额或额度不足");
+            Check(ConnectTrouble.Greeting(false, false, "", false).kind == "还没有接入模型", "没填密钥 → 没接模型");
+            Check(ConnectTrouble.Greeting(true, false, "档案「DeepSeek 官方」还没填密钥。", false).kind == "还没有接入模型", "报错含还没填密钥 → 没接模型");
+            Check(ConnectTrouble.Greeting(true, true, "今天的旁路请求额度用完了", false).kind == "今天的预算已用完", "预算用完优先于额度词");
+            Check(ConnectTrouble.Greeting(true, false, "「DeepSeek 官方」无法连接（接口报 401）", false).kind == "密钥无效", "401 → 密钥不对");
+            Check(ConnectTrouble.Greeting(true, false, "「DeepSeek 官方」无法连接（接口报 402）", false).kind == "余额或额度不足", "402 → 余额或额度不足");
             Check(ConnectTrouble.Greeting(true, false, "API 429：insufficient_quota", false).kind == "余额或额度不足", "429 且含 quota → 余额或额度不足");
-            Check(ConnectTrouble.Greeting(true, false, "「DeepSeek 官方」连不上（接口报 429）", false).kind == "请求太频繁", "429 → 请求太频繁");
-            Check(ConnectTrouble.Greeting(true, false, "API 404：model not found", false).kind == "地址或模型不对", "404/模型 → 地址或模型不对");
-            Check(ConnectTrouble.Greeting(true, false, "connect failed after 4000ms (timeout)", false).kind == "网络连不上", "4000ms 超时不误判为 400");
-            Check(ConnectTrouble.Greeting(true, false, "「中转」连不上（超时）", false).kind == "网络连不上", "超时 → 网络连不上");
-            Check(ConnectTrouble.Greeting(true, false, null, true).kind == "她这次没出声", "silent → 她这次没出声");
+            Check(ConnectTrouble.Greeting(true, false, "「DeepSeek 官方」无法连接（接口报 429）", false).kind == "请求太频繁", "429 → 请求太频繁");
+            Check(ConnectTrouble.Greeting(true, false, "API 404：model not found", false).kind == "地址或模型不正确", "404/模型 → 地址或模型不对");
+            Check(ConnectTrouble.Greeting(true, false, "connect failed after 4000ms (timeout)", false).kind == "无法连接网络", "4000ms 超时不误判为 400");
+            Check(ConnectTrouble.Greeting(true, false, "「中转」无法连接（超时）", false).kind == "无法连接网络", "超时 → 网络连不上");
+            Check(ConnectTrouble.Greeting(true, false, null, true).kind == "她这次没有回复", "silent → 她这次没出声");
             Check(ConnectTrouble.Greeting(true, false, "未知错误", false).where.Contains("对话线路"), "兜底提示给出设置入口");
         }
     }

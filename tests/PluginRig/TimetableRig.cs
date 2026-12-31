@@ -40,7 +40,7 @@ internal static partial class Program
         await Plan("说 " + In(1) + " 虚构提醒：喝口水");
         Forward(65);
         ok(await Till(() => Opens("虚构提醒：喝口水") == 1, 15) && Count() == 0, "到点：照他写的原话说，一次请求都没有", Heard("虚构提醒：喝口水"));
-        ok(await Till(() => History().Any(h => h.Contains("［系统·日程｜") && h.Contains("喝口水")), 15) && (await Plan("")).Contains("提醒过了"), "…记成提醒过了，也留在对话里", await Plan("") + string.Join("｜", History().TakeLast(3)));
+        ok(await Till(() => History().Any(h => h.Contains("［系统·日程｜") && h.Contains("喝口水")), 15) && (await Plan("")).Contains("已提醒"), "…记成提醒过了，也留在对话里", await Plan("") + string.Join("｜", History().TakeLast(3)));
         await Pass(5); await Hush();
         ok(Opens("虚构提醒：喝口水") == 1, "…只说一次", Heard("虚构提醒：喝口水"));
         await Plan("说 " + In(30) + " 虚构提醒：伸个腰");
@@ -96,7 +96,7 @@ internal static partial class Program
         Set(cfg, "Enabled", false);
         await Plan("说 " + In(1) + " 虚构提醒：关着的");
         await Pass(); await Pass(100);
-        ok(Opens("虚构提醒：关着的") == 0 && (await Plan("")).Contains("错过了：那会儿日程关着"), "「照日程来」关着：不说，写清为什么", await Plan("") + Heard("虚构提醒：关着的"));
+        ok(Opens("虚构提醒：关着的") == 0 && (await Plan("")).Contains("错过了：当时日程已关闭"), "「按日程行动」关着：不说，写清为什么", await Plan("") + Heard("虚构提醒：关着的"));
         Set(cfg, "Enabled", true);
         await Pass(10);
         ok(Opens("虚构提醒：关着的") == 0, "…再打开：过了的不补", Heard("虚构提醒：关着的"));
@@ -152,33 +152,33 @@ internal static partial class Program
         // 新建一套：起名、加活、加提醒
         await Do(() => Press("新建一套", Plans()));
         await Do(() => { var name = Box(Inside(Plans()).OfType<FrameworkElement>().Last(e => e.GetType().Name == "TimetablePlanBlock"), 0); name.Text = "虚构平日"; name.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent)); });
-        await Do(() => { var e = Editor(Plans()); Box(e, 0).Text = "9：00"; Choose(e, "虚构书法"); Press("加上", e); });
+        await Do(() => { var e = Editor(Plans()); Box(e, 0).Text = "9：00"; Choose(e, "虚构书法"); Press("添加", e); });
         ok(await Ui(() => Box(Editor(Plans()), 0).Text) == "09:30", "加一件活：下一条的钟点跳到它做完", await Ui(() => Box(Editor(Plans()), 0).Text));
-        await Do(() => { var e = Editor(Plans()); PickSegment("提醒我", e); Box(e, 0).Text = "12:30"; Box(e, 1).Text = "虚构：吃饭"; Press("加上", e); });
-        await Do(() => { var e = Editor(Plans()); Box(e, 0).Text = "25:00"; Box(e, 1).Text = "虚构"; Press("加上", e); });
-        ok((await Ui(() => Text(Editor(Plans())))).Contains("钟点写成 15:00 这样") && await Ui(() => Box(Editor(Plans()), 1).Text) == "虚构", "写错钟点：说清楚，填的还在", await Ui(() => Text(Editor(Plans()))));
-        await Do(() => { var e = Editor(Plans()); PickSegment("让她做", e); Box(e, 0).Text = "23:30"; Choose(e, "随手画画"); Press("加上", e); });
-        ok((await Ui(() => Text(Editor(Plans())))).Contains("这天排到头了") && await Ui(() => Box(Editor(Plans()), 0).Text) == "23:30", "过了零点：不跳到凌晨去", await Ui(() => Text(Editor(Plans()))));
+        await Do(() => { var e = Editor(Plans()); PickSegment("提醒我", e); Box(e, 0).Text = "12:30"; Box(e, 1).Text = "虚构：吃饭"; Press("添加", e); });
+        await Do(() => { var e = Editor(Plans()); Box(e, 0).Text = "25:00"; Box(e, 1).Text = "虚构"; Press("添加", e); });
+        ok((await Ui(() => Text(Editor(Plans())))).Contains("请把时间写成 15:00 这样") && await Ui(() => Box(Editor(Plans()), 1).Text) == "虚构", "写错钟点：说清楚，填的还在", await Ui(() => Text(Editor(Plans()))));
+        await Do(() => { var e = Editor(Plans()); PickSegment("让她做", e); Box(e, 0).Text = "23:30"; Choose(e, "随手画画"); Press("添加", e); });
+        ok((await Ui(() => Text(Editor(Plans())))).Contains("这天的日程已经排满") && await Ui(() => Box(Editor(Plans()), 0).Text) == "23:30", "过了零点：不跳到凌晨去", await Ui(() => Text(Editor(Plans()))));
         string plan = await Ui(() => Text(Plans()));
-        ok(plan.Contains("虚构平日　3 条 · 还没用上") && plan.Contains("提醒你「虚构：吃饭」") && plan.Contains("没签学习套餐，到点先来问你"), "存着的：几条、用在几天；没套餐的只说一次", plan);
+        ok(plan.Contains("虚构平日　3 条 · 还没有使用") && plan.Contains("提醒你「虚构：吃饭」") && plan.Contains("没签学习套餐，到时间后会先问你"), "存着的：几条、用在几天；没套餐的只说一次", plan);
 
         // 套用到下周工作日：排了别的，先问
         await Do(() => Press("套用到", Plans()));
         await Do(() => Press("下周工作日（5 天）", Plans()));
-        ok((await Ui(() => Text(Plans()))).Contains("下周工作日里有 5 天排了别的") && Days(2) == "", "要换掉别的：先问一声", await Ui(() => Text(Plans())));
-        await Do(() => Press("换掉", Plans()));
-        ok(Days(2) == "12-28 12-29 12-30 12-31 01-01" && (await Ui(() => Text(Month()))).Contains("刚才：「虚构平日」套到了 5 天，换掉了 5 天原来的"), "换掉：那五天用它，写着做了什么", Days(2) + await Ui(() => Text(Month())));
+        ok((await Ui(() => Text(Plans()))).Contains("下周工作日里有 5 天已有其他安排") && Days(2) == "", "要换掉别的：先问一声", await Ui(() => Text(Plans())));
+        await Do(() => Press("替换", Plans()));
+        ok(Days(2) == "12-28 12-29 12-30 12-31 01-01" && (await Ui(() => Text(Month()))).Contains("刚才：「虚构平日」套用到了 5 天，替换了 5 天原来的安排"), "换掉：那五天用它，写着做了什么", Days(2) + await Ui(() => Text(Month())));
 
         // 自己点日子：先画着，点好了才算
-        await Do(() => Press("自己点日子", Plans()));
+        await Do(() => Press("自己选日期", Plans()));
         await Do(() => Click(Pressable(Month(), "26"))); await Do(() => Click(Pressable(Month(), "28"))); await Do(() => Click(Pressable(Month(), "27"))); await Do(() => Click(Pressable(Month(), "27")));
-        ok((await Ui(() => Text(Month()))).Contains("选了 1 天，去掉 1 天") && Days(2).StartsWith("12-28"), "自己点日子：先画着，还没改", await Ui(() => Text(Month())) + Days(2));
+        ok((await Ui(() => Text(Month()))).Contains("选了 1 天，去掉 1 天") && Days(2).StartsWith("12-28"), "自己选日期：先画着，还没改", await Ui(() => Text(Month())) + Days(2));
         await Shot("日程_点日子");
-        await Do(() => Press("好了", Month()));
-        ok(Days(2) == "12-26 12-29 12-30 12-31 01-01", "点「好了」：一次改完", Days(2));
+        await Do(() => Press("确定", Month()));
+        ok(Days(2) == "12-26 12-29 12-30 12-31 01-01", "点「确定」：一次改完", Days(2));
         await Do(() => Press("撤销", Month())); await Do(() => Press("撤销", Month()));
         ok(Days(2) == "" && Days(1).Split(' ').Length == 32, "撤销两下：都退回去了", Days(2) + "｜" + Days(1));
-        await Do(() => Press("套用到", Plans())); await Do(() => Press("下周工作日（5 天）", Plans())); await Do(() => Press("换掉", Plans()));
+        await Do(() => Press("套用到", Plans())); await Do(() => Press("下周工作日（5 天）", Plans())); await Do(() => Press("替换", Plans()));
 
         // 那一天：这天不做、恢复、只改这天、只在这天加；正在填的不会被刷新冲掉
         await Do(() => Click(Pressable(Month(), "28")));
@@ -187,7 +187,7 @@ internal static partial class Program
         ok((await Ui(() => Text(Day()))).Contains("随手画画　这天不做") && Saved()["Plans"][1]["Items"].AsArray().Count == 3, "「这天不做」：那套不动", await Ui(() => Text(Day())));
         await Do(() => Press("恢复", Day()));
         await Do(() => Press("只改这天", Day()));
-        await Do(() => { var e = Editor(Day()); Box(e, 0).Text = "22:00"; Press("改好", e); });
+        await Do(() => { var e = Editor(Day()); Box(e, 0).Text = "22:00"; Press("保存", e); });
         day = await Ui(() => Text(Day()));
         ok(day.Contains("22:00 – 22:30\n随手画画　只在这天") && Saved()["Plans"][1]["Items"].AsArray().Any(i => (string)i["At"] == "23:30"), "「只改这天」：换了钟点，那套还是 23:30", day);
         await Do(() => { var e = Editor(Day()); PickSegment("提醒我", e); Box(e, 1).Text = "填了一半"; });
@@ -195,12 +195,12 @@ internal static partial class Program
         await Do(() => ((MulticastDelegate)GetField(Get(mod, "Timetable"), "Walked")).DynamicInvoke());
         ok(await Ui(() => Box(Editor(Day()), 1).Text) == "填了一半", "到点了、换一天看：正在填的都还在", await Ui(() => Box(Editor(Day()), 1).Text));
         await Do(() => Choose(Day(), "不排"));
-        ok(!Days(1).StartsWith("12-22") && (await Ui(() => Text(Day()))).Contains("这天没排"), "右上角选「不排」", Days(1) + await Ui(() => Text(Day())));
+        ok(!Days(1).StartsWith("12-22") && (await Ui(() => Text(Day()))).Contains("这天没有安排"), "右上角选「不排」", Days(1) + await Ui(() => Text(Day())));
         await Shot("日程_整页");
 
         // 删一套
         await Do(() => Press("删", ((Panel)Inside(Plans()).OfType<FrameworkElement>().First(e => e.GetType().Name == "TimetablePlanBlock")).Children[0]));
-        ok(Saved()["Plans"].AsArray().Count == 1 && Days(1) == "" && (await Ui(() => Text(Plans()))).Contains("刚才：删了「每天」"), "删一套：用着它的日子空着，能撤销", Saved()["Plans"].AsArray().Count + Days(1));
+        ok(Saved()["Plans"].AsArray().Count == 1 && Days(1) == "" && (await Ui(() => Text(Plans()))).Contains("刚才：删除了「每天」"), "删一套：用着它的日子空着，能撤销", Saved()["Plans"].AsArray().Count + Days(1));
         ok(log("日程").Contains("搬进存档"), "日志里写着搬过来了", log("日程"));
     }
 }

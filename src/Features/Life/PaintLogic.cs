@@ -12,34 +12,34 @@ using LolisChat.Kernel;
 namespace LolisChat.Features.Life
 {
     /// <summary>paint.json：桌宠干「学画画」时真的画一张。</summary>
-    [SettingsSection("paint", "她的生活", "学画画", Summary = "学画画出画作，随手画画出涂鸦。", Order = 2)]
+    [SettingsSection("paint", "她的生活", "学画画", Summary = "学画画会完成画作，随手画画会留下涂鸦。", Order = 2)]
     [SettingCard("绘画接口", Page = "连接与花费", Summary = "她画画用的接口。")]
     public sealed class PaintConfig
     {
         private string _source = PaintSource.None;
         /// <summary>她的画从哪来，见 <see cref="PaintSource"/>。</summary>
-        [Setting("她的画", Hint = "仓库是现成的图，不花钱。模型画要花钱", Options = "none=不产出|own=预设仓库|api=模型画", Costs = true)]
+        [Setting("她的画", Hint = "仓库是现成的图，不产生费用。模型画会产生费用", Options = "none=不产出|own=预设仓库|api=模型画", Costs = true)]
         public string Source { get => _source; set => _source = PaintSource.Of(value); }
         /// <summary>选了「预设仓库」时用哪个，见 <see cref="PaintStock"/>。</summary>
-        [Setting("用哪个仓库", Hint = "按文件名一张张拿，用过的不再拿", Options = "all=两边都用|mod=模组自带的|mine=自己的")]
+        [Setting("用哪个仓库", Hint = "按文件名顺序逐张使用，用过的不再用", Options = "all=两边都用|mod=模组自带的|mine=自己的")]
         public string Stock { get; set; } = PaintStock.Both;
         /// <summary>自己的仓库；空 = 工作区\画画\仓库。</summary>
-        [Setting("自己的仓库文件夹", Hint = "空 = 工作区\\画画\\仓库，涂鸦放里面的「涂鸦」", Level = SettingLevel.Tune)]
+        [Setting("自己的仓库文件夹", Hint = "不填时用工作区\\画画\\仓库，涂鸦在「涂鸦」里", Level = SettingLevel.Tune)]
         public string StockDir { get; set; } = "";
         /// <summary>哪些活算画画（活动显示名包含其中一个就算）。</summary>
-        [Setting("算画画的活", Hint = "一行一个", Rows = 2, Level = SettingLevel.Tune)]
+        [Setting("算作画画的活动", Hint = "一行一个", Rows = 2, Level = SettingLevel.Tune, Keywords = "算画画的活")]
         public List<string> Works { get; set; } = new List<string> { "学画画" };
         /// <summary>开工时问她一句想画什么（对话模型，不出声、不进聊天），填进提示词的 {idea}。</summary>
-        [Setting("先问她想画什么", Hint = "选了「模型画」才有用", Costs = true, Level = SettingLevel.Tune)]
+        [Setting("先问她想画什么", Hint = "选择「模型画」后才生效", Costs = true, Level = SettingLevel.Tune)]
         public bool AskIdea { get; set; } = true;
         /// <summary>true = 干到时间才画；中途被停就不画。</summary>
-        [Setting("干完才画", Hint = "关掉的话，没干完也画", Level = SettingLevel.Tune)]
+        [Setting("活动做完才画", Hint = "关闭后，中途停下也会画", Level = SettingLevel.Tune, Keywords = "干完才画")]
         public bool OnlyWhenFinished { get; set; } = true;
         /// <summary>他在聊天里点名要画时，她真的画（工具 draw_picture）。</summary>
-        [Setting("你点名就画", Hint = "要先选「模型画」", Costs = true)]
+        [Setting("你点名就画", Hint = "需要先选择「模型画」", Costs = true)]
         public bool OnRequest { get; set; } = true;
         /// <summary>今天出过这么多张（学画画、试画都算）就不接他点的了；学画画照常。0 = 不限。</summary>
-        [Setting("你点名的画，当天满多少张就不接", Unit = "张", Hint = "0 = 不限", Min = 0, Max = 100, Level = SettingLevel.Tune)]
+        [Setting("当天画满多少张后，不再接你点的画", Unit = "张", Hint = "0 表示不限制", Min = 0, Max = 100, Level = SettingLevel.Tune, Keywords = "你点名的画，当天满多少张就不接")]
         public int MaxPerDay { get; set; } = 10;
         [Setting("绘画模型", Card = "绘画接口")]
         public string Model { get; set; } = "gpt-image-2.5-flare";
@@ -48,15 +48,15 @@ namespace LolisChat.Features.Life
         [Setting("成品质量", Card = "绘画接口", Options = "low=低|medium=中|high=高", Costs = true)]
         public string Quality { get; set; } = "low";
         /// <summary>出图接口的地址，写到域名就行（见 PaintLogic.Endpoint）；空 = 跟着模型档案走（见 PaintLogic.Route）。</summary>
-        [Setting("出图地址", Card = "绘画接口", Hint = "空着就用对话的接口")]
+        [Setting("出图地址", Card = "绘画接口", Hint = "不填时，使用对话的接口")]
         public string Endpoint { get; set; } = "";
         /// <summary>地址和密钥都没另配时，拿对话那份档案去画。默认不拿：出图比聊天贵得多，要他自己点头。</summary>
-        [Setting("没另配时，用对话的接口画", Card = "绘画接口", Costs = true, Level = SettingLevel.Tune, Hint = "会按那家的价格收钱")]
+        [Setting("未单独配置时，用对话的接口画画", Card = "绘画接口", Costs = true, Level = SettingLevel.Tune, Hint = "会按服务商的价格产生费用", Keywords = "没另配时，用对话的接口画")]
         public bool FollowChat { get; set; }
         /// <summary>画存哪；空 = 数据目录的 作品\画（见 <see cref="OutputFolders"/>）。</summary>
-        [Setting("画存在哪", Hint = "空 = 数据目录里的 作品\\画", Level = SettingLevel.Tune)]
+        [Setting("画作保存位置", Hint = "不填时为数据目录里的 作品\\画", Level = SettingLevel.Tune, Keywords = "画存在哪")]
         public string OutputDir { get; set; } = "";
-        [Setting("出图最多等", Card = "绘画接口", Unit = "秒", Min = 30, Max = 900, Level = SettingLevel.Tune)]
+        [Setting("生成图片最多等多久", Card = "绘画接口", Unit = "秒", Min = 30, Max = 900, Level = SettingLevel.Tune, Keywords = "出图最多等")]
         public int TimeoutSeconds { get; set; } = 240;
         /// <summary>价格：每百万输入 token、每百万输出（图像）token、每张另加的固定价；Currency = USD / CNY。按中转站的实际价格改。</summary>
         [Setting("每百万输入 token", Card = "绘画接口", Hint = "只用来记账", Level = SettingLevel.Tune)]
@@ -72,13 +72,13 @@ namespace LolisChat.Features.Life
         public int AnnounceMinutes { get; set; } = 90;
 
         /// <summary>参考图文件夹（写风格提示词、临摹用）；空 = 工作区\画画\参考图。</summary>
-        [Setting("参考图文件夹", Hint = "空 = 工作区\\画画\\参考图", Level = SettingLevel.Tune)]
+        [Setting("参考图文件夹", Hint = "不填时为工作区\\画画\\参考图", Level = SettingLevel.Tune)]
         public string ReferenceDir { get; set; } = "";
         /// <summary>学画画每几张临摹一次参考图（0 = 不临摹）。接口不支持参考图时自动退回普通画法，一周内不再试。</summary>
-        [Setting("每几张临摹一次", Unit = "张", Hint = "0 = 不临摹", Min = 0, Max = 100, Level = SettingLevel.Tune)]
+        [Setting("每几张临摹一次", Unit = "张", Hint = "0 表示不临摹", Min = 0, Max = 100, Level = SettingLevel.Tune)]
         public int CopyEvery { get; set; } = 5;
         /// <summary>分三步画（默认关，收工时一次画完）：干到三分之一出草稿、三分之二出涂色，收工在涂色稿上画成成品（后两步要接口支持接着画）。</summary>
-        [Setting("分三步画", Level = SettingLevel.Tune, Hint = "多出两张过程图，也多花两张的钱", Costs = true)]
+        [Setting("分三步画", Level = SettingLevel.Tune, Hint = "会多生成两张过程图，也多产生两张的费用", Costs = true)]
         public bool Stages { get; set; }
         /// <summary>草稿、涂色和涂鸦用的质量（成品用 Quality）。</summary>
         [Setting("草稿、涂色和涂鸦的质量", Card = "绘画接口", Options = "low=低|medium=中|high=高", Level = SettingLevel.Tune, Costs = true)]
@@ -100,8 +100,8 @@ namespace LolisChat.Features.Life
     public static class PaintLogic
     {
         public const string DefaultPrompt =
-@"# 绘画提示词：桌宠「学画画」干完时发给绘画模型。# 开头的行不发。
-# 占位符：{idea} 她自己想画的（没开「让她自己想」或没想出来时，是下面「随手画」那句）；{name} 她的名字（VPet 设置里起的）；{time} 时刻；{season} 季节。
+@"# 绘画提示词：她做完「学画画」时发给绘画模型。以 # 开头的行不会发送。
+# 占位符：{idea} 她自己想画的内容（没有开启「先问她想画什么」，或者她没有想出来时，用固定的一句「随手画了桌上看得见的小东西」）；{name} 她的名字（在 VPet 设置里填写的）；{time} 时刻；{season} 季节。
 A small finished painting made by {name}, a cheerful anime girl desktop pet who is still learning to draw.
 Subject: {idea}
 Feel: {season}, {time}. Warm, a little clumsy but sincere; visible brush or pencil texture, soft colors, simple composition.
@@ -283,16 +283,16 @@ No text, no watermark, no signature.";
             bool own = !string.IsNullOrWhiteSpace(c.Endpoint);
             profiles ??= Enumerable.Empty<ModelProfile>();
             if (!own && IsNoImageHost(chat.ApiBaseUrl))
-                return To("", $"没单独填出图地址，且当前对话地址（{host}）不支持出图" + (Able(profiles) is ModelProfile p ? $"；想用「{p.Name}」那份档案画，把出图地址填成它的（{PrivacyGuard.HostOf(p.BaseUrl)}）" : ""));
+                return To("", $"没有单独填写出图地址，而且当前对话地址（{host}）不支持出图" + (Able(profiles) is ModelProfile p ? $"；想用「{p.Name}」那份档案出图，请把出图地址填成它的地址（{PrivacyGuard.HostOf(p.BaseUrl)}）" : ""));
             var (key, other) = ownKey(endpoint);
             if (!string.IsNullOrWhiteSpace(key)) return To(key.Trim(), null);
             string lent = !own ? (c.FollowChat ? chat.ApiKey : null)
                 : profiles.Select(x => (x.BaseUrl, x.ApiKey)).Prepend((chat.ApiBaseUrl, chat.ApiKey)).FirstOrDefault(x => PrivacyGuard.SameHost(endpoint, x.Item1) && !string.IsNullOrWhiteSpace(x.Item2)).Item2;
             if (!string.IsNullOrWhiteSpace(lent)) return To(lent, null);
-            return To("", other != null ? $"存着的绘画密钥是给 {other} 的，现在的出图地址是 {host}：在「绘画接口」重新填一次密钥"
-                : own ? "这个接口要单独填密钥（模型档案里没有协议、主机和端口都相同的：设置 → 连接与花费 → 绘画接口）"
-                : c.FollowChat ? "没有密钥（绘画密钥和对话档案都空）"
-                : "没单独配绘画接口（要用对话那边的接口画，打开「绘画接口」里的「没另配时，用对话的接口画」）");
+            return To("", other != null ? $"已保存的绘画密钥是 {other} 的，现在的出图地址是 {host}，请在「绘画接口」里重新填写密钥"
+                : own ? "这个接口需要单独填写密钥（模型档案里没有协议、主机和端口都相同的，请在设置 → 连接与花费 → 绘画接口里填写）"
+                : c.FollowChat ? "没有密钥（绘画密钥和对话档案里的密钥都没有填写）"
+                : "没有单独设置绘画接口（想用对话的接口出图，请开启「绘画接口」里的「未单独配置时，用对话的接口画画」）");
         }
 
         /// <summary>第一份填好的、不是已知不能画图的档案。</summary>
@@ -397,8 +397,8 @@ No text, no watermark, no signature.";
             t = string.Join("\n", t.Split('\n').Where(l => !l.TrimStart().StartsWith("```")));
             if (t.Trim().Length == 0) return null;
             if (!t.Contains("{idea}")) t = t.TrimEnd() + "\nSubject: {idea}";
-            return $"# 绘画提示词：{now:MM-dd HH:mm} 看了 {refCount} 张参考图写的。# 开头的行不发。\n"
-                + "# 占位符：{idea} 她想画的；{time} 时刻；{season} 季节。\n" + t.Trim();
+            return $"# 绘画提示词：{now:MM-dd HH:mm} 看了 {refCount} 张参考图后写的。以 # 开头的行不会发送。\n"
+                + "# 占位符：{idea} 她想画的内容；{time} 时刻；{season} 季节。\n" + t.Trim();
         }
 
         /// <summary>她的回答 → 一句画面；空的、只回省略号的当没想出来。</summary>

@@ -66,7 +66,7 @@ namespace LolisChat.Plugin
             }
             var row = new DockPanel();
             var x = SettingsTheme.LinkButton("✕", SettingsTheme.Faint, 12);
-            x.ToolTip = "今天不再摆";
+            x.ToolTip = "今天不再显示";
             x.VerticalAlignment = VerticalAlignment.Top;
             x.Margin = new Thickness(10, 0, 0, 0);
             x.Click += (_, __) => close();

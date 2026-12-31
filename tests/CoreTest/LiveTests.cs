@@ -166,7 +166,7 @@ internal static partial class Program
         Check(Read("\"fall\": [\"art/a.svg\"]", "art/a.svg").Looks[0].Dress is { Live: null, Fall.Length: 1 }, "只写 fall 也行");
         foreach (var (live, word, what) in new[]
         {
-            ("\"live\": []", "大括号", "live 写成了方括号"), ("\"live\": { \"walker\": { \"walk\": [\"art/a.svg\"] } }", "sit", "走来走去的没有坐着的图"), ("\"live\": { \"pile\": \"sand\" }", "不认识", "堆法没有"),
+            ("\"live\": []", "大括号", "live 写成了方括号"), ("\"live\": { \"walker\": { \"walk\": [\"art/a.svg\"] } }", "sit", "走来走去的没有坐着的图"), ("\"live\": { \"pile\": \"sand\" }", "无法识别", "堆法没有"),
             ("\"live\": { \"light\": \"黄\" }", "#RRGGBB", "光的颜色写错"), ("\"live\": { \"smoke\": 5 }", "smoke", "烟写错了"), ("\"live\": { \"waves\": [\"art/b.png\"] }", "要是", "浪要接起来，只收 svg"), ("\"live\": { \"stars\": [\"art/no.svg\"] }", "没找到", "图不在"),
         })
             Check(Read(live, "art/a.svg", "art/b.png") is { Looks.Count: 0 } p && p.Problems.Any(x => x.Contains(word)), what + "：这一件不要了，说清楚为什么");

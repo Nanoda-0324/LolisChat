@@ -21,7 +21,7 @@ namespace LolisChat.Core
 
         public ModTool(string owner, string name, string description, string? parametersSchema, Func<string, string> execute, TimeSpan? timeout = null)
         {
-            Owner = string.IsNullOrWhiteSpace(owner) ? "未署名的 mod" : owner.Trim();
+            Owner = string.IsNullOrWhiteSpace(owner) ? "未署名的模组" : owner.Trim();
             OriginalName = (name ?? "").Trim();
             Name = SafeName(OriginalName);
             Purpose = (description ?? "").Trim();

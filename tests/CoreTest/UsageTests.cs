@@ -37,7 +37,7 @@ internal static partial class Program
         File.WriteAllText(Path.Combine(b, "usage-20261129.jsonl"), "{\"t\":\"12:00:00\",\"m\":\"deepseek-flash\",\"p\":500,\"c\":5,\"h\":0,\"mi\":500}\n");
         var book = new LolisChat.Features.Abilities.UsageBook(new[] { a, b }, p);
         string today = book.Report("today", new DateTime(2026, 11, 30, 23, 59, 0));
-        Check(today.Contains("【今天】请求 2 次") && today.Contains("命中率 63.3%") && today.Contains("自理挑活 1 次") && today.Contains("聊天 1 次"), "今天：两条，命中率按 hit/(hit+miss)，按来源分开");
+        Check(today.Contains("【今天】请求 2 次") && today.Contains("命中率 63.3%") && today.Contains("自理时选活动 1 次") && today.Contains("聊天 1 次"), "今天：两条，命中率按 hit/(hit+miss)，按来源分开");
         Check(book.Report("today", new DateTime(2026, 11, 30, 12, 0, 0)).Contains("请求 1 次"), "今天只算到此刻");
         Check(book.Report("week", new DateTime(2026, 11, 30, 23, 59, 0)).Contains("请求 3 次"), "多个目录同格式合并");
         Check(book.Report("all", new DateTime(2026, 11, 30, 23, 59, 0)).Contains("自 2026-11-29"), "all 从最早一天起");

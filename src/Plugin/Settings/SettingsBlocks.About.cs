@@ -23,13 +23,13 @@ namespace LolisChat.Plugin
 
         private static void RegisterAbout()
         {
-            Add(P.About, "版本和诊断", 0, BlockPlace.Top, About, "版本、许可证、读到的内容包；遇到问题时导出一份诊断报告，贴到反馈里。", "版本 关于 version 许可证 内容包 小铺 诊断 报告 反馈 bug 出错");
+            Add(P.About, "版本和诊断", 0, BlockPlace.Top, About, "版本、许可证和已读取的内容包。遇到问题时可导出诊断报告附在反馈里。", "版本 关于 version 许可证 内容包 小铺 诊断 报告 反馈 bug 出错");
             IReadOnlyList<GuideCard> guide;
             try { guide = GuideBook.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(LolisChatPlugin.PluginDir) ?? "", PackModule.Folder, GuideFile))); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 Log.Write("设置页：「关于」的说明没读成 " + ex.Message);
-                Add(P.About, "说明", 1, BlockPlace.Top, _ => Note("说明没装上（" + ex.Message + "）。重新装一次 mod 就有了。", SettingsTheme.Bad));
+                Add(P.About, "说明", 1, BlockPlace.Top, _ => Note("说明未能加载（" + ex.Message + "）。请重新安装一次模组。", SettingsTheme.Bad));
                 return;
             }
             int order = 1;   // 「版本和诊断」是 0；快速上手排在它前面

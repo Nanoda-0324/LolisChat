@@ -72,7 +72,7 @@ namespace LolisChat.Plugin
             return $"已经交给系统去打开「{d.Direct.Name}」了{(d.Direct.Kind == OpenKind.Site ? "，就是他给的那个完整网址" : "")}。";
         }
 
-        private const string JustOff = "小助手刚关上，没办";
+        private const string JustOff = "小助手刚刚关闭，没有执行";
 
         /// <summary>
         /// 交给系统打开；不成返回原因（不带路径）。batch：这件事是哪一批的，中间拨过开关就不打开。
@@ -92,7 +92,7 @@ namespace LolisChat.Plugin
         private (string error, string told) LaunchProject(int batch, OpenEntry e)
         {
             var p = _host.Projects?.Find(e.Name);
-            if (p == null || !string.Equals(p.Dir, e.Target, StringComparison.OrdinalIgnoreCase)) return ($"项目「{e.Name}」刚改过名字或者换过文件夹，再说一次要打开哪个", null);
+            if (p == null || !string.Equals(p.Dir, e.Target, StringComparison.OrdinalIgnoreCase)) return ($"项目「{e.Name}」刚改了名字或者换了文件夹，请重新说一次要打开哪个", null);
             if (!_memo.Current(batch)) return (JustOff, null);
             var r = _host.OpenProject(p, act => _memo.Act(batch, act));
             Log.Write("小助手：" + r.Text);
@@ -106,13 +106,13 @@ namespace LolisChat.Plugin
             try
             {
                 bool file = !e.IsSite && !e.IsSteam;
-                if (file && !File.Exists(e.Target) && !Directory.Exists(e.Target)) return $"「{e.Name}」的{(e.Kind == OpenKind.Project ? "文件夹" : "文件")}不在了";
-                if (file && e.Kind == OpenKind.Favorite && StartMenu.StartsVPet(e.Target)) return $"「{e.Name}」打开的是 VPet 自己，不能用她来开";
+                if (file && !File.Exists(e.Target) && !Directory.Exists(e.Target)) return $"「{e.Name}」的{(e.Kind == OpenKind.Project ? "文件夹" : "文件")}已经不存在";
+                if (file && e.Kind == OpenKind.Favorite && StartMenu.StartsVPet(e.Target)) return $"「{e.Name}」指向的是 VPet 本身，不能让她打开";
                 // 经资源管理器开（网址交给默认浏览器，Steam 游戏交给 Steam）：由它来启动，不会带着 VPet 的 Steam 环境变量（不然从这里开的游戏会以为自己是 VPet）
                 Process.Start(new ProcessStartInfo("explorer.exe", "\"" + e.Target + "\"") { UseShellExecute = false })?.Dispose();
                 return null;
             }
-            catch (Exception ex) { return $"「{e.Name}」没打开成（{ex.Message}）"; }
+            catch (Exception ex) { return $"「{e.Name}」打开失败（{ex.Message}）"; }
         }
 
         // ---------------- 卡片 ----------------
@@ -158,7 +158,7 @@ namespace LolisChat.Plugin
         {
             string error = result.error;
             _memo.Tell(batch, error != null ? $"他点了卡片，可是{error}" : "他点了卡片，" + (result.told ?? $"「{e.Name}」已经交给系统打开了"));
-            if (error != null) _host.Say("（没打开：" + error + "）");
+            if (error != null) _host.Say("（没有打开：" + error + "）");
             return error == null;
         }
 

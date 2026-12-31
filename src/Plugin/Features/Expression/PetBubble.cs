@@ -112,7 +112,7 @@ namespace LolisChat.Plugin
             var stack = new StackPanel();
             stack.Children.Add(_text);
             stack.Children.Add(_extra);
-            _close = new TextBlock { Text = "×", FontSize = 14, Foreground = Brushes.Gray, Cursor = Cursors.Hand, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -6, -6, 0), Visibility = Visibility.Hidden, ToolTip = "关掉（双击气泡也行）" };
+            _close = new TextBlock { Text = "×", FontSize = 14, Foreground = Brushes.Gray, Cursor = Cursors.Hand, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -6, -6, 0), Visibility = Visibility.Hidden, ToolTip = "关闭（双击气泡也可以）" };
             _close.MouseLeftButtonUp += (_, __) => Close();
             _inner = new Grid();
             _inner.Children.Add(stack);
@@ -133,7 +133,7 @@ namespace LolisChat.Plugin
             var menu = new ContextMenu();
             var copy = new MenuItem { Header = "复制这句" };
             copy.Click += (_, __) => { try { Clipboard.SetText(_full); } catch { } };
-            var shut = new MenuItem { Header = "关掉" };
+            var shut = new MenuItem { Header = "关闭" };
             shut.Click += (_, __) => Close();
             menu.Items.Add(copy); menu.Items.Add(shut);
 

@@ -14,13 +14,13 @@ namespace LolisChat.Features.Abilities
 {
     /// <summary>
     /// 跑命令前问不问。平常的命令直接跑；危险的、看不懂的都问（怎么分见 <see cref="CommandCheck"/>）。
-    /// 「要问的命令片段」是子串匹配、不分大小写：默认那几条只看真正会执行的部分（rg "rm -rf" 只是在搜字），他自己加的按原文找。
+    /// 「需要确认的命令片段」是子串匹配、不分大小写：默认那几条只看真正会执行的部分（rg "rm -rf" 只是在搜字），他自己加的按原文找。
     /// exceptions 只抵消它自己那几个字（dotnet format 里的 format 不算，后面跟着的别的命令照查）。尾随空格是有意的（"format " 不误伤 platform）。
     /// </summary>
-    [SettingsSection("confirm", "能力与安全", "危险命令确认", Summary = "危险的命令先问你，60 秒没点就算不许。它拦不住所有写法。", Order = 3)]
+    [SettingsSection("confirm", "能力与安全", "危险命令确认", Summary = "危险命令会先询问你，60 秒内没有确认就不执行。有些写法识别不出来。", Order = 3)]
     public sealed class ConfirmConfig
     {
-        [Setting("平常的命令直接跑", Keywords = "黑名单 弹窗 询问", Hint = "删文件这类危险的照样会问你")]
+        [Setting("普通命令直接执行", Keywords = "黑名单 弹窗 询问 平常的命令直接跑", Hint = "删除文件等危险命令仍会先询问你")]
         public bool Enabled { get; set; } = true;
         public string Note { get; set; } = "默认放行；命令含 blockPatterns 任一条（子串、不分大小写）就弹窗问；exceptions 只抵消它自己那几个字。尾随空格是有意的，别删。enabled=false 时所有命令都问。";
         private static readonly string[] Defaults =
@@ -30,9 +30,9 @@ namespace LolisChat.Features.Abilities
             "rm -rf", "rm -fr", "shutdown", "stop-computer", "restart-computer",
             "clear-disk", "initialize-disk", "git push --force", "git reset --hard",
         };
-        [Setting("要问的命令片段", Hint = "一行一个，首尾空格也算，命令里出现就问你", Rows = 6, Level = SettingLevel.Tune, Format = SettingFormat.VerbatimLines)]
+        [Setting("需要确认的命令片段", Hint = "一行一个，保留首尾空格，命令包含这些内容时会先询问你", Rows = 6, Level = SettingLevel.Tune, Format = SettingFormat.VerbatimLines, Keywords = "要问的命令片段")]
         public List<string> BlockPatterns { get; set; } = new List<string>(Defaults);
-        [Setting("不算危险的片段", Hint = "一行一个", Rows = 3, Level = SettingLevel.Tune)]
+        [Setting("无需确认的命令片段", Hint = "一行一个", Rows = 3, Level = SettingLevel.Tune, Keywords = "不算危险的片段")]
         public List<string> Exceptions { get; set; } = new List<string> { "dotnet format", "npm run format", "prettier", "--format", "-format", "format /?", "echo /rd" };
 
         public static ConfirmConfig LoadOrCreate(string path) => ConfigFile.LoadOrCreate<ConfirmConfig>(path, Normalize);

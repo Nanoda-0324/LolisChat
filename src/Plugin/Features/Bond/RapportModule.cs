@@ -86,7 +86,7 @@ namespace LolisChat.Plugin
                 Change(s => Rapport.Forget(s, say));
                 unsaved = _save.Dirty;
             }
-            if (unsaved) _host.Float?.Invoke("已忘掉，稍后再存", true);
+            if (unsaved) _host.Float?.Invoke("已忘掉，稍后保存", true);
         }
 
         /// <summary>他常喂她的吃的 / 喝的（讨吃的时用）。</summary>

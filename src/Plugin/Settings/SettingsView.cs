@@ -298,7 +298,7 @@ namespace LolisChat.Plugin
             _content.Children.Add(SettingsTheme.Title($"搜索「{q}」"));
             if (hits.Count == 0)
             {
-                _content.Children.Add(SettingsTheme.Body("没找到。换个说法试试，比如「开口」「花钱」「睡觉」。", SettingsTheme.SubText));
+                _content.Children.Add(SettingsTheme.Body("没找到，请换个说法，比如「开口」「花钱」「睡觉」。", SettingsTheme.SubText));
                 return;
             }
             foreach (var hit in hits)
@@ -318,7 +318,7 @@ namespace LolisChat.Plugin
             _titleClicks = 0;
             _labOpen = !_labOpen;
             Log.Write("设置页：实验室" + (_labOpen ? "打开" : "关上"));
-            Toast(_labOpen ? "实验室打开了：每张卡的细调里多出实验室的项，左边多一页「实验室」" : "实验室关上了", undo: false);
+            Toast(_labOpen ? "已开启实验室：卡片细调中显示实验室的项，左侧增加「实验室」页面" : "已关闭实验室", undo: false);
             Unsaved.Leave(Show);
         }
 
@@ -346,7 +346,7 @@ namespace LolisChat.Plugin
                 Toast(what == null ? "没有可以撤销的了" : "已撤销：" + what, undo: false);
                 if (what != null) Log.Write("设置页：已撤销");
             }
-            catch (Exception ex) { Toast("没撤销成：" + ex.Message, undo: false, error: true); }
+            catch (Exception ex) { Toast("撤销失败：" + ex.Message, undo: false, error: true); }
         }
 
         /// <summary>改一项（写文件、记撤销、冒提示）。写不进去就提示，界面回到文件里的值。</summary>
@@ -363,7 +363,7 @@ namespace LolisChat.Plugin
             catch (Exception ex)
             {
                 Log.Write($"设置页：{source.Descriptor.Key}.{setting.Path} 没存上：{ex}");
-                Toast("没存上：" + ex.Message, undo: false, error: true);
+                Toast("未能保存：" + ex.Message, undo: false, error: true);
             }
             RefreshSource(source);
         }
@@ -383,7 +383,7 @@ namespace LolisChat.Plugin
             {
                 why = ex.Message;
                 Log.Write($"设置页：{what} 没成：{ex}");
-                Toast("没存上：" + why, undo: false, error: true);
+                Toast("未能保存：" + why, undo: false, error: true);
             }
             foreach (var p in parts) RefreshSource(p.source);
             return why;

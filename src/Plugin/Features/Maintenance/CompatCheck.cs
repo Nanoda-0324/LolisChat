@@ -98,9 +98,9 @@ namespace LolisChat.Plugin
             string vpet = VPetVersion(host);
             int? now = VPetBuild(host) ?? GameVersion.Number(vpet);
             if (ModGameVer() is not int made) return "VPet " + vpet;
-            string text = $"VPet {vpet}；mod 声明适配 {GameVersion.Text(made)}（mod/info.lps 的 gamever {made}）";
+            string text = $"VPet {vpet}；模组声明适配 {GameVersion.Text(made)}（mod/info.lps 的 gamever {made}）";
             if (now is int a && a > made) text += $"——VPet 更新过：下面都在的话，把 gamever 改成 {a}";
-            else if (now is int b && b < made) text += "——这台 VPet 比 mod 适配的旧，有的功能可能用不了";
+            else if (now is int b && b < made) text += "——这台 VPet 比模组适配的版本旧，有些功能可能无法使用";
             return text;
         }
 
@@ -115,7 +115,7 @@ namespace LolisChat.Plugin
                 if (VPetBuild(host) is int n) return GameVersion.Text(n);
             }
             catch { }
-            return "（读不到）";
+            return "（无法读取）";
         }
 
         private static int? VPetBuild(LolisChatPlugin host)

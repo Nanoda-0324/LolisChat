@@ -24,7 +24,7 @@ namespace LolisChat.Features.Play
         private DateTime? _answer;
         private int _rewards;
 
-        /// <param name="allowed">「主动找你说话」开着。</param>
+        /// <param name="allowed">「主动搭话」开着。</param>
         /// <param name="played">他和她玩过没有（没玩过她不会来问）。</param>
         /// <param name="inMood">她这会儿的心气够不够。</param>
         public PlaySim(PlayConfig cfg, bool allowed, bool played, Func<bool> inMood, int seed = 1)

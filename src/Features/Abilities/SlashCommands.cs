@@ -91,19 +91,19 @@ namespace LolisChat.Features.Abilities
             new SlashAction(Chatlog, "打开聊天记录", ""),
             new SlashAction(Panel, "打开主面板", "哪一栏：" + string.Join(" / ", PanelTabs)),
             new SlashAction(Workbench, "打开工作台", ""),
-            new SlashAction(Project, "打开项目", "工作台里的项目名（不写就列出来；跟在指令后面写也行）。要先打开「陪写代码」"),
-            new SlashAction(Works, "打开她的作品文件夹", ""),
+            new SlashAction(Project, "打开项目", "工作台里的项目名（不填就列出全部，也可以写在指令后面）。需要先开启「陪写代码」"),
+            new SlashAction(Works, "打开作品文件夹", ""),
             new SlashAction(Weather, "看天气", ""),
-            new SlashAction(Focus, "专心计时（番茄钟）", "不写 = 番茄钟（在跑就停下）/ 5~180 的分钟数 = 只专心一次 / 停（跟在指令后面写也行）"),
-            new SlashAction(Play, "和她玩一局", "玩哪种：猜拳（不写就是它）/ 骰子"),
+            new SlashAction(Focus, "专心计时（番茄钟）", "不填表示番茄钟（正在计时就停下）/ 5~180 的分钟数表示只专心一次 / 停（也可以写在指令后面）"),
+            new SlashAction(Play, "和她玩一局", "玩哪一种：猜拳（不填就是猜拳）/ 骰子"),
             new SlashAction(Screenshot, "截图", "截哪：这块屏（默认）/ 框选 / 全部屏幕"),
-            new SlashAction(Look, "框一块屏幕给她看", "想问她的话（可空；输入时跟在指令后面写也行）"),
+            new SlashAction(Look, "框一块屏幕给她看", "想问她的话（可以不填，也可以写在指令后面）"),
             new SlashAction(MonitorOff, "熄屏", ""),
             new SlashAction(Hush, "让她安静一会儿", "1~1440 的分钟数（默认 60）/ 今晚 / 恢复"),
-            new SlashAction(Say, "她说一句", "那句话（不过模型、不花钱）", ArgRequired: true),
-            new SlashAction(Ask, "替你对她说一句", "要发给她的话（走一轮对话，她会回）", ArgRequired: true),
+            new SlashAction(Say, "她说一句", "那句话（不经过模型，不产生费用）", ArgRequired: true),
+            new SlashAction(Ask, "替你对她说一句", "要发给她的话（和你自己发送一样，她会回复）", ArgRequired: true),
             new SlashAction(Open, "打开网址或文件", "https:// 开头的完整网址，或者文件、文件夹的完整路径", ArgRequired: true),
-            new SlashAction(Run, "跑命令", "一条 cmd 命令行（不等它结束；碰到危险命令先问你）", ArgRequired: true, Risky: true),
+            new SlashAction(Run, "执行命令", "一条 cmd 命令（不等它结束，遇到危险命令会先问你）", ArgRequired: true, Risky: true),
             new SlashAction(Wait, "等几秒", "秒数（1~30）", ArgRequired: true),
         };
 
@@ -160,9 +160,9 @@ namespace LolisChat.Features.Abilities
                 Say => $"她说「{Txt.Brief(arg, 20)}」",
                 Ask => $"对她说「{Txt.Brief(arg, 20)}」",
                 Open => "打开 " + Txt.Brief(arg.Replace("https://", "").Replace("http://", "").TrimEnd('/'), 30),
-                Run => "跑命令 " + Txt.Brief(arg, 30),
+                Run => "执行命令 " + Txt.Brief(arg, 30),
                 Wait => $"等 {arg} 秒",
-                Project => arg.Length > 0 ? $"打开项目「{Txt.Brief(arg, 20)}」" : a.Label + "（工作台切过去，编辑器一起开）",
+                Project => arg.Length > 0 ? $"打开项目「{Txt.Brief(arg, 20)}」" : a.Label + "（工作台切换到这个项目，同时打开编辑器）",
                 Play => arg.Length > 0 ? "和她玩" + arg : a.Label,
                 Look => arg.Length > 0 ? $"框一块给她看（问「{Txt.Brief(arg, 16)}」）" : a.Label,
                 _ => a.Label,
@@ -185,13 +185,13 @@ namespace LolisChat.Features.Abilities
         public static readonly string[] Reserved = { "/5", "/调试" };
         public const int MaxSteps = 8;
 
-        [Setting("斜杠指令", Hint = "在聊天框打 /1、/2 直接办事", Switch = true)]
+        [Setting("斜杠指令", Hint = "在聊天框输入 /1、/2 直接运行指令", Switch = true)]
         public bool Enabled { get; set; } = true;
         /// <summary>截图存放目录（空 = 工作区里的 screenshots）。</summary>
-        [Setting("截图存在哪", Hint = "空着就放在工作区", Level = SettingLevel.Tune)]
+        [Setting("截图保存位置", Hint = "不填时保存在工作区", Level = SettingLevel.Tune, Keywords = "截图存在哪")]
         public string ScreenshotDir { get; set; } = "";
         /// <summary>截完顺手复制到剪贴板（能直接粘贴）。</summary>
-        [Setting("截图顺手复制", Level = SettingLevel.Tune)]
+        [Setting("截图后自动复制", Level = SettingLevel.Tune, Keywords = "截图顺手复制")]
         public bool CopyScreenshot { get; set; } = true;
         public List<SlashCommand> Commands { get; set; } = new List<SlashCommand>();
         /// <summary>他删掉的内置指令（Id）：不再自动补回来。</summary>
@@ -378,27 +378,27 @@ namespace LolisChat.Features.Abilities
                 var a = SlashActions.Find(s.Action);
                 string arg = (s.Arg ?? "").Trim();
                 string at = plan.Count > 1 ? $"第 {i} 步" : "这一步";
-                if (a == null) { errors.Add($"{at}：不认识「{s.Action}」"); continue; }
+                if (a == null) { errors.Add($"{at}：没有「{s.Action}」这个动作"); continue; }
                 if (a.ArgRequired && arg.Length == 0) { errors.Add($"{at}（{a.Label}）要写{a.ArgHint.Split('（')[0]}"); continue; }
                 switch (a.Key)
                 {
                     case SlashActions.Panel when arg.Length > 0 && !SlashActions.PanelTabs.Contains(arg):
                         errors.Add($"{at}：主面板只有 {string.Join(" / ", SlashActions.PanelTabs)} 这几栏"); break;
                     case SlashActions.Screenshot when SlashActions.ParseScope(arg) == null:
-                        errors.Add($"{at}：截图写 这块屏 / 框选 / 全部屏幕"); break;
+                        errors.Add($"{at}：截图的范围只能填「这块屏」「框选」或「全部屏幕」"); break;
                     case SlashActions.Hush when SlashActions.ParseHush(arg, out _) == null:
-                        errors.Add($"{at}：安静写分钟数（1~1440）、今晚或恢复"); break;
+                        errors.Add($"{at}：安静的时间只能填分钟数（1~1440）、「今晚」或「恢复」"); break;
                     case SlashActions.Focus when arg.Length > 0 && !(arg is "停" or "停止" or "番茄" or "番茄钟") && !(double.TryParse(arg.Replace("分钟", ""), NumberStyles.Float, CultureInfo.InvariantCulture, out double fm) && fm >= 5 && fm <= 180):
-                        errors.Add($"{at}：专心计时写分钟数（5~180）、停，或者不写（番茄钟）"); break;
+                        errors.Add($"{at}：专心计时只能填分钟数（5~180）或「停」，不填就是番茄钟"); break;
                     case SlashActions.Wait when SlashActions.ParseWait(arg) == null:
-                        errors.Add($"{at}：等 1~30 秒"); break;
+                        errors.Add($"{at}：等待的秒数要在 1~30 之间"); break;
                     case SlashActions.Open when !SlashActions.IsOpenable(arg):
                         errors.Add($"{at}：只能打开 http(s) 网址或者本机路径"); break;
                     case SlashActions.Run:
-                        warnings.Add($"{at}会在你电脑上跑：{Txt.Brief(arg, 60)}"); break;
+                        warnings.Add($"{at}会在你的电脑上执行命令：{Txt.Brief(arg, 60)}"); break;
                 }
             }
-            if ((cmd.Say ?? "").Length > 200) errors.Add("她说的那句太长了（200 字以内）");
+            if ((cmd.Say ?? "").Length > 200) errors.Add("她说的那句话太长了（最多 200 字）");
             return (errors, warnings);
         }
     }
@@ -414,15 +414,15 @@ namespace LolisChat.Features.Abilities
                 Steps = new List<SlashStep> { new SlashStep(SlashActions.Hush, "今晚"), new SlashStep(SlashActions.MonitorOff) }, Say = "晚安，明天见。" }),
             new Template("别吵我", "让她安静两小时", new SlashCommand { Names = new List<string> { "/别吵" }, Note = "安静两小时",
                 Steps = new List<SlashStep> { new SlashStep(SlashActions.Hush, "120") }, Say = "那我不吵你了，加油。" }),
-            new Template("框一块截图", "拖个框截一块，存起来、复制好", new SlashCommand { Names = new List<string> { "/框" }, Note = "框选截图",
+            new Template("框一块截图", "框选一块屏幕，截图后保存并复制", new SlashCommand { Names = new List<string> { "/框" }, Note = "框选截图",
                 Steps = new List<SlashStep> { new SlashStep(SlashActions.Screenshot, "框选") } }),
-            new Template("打开网址", "一下打开常去的网页", new SlashCommand { Names = new List<string> { "/搜" }, Note = "打开网页",
+            new Template("打开网址", "直接打开常去的网页", new SlashCommand { Names = new List<string> { "/搜" }, Note = "打开网页",
                 Steps = new List<SlashStep> { new SlashStep(SlashActions.Open, "https://www.bing.com") } }),
             new Template("快捷一句话", "替你对她说一句，她会回", new SlashCommand { Names = new List<string> { "/早" }, Note = "早安",
                 Steps = new List<SlashStep> { new SlashStep(SlashActions.Ask, "早上好呀") } }),
-            new Template("打开回忆册", "主面板直接到回忆册", new SlashCommand { Names = new List<string> { "/回忆" }, Note = "回忆册",
+            new Template("打开回忆册", "打开主面板，直接进入回忆册", new SlashCommand { Names = new List<string> { "/回忆" }, Note = "回忆册",
                 Steps = new List<SlashStep> { new SlashStep(SlashActions.Panel, "回忆册") } }),
-            new Template("跑一条命令", "打开程序、跑脚本（碰到危险命令先问你）", new SlashCommand { Names = new List<string> { "/记事本" }, Note = "记事本",
+            new Template("执行一条命令", "打开程序、运行脚本（遇到危险命令会先问你）", new SlashCommand { Names = new List<string> { "/记事本" }, Note = "记事本",
                 Steps = new List<SlashStep> { new SlashStep(SlashActions.Run, "notepad") } }),
         };
     }
@@ -458,11 +458,11 @@ namespace LolisChat.Features.Abilities
             error = null;
             string t = (reply ?? "").Trim();
             int a = t.IndexOf('{'), b = t.LastIndexOf('}');
-            if (a < 0 || b <= a) { error = "她没写出指令来：" + Txt.Brief(t, 60); return null; }
+            if (a < 0 || b <= a) { error = "她没有写出指令：" + Txt.Brief(t, 60); return null; }
             try
             {
                 var c = JsonSerializer.Deserialize<SlashCommand>(t.Substring(a, b - a + 1), JsonOptions.Config);
-                if (c == null) { error = "她写的看不懂"; return null; }
+                if (c == null) { error = "她写的内容无法识别"; return null; }
                 c.Id = null; c.Action = null; c.Run = null;
                 c.Names = (c.Names ?? new List<string>()).Select(n => (n ?? "").Trim()).Where(n => n.Length > 0)
                     .Select(n => n[0] == '/' || n[0] == '／' ? n : "/" + n).Distinct().ToList();

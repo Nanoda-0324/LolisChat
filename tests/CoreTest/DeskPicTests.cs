@@ -31,6 +31,9 @@ internal static partial class Program
         Check(odd.All(p => ChatPics.GoodName(p.Name)) && odd.Select(p => p.Name).Distinct().Count() == odd.Count && odd[0].Name == "笑1" && odd[1].Name == "表情" && odd[2].Name == "开心" && odd[4].Name == "一二三四五六七八九十甲", "怪名字收拾干净：括号去掉，太长的截短，表情符号不劈成两半", string.Join("、", odd.Select(p => p.Name)));
         var hidden = MyPics.Read(new[] { "猫\uD800咪.png", "\u202E倒着\u200B写.png", "\uDC00.png" }, Array.Empty<string>()).Select(p => p.Name).ToList();
         Check(hidden.SequenceEqual(new[] { "猫咪", "倒着写", "表情" }), "半个字、看不见的字也去掉", string.Join("、", hidden));
+        var spaced = MyPics.Read(new[] { "猫  咪.png", "猫 咪.png", "蓝　天.png", "长\u2028河.png" }, Array.Empty<string>());
+        Check(spaced.Select(p => p.Name).Distinct().Count() == spaced.Count && spaced.All(p =>
+            PicTag.Offered(Txt.OneLine(ChatPics.Line(new[] { p }, true)), p.Name)), "文件名空白折叠后仍能按原图认回，不与另一张同名");
         string filed = Path.Combine(KTemp("自己加的表情占了名"), MyPics.Folder); File.WriteAllText(filed, "");
         Check(MyPics.Scan(filed).Count == 0, "「表情」被一个文件占了名：当没有图，不报错");
         string offer = "［实况｜" + ChatPics.Line(odd, false) + "］";

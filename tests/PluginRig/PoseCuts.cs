@@ -63,7 +63,7 @@ internal static partial class Program
         await Shelf("平常"); bool usual = await Ui(() => Tiles().All(b => ((TextBlock)b.Child).Text != "骄傲") && Tiles().Any(b => ((TextBlock)b.Child).Text == "坐着聊"));
         await Shelf("原版改编"); var page = await Ui(() => Texts().ToList());
         await Ui(() => Sharp((FrameworkElement)PageBody, Path.Combine(shots, "原版改编.png")));
-        ok(page.Contains($"原版改编 {count}") && page.Count(t => t.StartsWith('「') && t.IndexOf('」') is > 0 and < 9) >= count && !page.Contains("现在哪儿都没用上"), $"动作库「原版改编」：{count} 个都在，写着用的哪一段、什么时候放", string.Join("｜", page));
+        ok(page.Contains($"原版改编 {count}") && page.Count(t => t.StartsWith('「') && t.IndexOf('」') is > 0 and < 9) >= count && !page.Contains("目前没有用到"), $"动作库「原版改编」：{count} 个都在，写着用的哪一段、什么时候放", string.Join("｜", page));
         ok(usual && stock && !page.Contains("挑出来的一段"), "…「平常」「VPet 自带」里不再列一遍，坐着聊两边都有", $"平常 {usual}，自带 {stock}");
         // 当前用途跟随整组开关；只改这一页，检查原来的格子能否立刻刷新。
         bool HasUse(string word) => Texts().Any(t => t.Contains(word));
@@ -82,8 +82,8 @@ internal static partial class Program
             var key = Inside(PageBody).OfType<DockPanel>().First(d => d.Children.OfType<Border>().Any(b => b.Child is TextBlock t && t.Text == tag)).Children.OfType<System.Windows.Controls.Primitives.ToggleButton>().First();
             key.IsChecked = key.IsChecked != true; key.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         }
-        await Ui(() => Flip("骄傲")); bool shut = await Soon(() => Texts().Count(t => t == "关着，不会放") == 1, 3);
-        await Ui(() => Flip("骄傲")); ok(shut && await Soon(() => !Texts().Contains("关着，不会放"), 3), "…关掉「骄傲」：写着关着，再打开就还原", string.Join("｜", await Ui(() => Texts().ToList())));
+        await Ui(() => Flip("骄傲")); bool shut = await Soon(() => Texts().Count(t => t == "已关闭，不会做") == 1, 3);
+        await Ui(() => Flip("骄傲")); ok(shut && await Soon(() => !Texts().Contains("已关闭，不会做"), 3), "…关掉「骄傲」：写着关着，再打开就还原", string.Join("｜", await Ui(() => Texts().ToList())));
         foreach (var (tag, graph, mood) in new[] { ("坐着聊", "sittalk", IGameSave.ModeType.Happy), ("鼓脸", "puff", IGameSave.ModeType.Nomal) })
         {
             await stand(); await Ui(() => Click(tag));

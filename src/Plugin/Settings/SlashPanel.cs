@@ -41,7 +41,7 @@ namespace LolisChat.Plugin
         private string _opened;               // 编辑器刚打开时的样子，用来看他改没改过；null = 打开时就算没存的（她刚写好的草稿）
         private readonly UnsavedWork.Item _unsaved;
         private SlashCommand _draft;          // 她写好了、还没放进编辑器的（手上那条没存，先问他）
-        private readonly Button _useDraft = SettingsTheme.LinkButton("放进编辑器");
+        private readonly Button _useDraft = SettingsTheme.LinkButton("填入编辑器");
 
         public FrameworkElement Root { get; }
 
@@ -70,7 +70,7 @@ namespace LolisChat.Plugin
             root.Children.Add(tools);
 
             var askRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-            try { Panuon.WPF.UI.TextBoxHelper.SetWatermark(_ask, "让她帮你写：比如「打 /下班 就安静到明早、关掉屏幕」"); } catch { }
+            try { Panuon.WPF.UI.TextBoxHelper.SetWatermark(_ask, "让她帮你写：比如「输入 /下班 就安静到明早、关闭屏幕」"); } catch { }
             _ask.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) AskDraft(); };
             _askBtn.Margin = new Thickness(8, 0, 0, 0);
             _askBtn.Click += (_, __) => AskDraft();
@@ -81,7 +81,7 @@ namespace LolisChat.Plugin
             if (_host.SlashWriting != null)
             {
                 _askBtn.Content = "取回草稿";
-                _askStatus.Text = "上次的请求还在，点一下取回，不会重复花钱。";
+                _askStatus.Text = "上次的请求还保留着，点击取回，不会重复产生费用。";
             }
             _askStatus.Margin = new Thickness(0, 3, 0, 0);
             root.Children.Add(_askStatus);
@@ -91,7 +91,7 @@ namespace LolisChat.Plugin
             root.Children.Add(_useDraft);
 
             root.Children.Add(_editor);
-            var raw = SettingsTheme.LinkButton("直接改 settings.json 的「slash」节");
+            var raw = SettingsTheme.LinkButton("直接编辑 settings.json 的「slash」节");
             raw.Margin = new Thickness(0, 10, 0, 0);
             raw.HorizontalAlignment = HorizontalAlignment.Left;
             raw.Click += (_, __) => SettingsBlocks.OpenDataFile("settings.json");
@@ -141,7 +141,7 @@ namespace LolisChat.Plugin
                 var desc = SettingsTheme.Small(c.Describe(), SettingsTheme.SubText);
                 desc.TextWrapping = TextWrapping.Wrap;
                 what.Children.Add(desc);
-                if (c.Risky) what.Children.Add(SettingsTheme.Small("会在你电脑上跑命令", SettingsTheme.PaleGold));
+                if (c.Risky) what.Children.Add(SettingsTheme.Small("会在你的电脑上执行命令", SettingsTheme.PaleGold));
                 var acts = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 4), VerticalAlignment = VerticalAlignment.Top };
                 var edit = SettingsTheme.LinkButton("改");
                 var cmd = c;
@@ -167,7 +167,7 @@ namespace LolisChat.Plugin
             var section = _host.Settings.Slash.Section;
             string why = null;
             if (!_host.Settings.Sure(Section) || section.Unread("commands") || section.Unread("removed"))
-                why = "指令表读不全，先检查 settings.json 的 slash 节";
+                why = "指令表读取不完整，请先检查 settings.json 的 slash 节";
             else
             {
                 cfg = Current();
@@ -183,13 +183,13 @@ namespace LolisChat.Plugin
 
         private void Delete(SlashCommand c)
         {
-            if (_unsaved.IsDirty && Same(c, _editingNames)) { _v.Toast("请先保存或取消正在改的指令", undo: false); return; }
+            if (_unsaved.IsDirty && Same(c, _editingNames)) { _v.Toast("请先保存或取消正在编辑的指令", undo: false); return; }
             if (BeforeWrite(c, out var cfg) != null) return;
             var list = cfg.Commands.Where(x => !Same(x, c.Names)).ToList();
             var removed = new List<string>(cfg.Removed);
             string id = SlashConfig.BuiltinIdOf(c);
             if (id != null && !removed.Contains(id)) removed.Add(id);
-            if (Write("删掉指令 " + c.Names[0], list, removed) != null) return;
+            if (Write("删除指令 " + c.Names[0], list, removed) != null) return;
             if (_editor.Visibility == Visibility.Visible && Same(c, _editingNames)) Close();   // 正改着的就是它：收掉，不然一点「保存」又回来了
         }
 
@@ -227,7 +227,7 @@ namespace LolisChat.Plugin
             _editor.Children.Clear();
             _editor.Visibility = Visibility.Visible;
             var box = new StackPanel();
-            box.Children.Add(SettingsTheme.Body(original == null ? "新建指令" : "改指令 " + original.Names.FirstOrDefault()));
+            box.Children.Add(SettingsTheme.Body(original == null ? "新建指令" : "编辑指令 " + original.Names.FirstOrDefault()));
 
             _names = SettingsTheme.Input(string.Join(" ", draft.Names ?? new List<string>()), 260);
             _note = SettingsTheme.Input(draft.Note ?? "", 260);
@@ -236,7 +236,7 @@ namespace LolisChat.Plugin
             {
                 Panuon.WPF.UI.TextBoxHelper.SetWatermark(_names, "/晚安 /gn（空格隔开，几个都行）");
                 Panuon.WPF.UI.TextBoxHelper.SetWatermark(_note, "两三个字，比如「晚安」");
-                Panuon.WPF.UI.TextBoxHelper.SetWatermark(_say, "可空；截图里 {path} 换成文件名");
+                Panuon.WPF.UI.TextBoxHelper.SetWatermark(_say, "可不填。截图里 {path} 会替换为文件名");
             }
             catch { }
             box.Children.Add(Field("名字", _names));
@@ -245,7 +245,7 @@ namespace LolisChat.Plugin
             _steps = new StackPanel { Margin = new Thickness(0, 2, 0, 0) };
             foreach (var s in draft.Plan()) _steps.Children.Add(StepRow(s));
             box.Children.Add(_steps);
-            var addStep = SettingsTheme.LinkButton("＋ 加一步");
+            var addStep = SettingsTheme.LinkButton("＋ 添加步骤");
             addStep.HorizontalAlignment = HorizontalAlignment.Left;
             addStep.Margin = new Thickness(0, 4, 0, 6);
             addStep.Click += (_, __) =>
@@ -255,7 +255,7 @@ namespace LolisChat.Plugin
                 Validate();
             };
             box.Children.Add(addStep);
-            box.Children.Add(Field("做完她说", _say));
+            box.Children.Add(Field("完成后她说", _say));
             _problems = SettingsTheme.Small("");
             _problems.TextWrapping = TextWrapping.Wrap;
             _problems.Margin = new Thickness(0, 6, 0, 0);
@@ -366,7 +366,7 @@ namespace LolisChat.Plugin
             var list = cfg.Commands.ToList();
             int i = _editingNames == null ? -1 : list.FindIndex(c => Same(c, _editingNames));
             if (i >= 0) list[i] = cmd; else list.Add(cmd);
-            string why = Write((i >= 0 ? "改指令 " : "新建指令 ") + cmd.Names[0], list);
+            string why = Write((i >= 0 ? "编辑指令 " : "新建指令 ") + cmd.Names[0], list);
             if (why == null) Close();   // 没写进去就开着，他排好的步骤不丢
             return why;
         }
@@ -377,18 +377,18 @@ namespace LolisChat.Plugin
         {
             if (!_askBtn.IsEnabled) return;   // 她正在写：连按回车不多问几次
             string want = _ask.Text.Trim();
-            if (_host.SlashWriting == null && want.Length == 0) { _askStatus.Text = "先写想要什么指令"; return; }
+            if (_host.SlashWriting == null && want.Length == 0) { _askStatus.Text = "请先输入想要的指令"; return; }
             var muse = _host.Kernel?.Muse;
-            if (muse == null) { _askStatus.Text = "内核没启动，没法问她"; return; }
+            if (muse == null) { _askStatus.Text = "内核未启动，无法请她写"; return; }
             _askBtn.IsEnabled = false;
             _askStatus.Foreground = SettingsTheme.Faint;
-            _askStatus.Text = "她在写……";
+            _askStatus.Text = "正在生成……";
             try
             {
                 var writing = _host.SlashWriting ??= muse.AskAsync(MuseRequest.Errand(SlashDraft.Purpose, SlashDraft.System(Current().Taken(SlashModule.Off(_host)), SlashModule.Off(_host)), want, 500, byUser: true));
                 var r = await writing;
                 if (!_v.Unsaved.Has(_unsaved) || _host.SlashWriting != writing) return;
-                if (!r.Ok) { FinishWriting(); _askStatus.Text = "没写成：" + (r.Error ?? "模型没回"); return; }
+                if (!r.Ok) { FinishWriting(); _askStatus.Text = "没有写成：" + (r.Error ?? "模型没有回复"); return; }
                 var draft = SlashDraft.Parse(r.Text, out string error);
                 if (draft == null) { FinishWriting(); _askStatus.Text = error; return; }
                 Log.Write("斜杠指令：她帮写了一条草稿");
@@ -396,7 +396,7 @@ namespace LolisChat.Plugin
             }
             catch (Exception ex)
             {
-                if (_v.Unsaved.Has(_unsaved)) { FinishWriting(); _askStatus.Text = "没写成：" + ex.Message; }
+                if (_v.Unsaved.Has(_unsaved)) { FinishWriting(); _askStatus.Text = "没有写成：" + ex.Message; }
             }
             finally { _askBtn.IsEnabled = true; }
         }
@@ -407,13 +407,13 @@ namespace LolisChat.Plugin
             _askBtn.Content = "写一条";
         }
 
-        /// <summary>把她写的放进编辑器；手上那条还没存的先问，他选了留着也不丢，「放进编辑器」随时能再点。</summary>
+        /// <summary>把她写的放进编辑器；手上那条还没存的先问，他选了留着也不丢，「填入编辑器」随时能再点。</summary>
         private void Offer(SlashCommand draft)
         {
             _draft = draft;
             _useDraft.Visibility = Visibility.Visible;
             _askStatus.Foreground = SettingsTheme.Faint;
-            _askStatus.Text = $"她写好了 {string.Join(" ", draft.Names)}。手上这条还没存，在最上面选一下；先留着也行";
+            _askStatus.Text = $"已经写好 {string.Join(" ", draft.Names)}。正在编辑的这条还没有保存，请在最上面选择。也可以先留着";
             _v.Unsaved.Leave(() =>
             {
                 FinishWriting();
@@ -421,7 +421,7 @@ namespace LolisChat.Plugin
                 _useDraft.Visibility = Visibility.Collapsed;
                 Open(draft, null);
                 _opened = null;   // 花钱写的，没存就走也要问
-                _askStatus.Text = "她写好了，在下面：看一眼、改一改再存（不存不会生效）" + (draft.Risky ? "。里面有跑命令的步骤，看清楚再存" : "");
+                _askStatus.Text = "已经写好，在下方。请查看、修改后再保存（不保存不会生效）" + (draft.Risky ? "。里面有执行命令的步骤，请确认清楚再保存" : "");
                 _askStatus.Foreground = draft.Risky ? SettingsTheme.PaleGold : SettingsTheme.Faint;
             }, only: _unsaved);
         }

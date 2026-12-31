@@ -28,7 +28,7 @@
 | 改了装扮（攒贴纸解锁的皮肤、气泡、特效）、气泡样子以后 | Git Bash 里 `bash tests/PluginRig/looks.sh`：报一次、换上真的变色又原样还回去、重启（约一分钟）；前面加 `LOLIS_RIG_SHOTS=文件夹`，顺手把几种气泡和卡片存成 PNG |
 | 改了成长（做熟了的事）、熟练度以后 | Git Bash 里 `bash tests/PluginRig/growth.sh`：编一份事件簿，看数得对不对、他说到时给没给她那一句、关掉以后还有没有、重启说不说第二遍；前面加 `LOLIS_RIG_SHOTS=文件夹`，顺手把样例画面存成 PNG |
 | 往 dll 里嵌了文件、加了 P/Invoke、换了带的 dll 以后 | `.\tools\ModCheck.ps1`：拿装着的 VPet 自己的代码插件检测照一遍，会拦的说出原因（三秒，不启动 VPet）。它拦下的 mod 整个不加载；比如嵌进去的 `.svg` 它不认得，就算没查完。`deploy.ps1`、`pack.ps1` 也会先查 |
-| 改了星糖、小铺、节日专属、内容包以后 | Git Bash 里 `bash tests/PluginRig/shop.sh`：开张、得、换、试一试、关了再开、把钟拨到圣诞、存档退回和没了、`examples/HelloPack` 和写坏的包（约一分钟）；前面加 `LOLIS_RIG_SHOTS=文件夹`，顺手把几页存成 PNG；改了皮肤、卡片的样子，加上它跑 `shop.sh 出图 各页`，每一款皮肤、每种角落卡片、设置每一页都出图 |
+| 改了星糖、小铺、节日专属、内容包以后 | Git Bash 里 `bash tests/PluginRig/shop.sh`：开张、得、换、试用、关了再开、把钟拨到圣诞、存档退回和没了、`examples/HelloPack` 和写坏的包（约一分钟）；前面加 `LOLIS_RIG_SHOTS=文件夹`，顺手把几页存成 PNG；改了皮肤、卡片的样子，加上它跑 `shop.sh 出图 各页`，每一款皮肤、每种角落卡片、设置每一页都出图 |
 | 改了日程、自己找事做的套餐以后 | Git Bash 里 `bash tests/PluginRig/schedule.sh`：没套餐先来问、排好的到点去做、提醒照原话说、在日历里真的点一遍（约一分半） |
 | 改了她多久动一次、动作怎么挑、作息以后，想看一整天 | Git Bash 里 `PACK=动作包文件夹 bash tests/PluginRig/days.sh 剧本……`：全套动画和真主控件，钟和计时器一起快几十倍，主人照剧本来、说话、摸她；过完给一张表：做了多少动作、哪来的、哪几个小时最密、心气怎么走（40 倍时一天约二十五分钟，几个剧本一起跑；剧本怎么写见文件开头） |
 | 要她的动图、宣传片素材 | Git Bash 里 `PACK=动作包文件夹 bash tests/PluginRig/film.sh 剧本.tsv 文件夹`：照剧本演一遍，把她和气泡存成透明底的一帧帧图；屏幕上不出窗口 |
@@ -88,11 +88,11 @@ GitHub 上每次推送、每个 PR 都会自动跑测试，中文、英文、德
 在配置类上加属性和 `[Setting]`：
 
 ```csharp
-[Setting("两次随口一句至少隔", Unit = "分钟", Level = SettingLevel.Tune, Min = 15, Max = 1440)]
+[Setting("两次随口一句的最短间隔", Unit = "分钟", Level = SettingLevel.Tune, Min = 15, Max = 1440)]
 public double QuickMinGapMinutes { get; set; } = 180;
 ```
 
-默认值就是属性的初始值。设置页上的那一行、搜索、「改过」的小圆点、单项和整卡「恢复默认」、撤销都会自动有，不用碰界面代码。
+默认值就是属性的初始值。设置页上的那一行、搜索、「已修改」的小圆点、单项和整卡「恢复默认」、撤销都会自动有，不用碰界面代码。
 
 整个配置类是 settings.json 里的一节（类上写 `[SettingsSection("key", "页", "卡")]`）。新的配置类在 `LolisSettings` 里加一行 `new Setting<你的配置类>(store, store.Section<你的配置类>(), null)`（只有迁移 1.x 旧文件才用 `Open<T>("旧文件名.json", ...)`），
 模块里读 `host.Settings.你的.Value`（别直接改它的属性）；要改用 `Update(x => ...)`，没写设置说明的键（比如列表里放对象）用 `Patch("路径", 值)`。
@@ -105,7 +105,7 @@ public double QuickMinGapMinutes { get; set; } = 180;
   要放到别的页、或者指定在页里的顺序，在类上写 `[SettingCard("卡名", Page = "连接与花费", Order = 2.5, Summary = "…")]`。
 - **层**：`Level` 主项一直看得见；`Tune` 收在卡片的「细调」里；`Lab` 只在实验室打开时出现（在「概览」标题上连点五下）。默认看得见的项尽量少。
 - **先后**：同一张卡里按写的先后排，`Order` 大的往后；负数的摆在档位上面（「对话模式」）。选项各要一句说明时写 `Notes = "…|…"`，跟着选的那个变；选项少、字短的摆成一排。
-- **用不上**：这张卡要看别的一项选了什么才有用，在类上写 `[SettingCard("找你说话", When = "talk=Both", Otherwise = "「被动应答」时用不上")]`，不满足时变灰并写上原因。
+- **不生效**：这张卡要看别的一项选了什么才有用，在类上写 `[SettingCard("主动搭话", When = "talk=Both", Otherwise = "「被动应答」时不生效")]`，不满足时变灰并写上原因。
 - **跟着停**：别处的情形会让它停着（选了「被动应答」、没接模型、桌面上是别的聊天 mod），在 `src/Plugin/Settings/Limits.cs` 的表里加一行：哪一项、停多少、一句为什么。菜单「快捷设置」、设置页、新手引导都照它标，不用各改各的。她自己起头的功能、要模型才能做的开关都该有。
 - **总开关**：`Switch = true` 的那项放在卡片标题右边，关着时卡里别的项变淡。一张卡最多一个（测试守着）。
 - **花钱**：`Costs = true` 旁边标 ¥。**写法**：`Format = SettingFormat.Time` 的要写成 23:00，写错了设置页不存。
@@ -225,13 +225,13 @@ console.Register("开活", "开活 <活名> [不加倍]：马上开一件活", a
 
 放在 `addons/<名字>/`，各是一个 VPet 插件工程，不引用 LolisChat。要在 VPet 的 mod 设置里打开 LolisChat 的某一页，照 `addons/LolisActions`：
 LolisChat 这边在 `SettingsDoor` 里往 VPet 的 `DynamicResources` 放一个 `Action`，那边按名字取出来叫。`PluginName` 要和 `info.lps` 里的 mod 名一样，VPet 才会给它「设置」按钮。
-在 `Partners.cs` 里登记时写上 `Ours = true`，概览里就排在「LolisChat 的子 mod」下面。
+在 `Partners.cs` 里登记时写上 `Ours = true`，概览里就排在「LolisChat 的子模组」下面。
 
 ### 适配一个别家 mod
 
 1. 在 `src/Kernel/World/Partners.cs` 的清单里登记一行：键（`PartnerKeys` 里加一个常量）、创意工坊上的名字、认法
    （不带代码的 mod 写编号或 info.lps 里的名字；带代码的写插件程序集名，只开着没给代码权限的不算）、装了多什么、没装时怎样。
-   设置「概览 · 搭配的 mod」、调试命令「搭配」、诊断报告都从这张表读，不用另外改。
+   设置「概览 · 搭配的模组」、调试命令「搭配」、诊断报告都从这张表读，不用另外改。
 2. 功能里用 `kernel.Partners.Has(PartnerKeys.X)` 判断：在就做，不在就当这块不存在（不报错、不提示、不留空壳）。
    纯逻辑要用到的，让模块把「在不在」当参数传进去，领域里不碰 VPet。
 3. 要读别家 mod 的数据，写一个只读的桥：全部反射、读不到返回 null，绝不改它的东西；反射的入口加进兼容检查（`CompatCheck`）。

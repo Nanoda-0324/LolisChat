@@ -46,7 +46,7 @@ namespace LolisChat.Plugin
                 if (!copy.EnsureBuiltins()) return _last = c;
                 full = copy;
                 // 他手改写错了，读不懂的那段还在文件里：先用内置的，别写回去盖掉他那几条
-                if (setting.Section.Unread("commands") || setting.Section.Unread("removed")) throw new FormatException("settings.json 的 slash 节里 commands 或 removed 写错了，改好就回来");
+                if (setting.Section.Unread("commands") || setting.Section.Unread("removed")) throw new FormatException("settings.json 的 slash 节里 commands 或 removed 写错了，改正后就能恢复");
                 setting.Patch("commands", copy.Commands);
                 Log.Write("斜杠指令：补上了新的内置指令");
                 return _last = setting.Value;
@@ -97,7 +97,7 @@ namespace LolisChat.Plugin
             catch (Exception ex)
             {
                 Log.Write("斜杠指令失败：" + ex.GetType().Name);
-                _host.Say("（指令没做成：" + ex.Message + "）");
+                _host.Say("（指令没能完成：" + ex.Message + "）");
             }
         }
 
@@ -133,12 +133,12 @@ namespace LolisChat.Plugin
                     ui.Invoke(() => _host.Weather?.ShowCard());
                     return true;
                 case SlashActions.Focus:
-                    if (_host.Focus == null) { _host.Say("（专心计时没启动）"); return false; }
+                    if (_host.Focus == null) { _host.Say("（专心计时未启动）"); return false; }
                     _host.Focus.Run(ctx.Rest.Length > 0 ? ctx.Rest : arg);
                     return true;
                 case SlashActions.Play:
-                    if (Off(SlashActions.Play) || _host.Play == null) { _host.Say("（「小游戏」没打开，在设置的「我们之间」里）"); return false; }
-                    if (Games.Named(arg) is not Game game) { _host.Say("（没有「" + Txt.Brief(arg, 20) + "」这种玩法，有：" + string.Join("、", System.Linq.Enumerable.Select(Games.All, g => g.Name)) + "）"); return false; }
+                    if (Off(SlashActions.Play) || _host.Play == null) { _host.Say("（「小游戏」没有开启，请在设置的「我们之间」里开启）"); return false; }
+                    if (Games.Named(arg) is not Game game) { _host.Say("（没有「" + Txt.Brief(arg, 20) + "」这种玩法，可以选：" + string.Join("、", System.Linq.Enumerable.Select(Games.All, g => g.Name)) + "）"); return false; }
                     _host.Play.Open(game);
                     return true;
                 case SlashActions.Screenshot:
@@ -176,7 +176,7 @@ namespace LolisChat.Plugin
                     Process.Start(new ProcessStartInfo(Environment.ExpandEnvironmentVariables(arg.Trim('"'))) { UseShellExecute = true })?.Dispose();
                     return true;
                 case SlashActions.Run:
-                    if (arg.Length == 0) { _host.Say("（这条指令没写要跑什么）"); return false; }
+                    if (arg.Length == 0) { _host.Say("（这条指令没有写要运行什么）"); return false; }
                     // 他自己写的指令：碰到危险的先弹窗问（60 秒没人点算不跑），和工作台那件活允许没允许无关
                     if (_host.Settings.Confirm.Value.Match(arg, CommandShell.Cmd) is string hit
                         && await WorkConsentWindow.AskAsync(ui, new WorkAct { Kind = WorkActKind.Command, Target = _host.WorkDir(), Detail = arg, Purpose = "你的斜杠指令" }, new WorkQuestion("危险：" + hit.Trim(), false), null, CancellationToken.None).ConfigureAwait(false) == WorkAnswer.No)
@@ -193,7 +193,7 @@ namespace LolisChat.Plugin
                     await Task.Delay(TimeSpan.FromSeconds(SlashActions.ParseWait(arg) ?? 1)).ConfigureAwait(false);
                     return true;
                 default:
-                    _host.Say("（不认识的指令动作：" + s.Action + "）");
+                    _host.Say("（没有这个指令动作：" + s.Action + "）");
                     return false;
             }
         }
@@ -201,7 +201,7 @@ namespace LolisChat.Plugin
         /// <summary>打开工作台项目：说一句现成的话，不过模型。</summary>
         private bool OpenProject(string name)
         {
-            if (Off(SlashActions.Project)) { _host.Say("（「陪写代码」没打开，在设置的「能力与安全」里）"); return false; }
+            if (Off(SlashActions.Project)) { _host.Say("（「陪写代码」没有开启，请在设置的「能力与安全」里开启）"); return false; }
             var projects = _host.Projects;
             var (hit, say) = ProjectOpening.Find(projects?.Items ?? new System.Collections.Generic.List<WorkProject>(), name, projects?.Current);
             if (hit == null) { _host.Say("（" + say + "）"); return name.Length == 0; }
@@ -221,7 +221,7 @@ namespace LolisChat.Plugin
             await Task.Delay(250).ConfigureAwait(false);   // 等菜单、输入框收起来，免得截进去
             string path = await _host.MW.Dispatcher.InvokeAsync(() =>
             {
-                if (scope == SlashActions.ShotScope.Region) return RegionPicker.Pick(dir, "截图_", "拖个框截一块　Esc 取消");
+                if (scope == SlashActions.ShotScope.Region) return RegionPicker.Pick(dir, "截图_", "拖动鼠标，框选要截的区域　按 Esc 取消");
                 using var bmp = scope == SlashActions.ShotScope.All ? Screenshot.Grab() : Screenshot.GrabScreen();
                 return Screenshot.Save(bmp, dir, "截图_");
             }).Task.ConfigureAwait(false);
@@ -277,11 +277,11 @@ namespace LolisChat.Plugin
                         panel.Children.Add(new Border
                         {
                             BorderBrush = SettingsTheme.CardBorder, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Margin = new Thickness(0, 2, 0, 6),
-                            Child = new Image { Source = LoadImage(path, 560), MaxHeight = 170, Stretch = Stretch.Uniform, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = "点一下打开" },
+                            Child = new Image { Source = LoadImage(path, 560), MaxHeight = 170, Stretch = Stretch.Uniform, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = "点击打开" },
                         });
                         ((Image)((Border)panel.Children[0]).Child).MouseLeftButtonUp += (_, __) => Do(() => Open(path));
                     }
-                    catch (Exception ex) { panel.Children.Add(PaperCard.Small("（缩略图读不出来：" + ex.Message + "）")); }
+                    catch (Exception ex) { panel.Children.Add(PaperCard.Small("（无法读取缩略图：" + ex.Message + "）")); }
                     panel.Children.Add(PaperCard.Small(Path.GetFileName(path)));
                     var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
                     void Btn(string text, Action a, bool primary = false)

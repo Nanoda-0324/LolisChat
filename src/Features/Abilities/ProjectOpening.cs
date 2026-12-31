@@ -35,16 +35,16 @@ namespace LolisChat.Features.Abilities
         public static (WorkProject? hit, string? say) Find(IReadOnlyList<WorkProject> items, string? name, string? current)
         {
             string want = (name ?? "").Trim();
-            if (want.Length == 0) return (null, "项目有：" + List(items, current) + "。在「/项目」后面写名字就打开");
+            if (want.Length == 0) return (null, "项目有：" + List(items, current) + "。在「/项目」后面写上名字就能打开");
             var exact = items.FirstOrDefault(p => string.Equals(p.Name.Trim(), want, StringComparison.OrdinalIgnoreCase));
             if (exact != null) return (exact, null);
             var near = items.Where(p => p.Name.Contains(want, StringComparison.OrdinalIgnoreCase)).ToList();
             if (near.Count == 1) return (near[0], null);
-            return (null, near.Count > 1 ? $"带「{want}」的项目有 {near.Count} 个：{List(near, current)}。把名字写全" : $"没有叫「{want}」的项目。现在有：{List(items, current)}");
+            return (null, near.Count > 1 ? $"名字里有「{want}」的项目有 {near.Count} 个：{List(near, current)}。请把名字写全" : $"没有叫「{want}」的项目。现在有：{List(items, current)}");
         }
 
         private static string List(IReadOnlyList<WorkProject> items, string? current) =>
-            string.Join("、", items.Take(12).Select(p => p.Name + (p.Name == current ? "（现在的）" : ""))) + (items.Count > 12 ? $" 等 {items.Count} 个" : "");
+            string.Join("、", items.Take(12).Select(p => p.Name + (p.Name == current ? "（当前）" : ""))) + (items.Count > 12 ? $" 等 {items.Count} 个" : "");
 
         /// <summary>这个项目的文件夹；没设是空的。</summary>
         public static string Folder(WorkProject? p) => (p?.Dir ?? "").Trim();
@@ -52,8 +52,8 @@ namespace LolisChat.Features.Abilities
         public static ProjectOpened Run(WorkProject p, string current, IProjectHands hands)
         {
             var (name, dir) = (p.Name, Folder(p));   // 先记下来：项目是活的，他中途改了名字、换了文件夹，这里还是开始时的那一份，对得上才切
-            if (dir.Length == 0) return new ProjectOpened(false, $"项目「{name}」没有设文件夹，没什么可打开的");
-            if (!hands.FolderExists(dir)) return new ProjectOpened(false, $"项目「{name}」的文件夹找不到了，在工作台左边右键它可以换文件夹");
+            if (dir.Length == 0) return new ProjectOpened(false, $"项目「{name}」没有设置文件夹，无法打开");
+            if (!hands.FolderExists(dir)) return new ProjectOpened(false, $"找不到项目「{name}」的文件夹，可以在工作台左边右键这个项目来更换");
             if (name != current && hands.Switch(name, dir) is string why) return new ProjectOpened(false, $"没有切到「{name}」：{why}");
             var o = hands.Open(dir);
             string at = $"工作台在「{name}」了";
@@ -70,9 +70,9 @@ namespace LolisChat.Features.Abilities
         {
             string mine = Environment.ExpandEnvironmentVariables((setting ?? "").Trim().Trim('"').Trim());
             if (mine.Length == 0)
-                return known.FirstOrDefault(exists) is string code ? (code, null) : (null, "没找到 VS Code，可以在设置的「陪写代码」里填编辑器的路径");
-            if (!Path.IsPathFullyQualified(mine) || !mine.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return (null, "设置里填的编辑器要写 .exe 的完整路径");
-            return exists(mine) ? (mine, null) : (null, "设置里填的编辑器不在那个位置");
+                return known.FirstOrDefault(exists) is string code ? (code, null) : (null, "没有找到 VS Code，可以在设置的「陪写代码」里填写编辑器的路径");
+            if (!Path.IsPathFullyQualified(mine) || !mine.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return (null, "设置里的编辑器，要填 .exe 文件的完整路径");
+            return exists(mine) ? (mine, null) : (null, "设置里填的编辑器路径不存在");
         }
     }
 }

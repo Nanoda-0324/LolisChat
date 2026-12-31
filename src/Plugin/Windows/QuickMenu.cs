@@ -31,7 +31,7 @@ namespace LolisChat.Plugin
         private static readonly Toggle[][] Toggles =
         {
             new[] { new Toggle("被动应答", "companion", "talk", (TalkStyle.Asked, TalkStyle.Both)), new Toggle("主动搭话", "companion", "enabled"), new Toggle("气泡补看", "expression", "enabled"), new Toggle("小委托", "quests", "enabled") },
-            new[] { new Toggle("自己找活", "selfcare", "enabled"), new Toggle(QuietSwitch.Name, QuietSwitch.Section, null), new Toggle("夜间睡眠", "night", "enabled"), new Toggle("低落动作", "companion", "morale.lowActions") },
+            new[] { new Toggle("自己找事", "selfcare", "enabled"), new Toggle(QuietSwitch.Name, QuietSwitch.Section, null), new Toggle("夜间睡眠", "night", "enabled"), new Toggle("低落动作", "companion", "morale.lowActions") },
             new[] { new Toggle("小助手", "errand", "enabled"), new Toggle("陪写代码", "codemate", "enabled") },
         };
 
@@ -172,7 +172,7 @@ namespace LolisChat.Plugin
                     var today = host.UsageBook().Summarize("today", host.Now);
                     // 菜单栏太窄，只显示金额；次数和说明放提示里
                     usage.Header = "¥" + (today.Total.CostUsd * today.CnyRate).ToString("F4", Num.Culture);
-                    usage.ToolTip = $"今天 {today.Total.Requests} 次请求，点开看明细";
+                    usage.ToolTip = $"今天 {today.Total.Requests} 次请求，点击查看明细";
                 }
                 catch { usage.Header = "用量"; }
             };
@@ -255,8 +255,8 @@ namespace LolisChat.Plugin
                     catch (Exception ex) { failed = ex.Message; Log.Write($"菜单栏：聊天窗口没换成「{label}」：{ex.Message}"); }
                     changed();
                     if (failed == null) return;
-                    root.Header = title + " · 没换成";
-                    root.ToolTip = "去 VPet 的设置「聊天设置」里换";
+                    root.Header = title + " · 切换失败";
+                    root.ToolTip = "请到 VPet 设置的「聊天设置」里切换";
                     if (root.Parent is MenuItem column) Fit(column);
                 };
                 root.Items.Add(item);

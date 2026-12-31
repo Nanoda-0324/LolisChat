@@ -35,7 +35,7 @@ namespace LolisChat.Plugin
             {
                 lock (_sync) _lastWorkTurn = t.At;
                 string task; lock (_sync) task = _lastTask;
-                string cut = t.Failed ? "出了错，没做完" : t.End switch { TurnEnd.Stopped => "做到一半他叫停了", TurnEnd.OutOfSteps => "步数用完了，还没做完", _ => null };
+                string cut = t.Failed ? "出了错，没做完" : t.End switch { TurnEnd.Stopped => "做到一半他叫停了", TurnEnd.OutOfSteps => "步数用完了，还没做完", TurnEnd.Unfinished => "回答到了输出上限，没写完", _ => null };
                 string result = cut == null ? RecentOpenings.Opening(t.Reply) ?? "" : "";
                 lock (_sync) _pending = cut != null ? $"工作台那件「{Txt.Brief(task, 30)}」{cut}"
                     : $"刚在工作台干完：「{Txt.Brief(task, 30)}」" + (result.Length > 0 ? "——" + Txt.Brief(result, 40) : "");
@@ -83,7 +83,7 @@ namespace LolisChat.Plugin
             var host = _host();
             bool filled = host.MW.Dispatcher.Invoke(() => WorkbenchView.Open(host, task));
             Log.Write("工作台：她从聊天打开了工作台（" + Txt.Brief(task, 40) + (filled ? "）" : "），输入框里有草稿，等他选"));
-            if (!filled) return Task.FromResult("工作台打开了，可输入框里有他没发的草稿，没有动它。你带的任务写在草稿上面，等他点「换成这件」。");
+            if (!filled) return Task.FromResult("工作台打开了，可输入框里有他没发的草稿，没有动它。你带的任务写在草稿上面，等他点「换成新任务」。");
             return Task.FromResult("工作台已经打开，任务填在输入框里了，等他按发送。");
         }
     }

@@ -32,7 +32,7 @@ namespace LolisChat.Plugin
         private static readonly Brush Fill = Frozen(0xE9, 0x8C, 0xAC), Track = Frozen(0xF8, 0xE3, 0xEA);
         private static Brush Frozen(byte r, byte g, byte b) { var x = new SolidColorBrush(Color.FromRgb(r, g, b)); x.Freeze(); return x; }
 
-        private const string About = "LolisChat 的心气：你理她、夸她、摸她、喂她会涨，晾着她、凶她会掉";
+        private const string About = "LolisChat 的心气：你理她、夸她、摸她、喂她会上升，冷落她、凶她会下降";
 
         public MoraleBar(LolisChatPlugin host) { _host = host; }
 

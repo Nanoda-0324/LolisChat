@@ -12,7 +12,7 @@ namespace LolisChat.Features.Life
     [SettingsSection("timetable", "她的生活", "日程", Summary = "在主面板的「日历」里排。", Order = 5)]
     public sealed class TimetableConfig
     {
-        [Setting("照日程来", Level = SettingLevel.Tune, Hint = "没套餐的工作、学习，到点会来问你")]
+        [Setting("按日程行动", Level = SettingLevel.Tune, Hint = "未签套餐的工作、学习，到时间会来问你", Keywords = "照日程来")]
         public bool Enabled { get; set; } = true;
 
         [Setting("最多等多久", Unit = "分钟", Min = 5, Max = 180, Level = SettingLevel.Tune, Hint = "过了就算错过")]
@@ -197,7 +197,7 @@ namespace LolisChat.Features.Life
         public static bool Ended(TimetableState state, string name, bool finished)
         {
             var mine = state.Marks.Where(x => x.State == RowState.Doing && x.Key.EndsWith(" " + name, StringComparison.Ordinal)).ToList();
-            foreach (var m in mine) (m.State, m.Why) = finished ? (RowState.Done, null) : (RowState.Missed, "做到一半停了");
+            foreach (var m in mine) (m.State, m.Why) = finished ? (RowState.Done, null) : (RowState.Missed, "中途停止了");
             return mine.Count > 0;
         }
 
@@ -205,7 +205,7 @@ namespace LolisChat.Features.Life
         public static bool Restarted(TimetableState state, string? doing)
         {
             var left = state.Marks.Where(m => m.State == RowState.Doing && (doing == null || !m.Key.EndsWith(" " + doing, StringComparison.Ordinal))).ToList();
-            foreach (var m in left) (m.State, m.Why) = (RowState.Missed, "VPet 关了，没做完");
+            foreach (var m in left) (m.State, m.Why) = (RowState.Missed, "VPet 关闭了，没有做完");
             return left.Count > 0;
         }
 
@@ -217,11 +217,11 @@ namespace LolisChat.Features.Life
 
         public static string StateText(Slot s, DateTime now) => s.State switch
         {
-            RowState.Doing => "在做",
-            RowState.Done => s.Item.IsSay ? "提醒过了" : "做完了",
+            RowState.Doing => "进行中",
+            RowState.Done => s.Item.IsSay ? "已提醒" : "已完成",
             RowState.Missed => "错过了" + (string.IsNullOrEmpty(s.Why) ? "" : "：" + s.Why),
-            RowState.Past => "排上时已经过点了",
-            _ => s.At > now ? "还没到" : s.Item.IsSay ? "到点了" : "到点了，等她腾出空",
+            RowState.Past => "安排时已经过了时间",
+            _ => s.At > now ? "还没到时间" : s.Item.IsSay ? "已到时间" : "已到时间，等她空下来再开始",
         };
 
         /// <summary>实况里的一句：「今天给你排好的：15:00 随手画画（做完了）、20:00 翻资料；今天到点你要提醒他的：12:30「该吃饭啦」」。今天一条都没有返回 null。</summary>

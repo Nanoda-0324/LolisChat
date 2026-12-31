@@ -8,10 +8,10 @@ namespace LolisChat.Core
 {
     /// <summary>网络代理（设置「连接与花费 · 网络代理」）。</summary>
     [SettingsSection("network", "连接与花费", "网络代理", Order = 4,
-        Summary = "连不上国外服务时用，默认跟着 Windows 走。")]
+        Summary = "无法连接国外服务时使用，默认跟随 Windows 的设置。")]
     public sealed class NetworkConfig
     {
-        [Setting("代理", Options = "system=跟系统设置走|none=不走代理|custom=用下面填的地址", Level = SettingLevel.Tune)]
+        [Setting("代理", Options = "system=跟随系统设置|none=不使用代理|custom=使用下方填写的地址", Level = SettingLevel.Tune)]
         public string Mode { get; set; } = "system";
 
         [Setting("代理地址", Hint = "比如 http://127.0.0.1:7890", Level = SettingLevel.Tune)]

@@ -51,7 +51,7 @@ internal static partial class Program
         Check(novMsgs.Count == 2 && decMsgs.Count == 2 && hs.Messages.Count == 2, "被砍的 4 条按月进归档，留下的不进");
         Check(novMsgs[1].Reasoning == null && novMsgs[0].At == nov, "不存思考，保留时间");
         string txt = File.ReadAllText(Path.Combine(dir, "chat_2026-11.txt"));
-        Check(txt.Contains("11-30 22:05 主人：晚安") && txt.Contains("萝莉斯：晚安喵") && !txt.Contains("实况"), "可读版去掉实况行，标出谁说的");
+        Check(txt.Contains("11-30 22:05 你：晚安") && txt.Contains("萝莉斯：晚安喵") && !txt.Contains("实况"), "可读版去掉实况行，标出谁说的");
         Check(!File.ReadAllText(Path.Combine(dir, "chat_2026-12.txt")).Contains("自理"), "系统发起的轮不进可读版");
         arc.Append(new[] { new Msg { Role = "user", Content = "再来一条", At = nov } });
         Check(arc.ReadMonth("2026-11").Count == 3, "只追加，不覆盖");

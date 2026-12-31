@@ -110,7 +110,7 @@ namespace LolisChat.Kernel.Journal
                 foreach (var month in entries.Where(e => e != null && e.Kind.Length > 0).GroupBy(e => new DateTime(e.At.Year, e.At.Month, 1)))
                 {
                     string path = FileFor(month.Key);
-                    var had = !File.Exists(path) ? new List<JournalEntry>() : ReadFile(path) ?? throw new IOException($"{Path.GetFileName(path)} 这会儿读不到，认不出哪些已经有了，先不导入");
+                    var had = !File.Exists(path) ? new List<JournalEntry>() : ReadFile(path) ?? throw new IOException($"{Path.GetFileName(path)} 暂时无法读取，不能确认哪些记录已经有了，先不导入");
                     var seen = new HashSet<string>(had.Select(Key));
                     var sb = new StringBuilder();
                     foreach (var e in month.OrderBy(e => e.At))

@@ -39,7 +39,7 @@ namespace LolisChat.Plugin
                 }
                 panel.Children.Add(head);
             }
-            panel.Children.Add(Buttons(("编辑 mcp.json", () => OpenFile(Data("mcp.json"))), ("重新连接", () => { h.Mcp?.Reconnect(); v.Toast("正在重新连接，几秒后切到别的页再回来看", undo: false); })));
+            panel.Children.Add(Buttons(("编辑 mcp.json", () => OpenFile(Data("mcp.json"))), ("重新连接", () => { h.Mcp?.Reconnect(); v.Toast("正在重新连接，请几秒后切换到其他页面再回来查看", undo: false); })));
             return panel;
         }
 
@@ -49,17 +49,17 @@ namespace LolisChat.Plugin
             var h = v.Host;
             var panel = new StackPanel();
             foreach (string line in h.Settings.Errand.Value.Favorites)
-                if (OpenCatalog.ParseFavorite(line).why is string why) panel.Children.Add(Note($"收藏里这一行没用上：{Txt.Brief(line, 40)}（{why}）", SettingsTheme.Bad));
+                if (OpenCatalog.ParseFavorite(line).why is string why) panel.Children.Add(Note($"收藏中这一行未生效：{Txt.Brief(line, 40)}（{why}）", SettingsTheme.Bad));
             if (h.Errand == null) { panel.Children.Add(Note("（小助手没启动）")); return panel; }
             var left = h.Errand.Reminders;
-            panel.Children.Add(Note(left.Count == 0 ? "现在没有提醒。" : $"还没到点的提醒 {left.Count} 个："));
+            panel.Children.Add(Note(left.Count == 0 ? "现在没有提醒。" : $"还没到时间的提醒 {left.Count} 个："));
             foreach (var r in left)
             {
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
                 row.Children.Add(SettingsTheme.Body(ReminderBook.Describe(r, h.Now)));
                 var cancel = SettingsTheme.LinkButton("取消", SettingsTheme.Faint);
                 cancel.Margin = new Thickness(12, 0, 0, 0);
-                cancel.Click += (_, __) => { if (h.Errand.Cancel(r.Id)) { panel.Children.Remove(row); v.Toast("取消了这个提醒", undo: false); } else v.Toast("没取消成：它可能刚好到点了，也可能没存上，过一会儿再看", undo: false); };
+                cancel.Click += (_, __) => { if (h.Errand.Cancel(r.Id)) { panel.Children.Remove(row); v.Toast("取消了这个提醒", undo: false); } else v.Toast("没有取消成功：可能刚好到时间，也可能未能保存，请稍后再看", undo: false); };
                 row.Children.Add(cancel);
                 panel.Children.Add(row);
             }
@@ -72,7 +72,7 @@ namespace LolisChat.Plugin
             string ep = h.Config?.ChatEndpoint ?? "";
             bool on = h.Privacy?.ActiveFor(ep) == true;
             bool trusted = PrivacyGuard.IsTrusted(h.Settings.Privacy.Value, ep);
-            return Note($"现在的对话接口：{PrivacyGuard.HostOf(ep)}（{(trusted ? "在信任名单里" : "不在信任名单里，算中转站")}）→ {(on ? "发出去前会脱敏" : "不脱敏")}", on ? SettingsTheme.Darken(SettingsTheme.GrayGreen, 0.8) : SettingsTheme.Faint);
+            return Note($"现在的对话接口：{PrivacyGuard.HostOf(ep)}（{(trusted ? "受信任的接口" : "不在受信任的接口里，算中转站")}）→ {(on ? "发送前会隐去隐私信息" : "不隐去隐私信息")}", on ? SettingsTheme.Darken(SettingsTheme.GrayGreen, 0.8) : SettingsTheme.Faint);
         }
 
         /// <summary>天气：现在的天气和来源、搜城市（选一个就写进「weather」节，能撤销）、清掉城市。</summary>
@@ -111,12 +111,12 @@ namespace LolisChat.Plugin
                 if (name.Length == 0) return;
                 hits.Children.Clear();
                 search.IsEnabled = false;
-                hits.Children.Add(SettingsTheme.Small("在找……", SettingsTheme.Faint));
+                hits.Children.Add(SettingsTheme.Small("搜索中……", SettingsTheme.Faint));
                 try
                 {
                     var list = await WeatherModule.SearchAsync(name);
                     hits.Children.Clear();
-                    if (list.Count == 0) hits.Children.Add(SettingsTheme.Small("没找到：换个写法试试（城市、区县都行）；港澳台和国外的地方换英文名", SettingsTheme.Faint));
+                    if (list.Count == 0) hits.Children.Add(SettingsTheme.Small("没找到：请换个名称再搜（城市、区县都可以），港澳台和国外的地方请用英文名", SettingsTheme.Faint));
                     foreach (var c in list)
                     {
                         var b = SettingsTheme.Button(c.Label);
@@ -128,12 +128,12 @@ namespace LolisChat.Plugin
                                 ["city"] = c.Label, ["lat"] = c.Lat, ["lon"] = c.Lon,
                             });
                             hits.Children.Clear();
-                            hits.Children.Add(SettingsTheme.Small("设好了，正在查天气……", SettingsTheme.Faint));
+                            hits.Children.Add(SettingsTheme.Small("已设置，正在查询天气……", SettingsTheme.Faint));
                         };
                         hits.Children.Add(b);
                     }
                 }
-                catch (Exception ex) { hits.Children.Clear(); hits.Children.Add(SettingsTheme.Small("没搜成：" + (ex is System.Threading.Tasks.TaskCanceledException ? "超时" : ex.Message), SettingsTheme.Bad)); }
+                catch (Exception ex) { hits.Children.Clear(); hits.Children.Add(SettingsTheme.Small("搜索失败：" + (ex is System.Threading.Tasks.TaskCanceledException ? "超时" : ex.Message), SettingsTheme.Bad)); }
                 finally { search.IsEnabled = true; }
             }
             search.Click += (_, __) => Search();

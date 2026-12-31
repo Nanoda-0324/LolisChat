@@ -129,7 +129,7 @@ namespace LolisChat.Plugin
             int mine = ++_trying;
             Put(With(look));
             if (look.Kind == LookKind.Pat) _host.Celebrate?.Invoke(12);
-            else if (look.Kind == LookKind.Bubble && !_k.World.Current.Speaking) _host.Speech.Notice($"（试一试「{look.Name}」）");
+            else if (look.Kind == LookKind.Bubble && !_k.World.Current.Speaking) _host.Speech.Notice($"（试用「{look.Name}」）");
             var timer = new DispatcherTimer { Interval = TryFor };
             timer.Tick += (_, _) => { timer.Stop(); if (mine == _trying) Apply(); };
             timer.Start();
@@ -274,15 +274,15 @@ namespace LolisChat.Plugin
 
         private string Command(string[] args)
         {
-            if (args.Length > 0 && args[0] == "还原") { _trying++; Apply(); return "换回他选着的了"; }
+            if (args.Length > 0 && args[0] == "还原") { _trying++; Apply(); return "已恢复为你之前的选择"; }
             if (args.Length > 0 && args[0] is "全开" or "收回") return Lend(args[0] == "全开");
             if (args.Length > 1 && args[0] == "试")
             {
-                if (Looks.All.FirstOrDefault(l => (l.Name == args[1] || l.Id == args[1]) && !Hidden(l)) is not { } look) return "没有这一件：" + string.Join(" ", Looks.All.Where(l => !Hidden(l)).Select(l => l.Name));
+                if (Looks.All.FirstOrDefault(l => (l.Name == args[1] || l.Id == args[1]) && !Hidden(l)) is not { } look) return "没有找到这一件：" + string.Join(" ", Looks.All.Where(l => !Hidden(l)).Select(l => l.Name));
                 _trying++;   // 小铺里试到一半的那件不再来还原
                 Put(With(look));
                 if (look.Kind == LookKind.Pat) _host.Celebrate?.Invoke(12);
-                return $"临时换上了{Looks.Title(look)}，「装扮 还原」换回来";
+                return $"已临时换上{Looks.Title(look)}，输入「装扮 还原」恢复";
             }
             return $"{Stickers} 枚贴纸" + (Next() is { } n ? $"，再 {n.left} 枚是{Looks.Title(n.look)}" : "，都解锁了") + "\n"
                 + string.Join("\n", Rows().Select(r => $"{(r.Worn ? "●" : r.Unlocked ? "✓" : "○")} {(r.Look.At > 0 ? r.Look.At + " 枚" : "到手")}　{Looks.Title(r.Look)}　{r.Look.About}"));

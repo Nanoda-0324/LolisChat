@@ -34,7 +34,7 @@ namespace LolisChat.Features.Expression
             "(?:^|来|一起|[跟陪和]我)斗图"), Fast);
 
         /// <summary>同一小句里有这些，就是不让她发、说别人、说他自己在弄。</summary>
-        private static readonly Regex Refuses = new Regex("(?<!特)别(?!的)|不要|不用|不许|不准|不想|少发|(?<!其)他|她|同事|朋友|群里|(?<!给)我(?:在|正在|去|自己)?[发做存找画]", Fast);
+        private static readonly Regex Refuses = new Regex("(?<!特)别(?!的)|不要|不用|不许|不准|不想|少发|(?<!其)他|她|同事|朋友|群里|(?<![给帮替])我(?:在|正在|去|自己)?[发做存找画]", Fast);
 
         /// <summary>说的是以前那张；同一小句里又说「再来」「换一张」的，还是在要。</summary>
         private static readonly Regex Past = new Regex("刚才|刚刚|上次|那[个张]|这[个张]", Fast), Again = new Regex("再[来发整]|换一?[个张]", Fast);

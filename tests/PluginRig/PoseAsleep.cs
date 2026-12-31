@@ -40,7 +40,7 @@ internal static partial class Program
 
         fresh(); Call(Get(mod, "Play"), "Open", T("LolisChat.Features.Play.Games").GetField("Rps").GetValue(null));
         await Sleeps("叫她玩小游戏", "（她睡着了，等她醒了再玩）");
-        int hints = Notes().Count(t => t.StartsWith("提示 · 如需执行此操作"));
+        int hints = Notes().Count(t => t.StartsWith("提示 · 想现在让她做"));
         ok(hints == 1, "聊天记录里那行「如需执行此操作」只插了一次", string.Join("｜", Notes()));
         Forward(10); await Task.Delay(1500);
         ok(Notes().Count(t => t.StartsWith("提示 · 她睡着了")) == 2, "…回绝的那两种话也记进了小字，连着的不重复", string.Join("｜", Notes()));

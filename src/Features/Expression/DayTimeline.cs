@@ -213,14 +213,14 @@ namespace LolisChat.Features.Expression
                 string? kind = e.Get(QuestKindKey) switch
                 {
                     "daily" => "今日委托",
-                    "care" => "她管你的",
+                    "care" => "她关心你的",
                     "quick" => "随口一句",
                     _ => null,
                 };
                 string? progress = e.Get(QuestProgressKey);
                 var detail = new List<string>();
                 if (kind != null) detail.Add(kind);
-                if (!done && !string.IsNullOrEmpty(progress)) detail.Add("做到 " + progress);
+                if (!done && !string.IsNullOrEmpty(progress)) detail.Add("进度 " + progress);
                 list.Add(new DayQuest { At = e.At, Done = done, Title = title, Detail = detail.Count == 0 ? null : string.Join(" · ", detail) });
             }
             return list;

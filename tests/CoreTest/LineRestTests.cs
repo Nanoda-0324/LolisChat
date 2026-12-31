@@ -115,15 +115,15 @@ internal static partial class Program
 
         Check(line.Resting(a) == null, "一开始不歇");
         await Go(a, down);
-        Check(calls == 3 && line.Current == LineGuard.Line.Down && line.Resting(a) == "线路不通，14:05 再试", "三次都不通：歇 5 分钟（" + line.Resting(a) + "）");
+        Check(calls == 3 && line.Current == LineGuard.Line.Down && line.Resting(a) == "线路无法连接，14:05 再试", "三次都不通：歇 5 分钟（" + line.Resting(a) + "）");
         Check(line.Resting(b) == null, "别的档案不受连累");
         calls = 0; now = now.AddMinutes(2);
         await Go(a, down);
-        Check(calls == 1 && line.Resting(a) == "线路不通，14:05 再试" && changed.Count == 1, "歇着时他来说话：只试一次、不让他等三遍，也不把歇的时间往后推");
+        Check(calls == 1 && line.Resting(a) == "线路无法连接，14:05 再试" && changed.Count == 1, "歇着时他来说话：只试一次、不让他等三遍，也不把歇的时间往后推");
         now = now.AddMinutes(4);
         Check(line.Resting(a) == null, "到点了：可以再试");
         calls = 0; await Go(a, down);
-        Check(calls == 3 && line.Resting(a) == "线路不通，14:16 再试", "还不通：这回歇 10 分钟（" + line.Resting(a) + "）");
+        Check(calls == 3 && line.Resting(a) == "线路无法连接，14:16 再试", "还不通：这回歇 10 分钟（" + line.Resting(a) + "）");
         await Go(a, up);
         Check(line.Resting(a) == null && line.Current == LineGuard.Line.Ok && changed.SequenceEqual(new[] { LineGuard.Line.Down, LineGuard.Line.Ok }), "他一试通了：马上不歇");
 

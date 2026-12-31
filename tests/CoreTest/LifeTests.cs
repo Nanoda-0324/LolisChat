@@ -136,6 +136,10 @@ internal static partial class Program
             && Scene.Classify("cloudmusic", null, false) == Scene.Other && Scene.Classify(null, null, true) == Scene.Other, "场景归类：别家平台装的游戏也认得，平台的主界面不算");
         Check(Scene.Song("cloudmusic", "Rainy proof - HACHI") == "Rainy proof - HACHI" && Scene.Song("cloudmusic", "网易云音乐") == null && Scene.Song("chrome", "a - b") == null, "认歌名");
         Check(Scene.Song("foobar2000", @"D:\某人的歌\私密\a.flac - foobar2000") == null && Scene.Song("aimp", "file:///C:/x/a.mp3 - AIMP") == null && Scene.Song("spotify", "AC/DC - Back in Black") != null, "播放器标题里带着文件位置：不当歌名，不往外带");
+        const string smtc = "MediaPlayer SMTC window - {C0CA79E2-2AE3-4789-AAD9-458348D9CB53}";
+        Check(Scene.SongIn("cloudmusic", new[] { "桌面歌词", smtc, "迷你播放器", "Rainy proof - HACHI" }) == "Rainy proof - HACHI"
+            && Scene.SongIn("cloudmusic", new[] { "桌面歌词", smtc, "网易云音乐" }) == null && Scene.SongIn("cloudmusic", new string[0]) == null, "几个窗口里认歌名：桌面歌词、程序自己藏着的窗口都跳过");
+        Check(Scene.Players.All(n => Scene.Song(n, "a - b") == "a - b" && Scene.Song(n.ToLowerInvariant(), "a - b") == "a - b") && Scene.Song(null, "a - b") == null, "认得的播放器：名单里每一个都认，不分大小写");
         var st = new SceneTracker(); var s0 = new DateTime(2026, 12, 3, 14, 0, 0);
         void Stay(string scene, int from, int to) { for (int m = from; m < to; m++) st.Feed(scene, s0.AddMinutes(m), false, out _); }   // 每分钟喂一次，和真的一样
         Stay(Scene.Game, 0, 10);

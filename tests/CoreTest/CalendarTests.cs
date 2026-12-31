@@ -97,6 +97,15 @@ internal static partial class Program
     {
         Console.WriteLine("[跨年] 先不睡，等到零点");
         static DateTime T(string s) => DateTime.Parse((s.StartsWith("1-") ? "2027-01-01 " : "2026-12-31 ") + s.Substring(s.IndexOf(' ') + 1), CultureInfo.InvariantCulture);
+        var path = System.IO.Path.Combine(KTemp("卡片重启"), "days.json");
+        LolisChat.Kernel.StateFile<DaysState> LoadNight() => new(path, JsonOptions.Data, fix: DaysState.Fix);
+        var saved = LoadNight();
+        saved.Value.Night = new NewYearNight { Year = 2027, Began = true, CardClosed = true };
+        Check(saved.Save() && LoadNight().Value.Night is { } closed && !NewYear.ShouldCount(closed, T("31 23:56"))
+            && NewYear.ShouldCry(closed, T("1-1 00:01")), "收起记录读回后不重开，尚未送达的仍可送达");
+        saved.Value.Night.Blessed = true;
+        Check(saved.Save() && LoadNight().Value.Night is { } done && !NewYear.ShouldCry(done, T("1-1 00:00:01"))
+            && !NewYear.ShouldCry(done, T("31 23:59:57")), "已送达后重新加载或回拨都不再重发");
         NewYearNight? n = null;
         Check(NewYear.NightOf(T("31 18:59")) == null && NewYear.NightOf(T("31 19:00")) == 2027 && NewYear.NightOf(T("1-1 11:59")) == 2027 && NewYear.NightOf(T("1-1 12:00")) == null, "12-31 19 点到 1-1 中午算这一晚");
         Check(!NewYear.Beat(ref n, T("31 18:00"), true) && n == null && NewYear.Beat(ref n, T("31 19:00"), true) && n!.Began && n.Year == 2027, "到点开始记");

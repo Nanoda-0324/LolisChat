@@ -37,8 +37,8 @@ namespace LolisChat.Plugin
             var ours = _v.Host.Speech.Catalog.Where(e => e.Ours && e.Of == null).ToList();
             if (_card == Talk)
             {
-                Row("平常", "照这句话的心情挑", ours.Where(e => e.Tag && e.Shelf == ActShelf.Ours));
-                Row("低落时", "低落着才挑这些", ours.Where(e => e.Tag && e.Shelf == ActShelf.Low));
+                Row("平常", "按这句话的心情选择", ours.Where(e => e.Tag && e.Shelf == ActShelf.Ours));
+                Row("低落时", "低落时才选择这些", ours.Where(e => e.Tag && e.Shelf == ActShelf.Low));
                 return;
             }
             foreach (var p in ActPlaces.All) Row(p.Name, p.When, ours.Where(e => ActPlaces.Of(e.Graph) == p));
@@ -51,7 +51,7 @@ namespace LolisChat.Plugin
             foreach (var a in acts)
             {
                 bool on = !off.Contains(a.Name);
-                var chip = ActChip.Make(a.Name, on ? $"{a.About}。点一下她做给你看" : "在动作库里关着", true, () => _v.Toast(_v.Host.Speech.Rehearse(a.Name, low: false) ?? $"她在做「{a.Name}」", undo: false));
+                var chip = ActChip.Make(a.Name, on ? $"{a.About}。点击后，她会做一遍" : "在动作库中已关闭", true, () => _v.Toast(_v.Host.Speech.Rehearse(a.Name, low: false) ?? $"她在做「{a.Name}」", undo: false));
                 chip.Opacity = on ? 1 : 0.45;
                 chips.Children.Add(chip);
             }

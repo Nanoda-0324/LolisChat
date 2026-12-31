@@ -56,7 +56,7 @@ namespace LolisChat.Plugin
             {
                 bar.Visibility = work.Asking ? Visibility.Visible : Visibility.Collapsed;
                 if (!work.Asking) return;
-                text.Text = work.Question + (work.Trouble == null ? "" : "没存成：" + work.Trouble);
+                text.Text = work.Question + (work.Trouble == null ? "" : "未能保存：" + work.Trouble);
                 text.Foreground = work.Trouble == null ? SettingsTheme.Text : SettingsTheme.Bad;
             };
             return bar;

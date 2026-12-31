@@ -104,7 +104,8 @@ namespace LolisChat.Core
                         continue;
                     }
                     if (t.Length == 0 || IsSystem(t)) continue;
-                    foreach (var (words, pic) in HisPic.Split(LookNote.Short(t))) list.Add(new ChatLine { IsUser = true, Text = words, At = m.At, Pic = pic });
+                    foreach (string sent in m.Lines(t))
+                        foreach (var (words, pic) in HisPic.Split(LookNote.Short(sent))) list.Add(new ChatLine { IsUser = true, Text = words, At = m.At, Pic = pic });
                 }
                 else if (m.Role == "assistant")
                 {

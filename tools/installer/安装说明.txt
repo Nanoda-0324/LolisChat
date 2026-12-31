@@ -1,13 +1,13 @@
 LolisChat · 安装说明
 
-LolisChat 是「VPet 虚拟桌宠模拟器」的 AI 聊天 mod：桌宠会和你聊天、主动找你说话、自己找事做、画画写笔记。
+LolisChat 是「VPet 虚拟桌宠模拟器」的 AI 聊天模组：桌宠会和你聊天、主动搭话、自己找事做、画画写笔记。
 需要：Steam 上的 VPet（1.10 或更新），和一个 OpenAI 兼容的模型接口（地址 + 密钥，比如 DeepSeek、硅基流动、Kimi、智谱）。
 
 
 一、安装（二选一）
 
   自动：双击「安装.bat」。它会找到 VPet，把 LolisChat 文件夹复制进 VPet 的 mod 文件夹。
-        VPet 开着时它会请你先关掉；找不到 VPet 时会让你自己选文件夹。
+        VPet 开着时，它会请你先关闭；找不到 VPet 时，会让你自己选择文件夹。
 
   手动：把 LolisChat 文件夹整个复制到「VPet 安装文件夹\mod」里，得到 VPet\mod\LolisChat\info.lps。
         VPet 安装文件夹：Steam 库里右键 VPet → 管理 → 浏览本地文件。
@@ -16,21 +16,21 @@ LolisChat 是「VPet 虚拟桌宠模拟器」的 AI 聊天 mod：桌宠会和你
 二、启用
 
   1. 打开 VPet，右键桌宠 → 系统 → 设置面板 → MOD管理，选中 LolisChat。
-  2. 点「启用模组」，再点「启用模组代码」。LolisChat 是代码插件，要允许它运行；VPet 会弹一句提醒，点确定。
+  2. 点「启用该模组」，再点「启用代码插件」。LolisChat 是代码插件，需要允许它运行；VPet 会弹出一句提醒，点确定。
   3. 重启 VPet。
-  4. 设置面板 → 聊天设置 →「聊天接口」选「LolisChat」。选别的接口时 LolisChat 什么都不管。
-  5. 新手引导会自己弹出来：填上模型接口的地址和密钥，就能和她聊天了。
+  4. 设置面板 → 聊天设置：「使用模式」选「自定义聊天接口」，再在下面的下拉框里选「LolisChat」。如果选了别的聊天模组，LolisChat 会停止工作。
+  5. 新手引导会自动弹出：填写模型接口的地址和密钥，就能和她聊天了。
      以后的设置在：右键桌宠 → 自定 → LolisChat。
 
 
 三、数据和隐私
 
-  · 聊天记录、设置、密钥都存在本机的 %APPDATA%\LolisChat；密钥用 Windows 的数据保护加密。
-  · 对话内容只发给你自己填的模型接口。
-  · 卸载：删掉 VPet\mod\LolisChat；想连数据一起清掉，再删 %APPDATA%\LolisChat。
+  · 聊天记录、设置、密钥都保存在本机的 %APPDATA%\LolisChat；密钥用 Windows 的数据保护加密。
+  · 对话内容只发给你自己填写的模型接口。
+  · 卸载：删除 VPet\mod\LolisChat；如果数据也不要了，再删除 %APPDATA%\LolisChat。
 
 
 四、遇到问题
 
-  设置 → 概览 → 关于 → 「导出诊断报告」。报告在 %APPDATA%\LolisChat\logs 里，密钥、网址、用户名、聊天内容已经遮掉，
-  看一眼没问题就可以发给作者。
+  设置 → 关于 LolisChat →「导出诊断报告」。报告在 %APPDATA%\LolisChat\logs 里，密钥、网址、用户名、聊天内容已经隐去，
+  检查一下，没有问题就可以发给作者。

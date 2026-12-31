@@ -18,7 +18,7 @@ namespace LolisChat.Plugin
         public static Border Build(LookKind kind, LookItem? look, FrameworkElement? left, FrameworkElement? right, bool worn = false, bool dim = false)
         {
             var name = new TextBlock { Text = look?.Name ?? "原来的", FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = SettingsTheme.Text, Margin = new Thickness(4, 6, 4, 0), TextTrimming = TextTrimming.CharacterEllipsis };
-            string words = look?.About ?? "没换过的样子";
+            string words = look?.About ?? "默认外观";
             var about = new TextBlock { Text = words, FontSize = 11, Foreground = SettingsTheme.SubText, Margin = new Thickness(4, 2, 4, 0), TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = words };
             var foot = new DockPanel { MinHeight = 26, Margin = new Thickness(4, 6, 0, 0), LastChildFill = false };
             foreach (var (one, side) in new[] { (right, Dock.Right), (left, Dock.Left) })

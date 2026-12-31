@@ -49,11 +49,11 @@ namespace LolisChat.Plugin
                 kind => Row(kind, null, !rows.Any(r => r.Look.Kind == kind && r.Worn), null, wear), under);
 
         /// <summary>回忆册里的「装扮」那张卡。</summary>
-        public static Border Build(IReadOnlyList<LookRow> rows, Action<LookKind, string?> wear) => PanelParts.Card("装扮", "攒贴纸解锁，只换样子：不花贴纸，随时换得回来。", Wearing(rows, wear));
+        public static Border Build(IReadOnlyList<LookRow> rows, Action<LookKind, string?> wear) => PanelParts.Card("装扮", "攒贴纸解锁，只改变外观，不消耗贴纸，随时可以换回。", Wearing(rows, wear));
 
         private static Border Row(LookKind kind, LookItem? look, bool worn, string? locked, Action<LookKind, string?> wear)
         {
-            var key = locked != null ? null : LookTile.Key(worn ? "用着" : "换上", worn ? null : () => wear(kind, look?.Id), worn);
+            var key = locked != null ? null : LookTile.Key(worn ? "使用中" : "换上", worn ? null : () => wear(kind, look?.Id), worn);
             var tile = LookTile.Build(kind, look, locked == null ? null : LookTile.Note(locked), key, worn, dim: locked != null);
             if (worn || locked != null) return tile;
             tile.Cursor = Cursors.Hand;   // 点小样也算
@@ -78,11 +78,11 @@ namespace LolisChat.Plugin
             {
                 var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
                 bool worn = looks.Rows().Any(r => r.Look == look && r.Worn);   // 卡片重画（后面又排了一张）时，换上了的还写着换上了
-                var go = SettingsTheme.GoLink(worn ? "换上了" : "换上", SettingsTheme.BodySize);
+                var go = SettingsTheme.GoLink(worn ? "已换上" : "换上", SettingsTheme.BodySize);
                 go.IsEnabled = !worn;
                 go.VerticalAlignment = VerticalAlignment.Center;
                 go.Margin = new Thickness(14, 0, 0, 0);
-                go.Click += (_, __) => { if (looks.Wear(look.Kind, look.Id, keep: true)) { go.Content = "换上了"; go.IsEnabled = false; } };
+                go.Click += (_, __) => { if (looks.Wear(look.Kind, look.Id, keep: true)) { go.Content = "已换上"; go.IsEnabled = false; } };
                 DockPanel.SetDock(go, Dock.Right);
                 row.Children.Add(go);
                 var sample = LookPreview.Tiny(look, 76);

@@ -51,7 +51,7 @@ namespace LolisChat.Kernel.Settings
 
     /// <summary>
     /// 标在属性上：这是一项设置。默认值就是属性的初始值。
-    /// <code>[Setting("两次随口一句至少隔", Unit = "分钟", Level = SettingLevel.Tune, Min = 15, Max = 1440)]</code>
+    /// <code>[Setting("两次随口一句的最短间隔", Unit = "分钟", Level = SettingLevel.Tune, Min = 15, Max = 1440)]</code>
     /// </summary>
     [AttributeUsage(AttributeTargets.Property, Inherited = false)]
     public sealed class SettingAttribute : Attribute
@@ -90,7 +90,7 @@ namespace LolisChat.Kernel.Settings
 
     /// <summary>
     /// 标在属性上：这是一组嵌套的设置（属性本身是个对象），里面的设置照常展开，键名前面加上这个属性名。
-    /// 写了 Card 的话，这一组放到同一页的另一张卡上（一个配置类可以分成几张卡，比如「找你说话」和「心气」）。
+    /// 写了 Card 的话，这一组放到同一页的另一张卡上（一个配置类可以分成几张卡，比如「主动搭话」和「心气」）。
     /// </summary>
     [AttributeUsage(AttributeTargets.Property, Inherited = false)]
     public sealed class SettingGroupAttribute : Attribute

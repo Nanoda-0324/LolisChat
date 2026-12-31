@@ -40,7 +40,7 @@ namespace LolisChat.Plugin
             _toggle.HorizontalAlignment = HorizontalAlignment.Left;
             _toggle.Margin = new Thickness(0, 6, 0, 0);
             _pick.MinWidth = 260;
-            var compare = SettingsTheme.Button("和现在比");
+            var compare = SettingsTheme.Button("和当前内容对比");
             compare.Margin = new Thickness(8, 0, 0, 0);
             var restore = SettingsTheme.LinkButton("放回框里");
             restore.Margin = new Thickness(8, 0, 0, 0);
@@ -75,7 +75,7 @@ namespace LolisChat.Plugin
         public void Refresh()
         {
             var list = Store.List(_file);
-            _toggle.Content = list.Count == 0 ? "旧版本：还没有（保存一次就会留一份）" : $"旧版本（{list.Count} 份）";
+            _toggle.Content = list.Count == 0 ? "旧版本：还没有（每次保存都会留一份）" : $"旧版本（{list.Count} 份）";
             _toggle.IsEnabled = list.Count > 0;
             int was = _pick.SelectedIndex;
             _pick.Items.Clear();
@@ -84,7 +84,7 @@ namespace LolisChat.Plugin
         }
 
         private static string Label(TextVersion x) =>
-            x.Legacy ? $"{x.When:MM-dd HH:mm} · 1.x 的旧备份（{x.Note}）" : $"{x.When:MM-dd HH:mm} 保存之前的";
+            x.Legacy ? $"{x.When:MM-dd HH:mm} · 1.x 的旧备份（{x.Note}）" : $"{x.When:MM-dd HH:mm} 保存前的版本";
 
         private TextVersion Selected => (_pick.SelectedItem as ComboBoxItem)?.Tag as TextVersion;
 
@@ -94,13 +94,13 @@ namespace LolisChat.Plugin
             if (x == null) return;
             string old;
             try { old = x.Read(); }
-            catch (Exception ex) { _v?.Toast("那一版读不出来：" + ex.Message, undo: false, error: true); return; }
+            catch (Exception ex) { _v?.Toast("这个版本无法读取：" + ex.Message, undo: false, error: true); return; }
             var lines = TextDiff.Lines(old, _box.Text);
             var (added, removed) = TextDiff.Count(lines);
             _diff.Children.Clear();
             _diff.Children.Add(SettingsTheme.Small(added + removed == 0
-                ? "和框里现在的一模一样"
-                : $"框里现在的比那一版多 {added} 行、少 {removed} 行（淡绿 = 现在有、那版没有；淡红 = 那版有、现在没了）", SettingsTheme.SubText));
+                ? "和编辑框里的内容完全相同"
+                : $"编辑框里的内容比这个版本多 {added} 行、少 {removed} 行（淡绿表示多出来的，淡红表示少了的）", SettingsTheme.SubText));
             foreach (var d in TextDiff.Fold(lines)) _diff.Children.Add(Row(d));
             _diffBox.Visibility = Visibility.Visible;
         }
@@ -148,10 +148,10 @@ namespace LolisChat.Plugin
                 _replace?.Invoke(x.Read(), () =>
                 {
                     _diffBox.Visibility = Visibility.Collapsed;
-                    _v?.Toast("那一版放进框里了，点「保存」才算数（文件里现在这份保存前也会留一份）", undo: false);
+                    _v?.Toast("已把这个版本放入编辑框，点「保存」后才生效（保存前，文件里现在的内容也会留一份）", undo: false);
                 }, null);
             }
-            catch (Exception ex) { _v?.Toast("那一版读不出来：" + ex.Message, undo: false, error: true); }
+            catch (Exception ex) { _v?.Toast("这个版本无法读取：" + ex.Message, undo: false, error: true); }
         }
     }
 }

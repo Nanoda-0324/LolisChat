@@ -39,7 +39,7 @@ namespace LolisChat.Plugin
             var words = new StackPanel { Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center, Children = { PaperCard.Body(e.Name), Kind(e) } };
             if (e.Kind == OpenKind.Game)
             {
-                var always = new CheckBox { Content = nick == null ? "记住这个，以后直接开" : $"记住「{Txt.Brief(nick, 16)}」就是它，以后直接开", FontSize = 11, Margin = new Thickness(0, 4, 0, 0), IsChecked = ticked.Contains(e) }
+                var always = new CheckBox { Content = nick == null ? "记住这个，以后直接打开" : $"记住「{Txt.Brief(nick, 16)}」就是它，以后直接打开", FontSize = 11, Margin = new Thickness(0, 4, 0, 0), IsChecked = ticked.Contains(e) }
                     .Follow(Control.ForegroundProperty, nameof(PanelDress.Gray));
                 always.Checked += (_, __) => ticked.Add(e);
                 always.Unchecked += (_, __) => ticked.Remove(e);
@@ -64,13 +64,13 @@ namespace LolisChat.Plugin
         public static CornerCard Kept(OpenEntry e, Action open, Action undo) => new CornerCard
         {
             Key = KeptKey, Direct = true,
-            Head = "记进收藏了",
+            Head = "已加入收藏",
             Body = () =>
             {
                 var panel = new StackPanel();
                 panel.Children.Add(PaperCard.Body(string.Join("、", e.Names)));
                 panel.Children.Add(Kind(e));
-                var drop = ChatLook.Button("不要了", secondary: true);
+                var drop = ChatLook.Button("取消收藏", secondary: true);
                 var go = ChatLook.Button("现在打开");
                 drop.Click += (_, __) => undo();
                 go.Click += (_, __) => open();
@@ -83,13 +83,13 @@ namespace LolisChat.Plugin
         public static CornerCard Rest(IReadOnlyList<Reminder> left, DateTime now, Action cancelAll) => new CornerCard
         {
             Key = RestKey, Direct = true,
-            Head = $"小助手关了，还有 {left.Count} 个提醒没到点",
+            Head = $"小助手已关闭，还有 {left.Count} 个提醒没到时间",
             Body = () =>
             {
                 var panel = new StackPanel();
                 foreach (var r in left) panel.Children.Add(PaperCard.Body(ReminderBook.Describe(r, now)));
-                var keep = ChatLook.Button("留着，到点叫我");
-                var drop = ChatLook.Button("都取消", secondary: true);
+                var keep = ChatLook.Button("保留，到时间提醒我");
+                var drop = ChatLook.Button("全部取消", secondary: true);
                 keep.Click += (_, __) => CornerCards.Close(RestKey);
                 drop.Click += (_, __) => { cancelAll(); CornerCards.Close(RestKey); };
                 panel.Children.Add(ChatLook.ActionRow(drop, keep));

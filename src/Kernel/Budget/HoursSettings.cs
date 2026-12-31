@@ -75,6 +75,7 @@ namespace LolisChat.Kernel.Budget
         /// <summary>这一段为什么用不上；没问题是 null。</summary>
         public string? Wrong()
         {
+            if (!Enum.IsDefined(Days)) return "星期设置无效";
             if (Minutes(From) is not int from || Minutes(To) is not int to) return "时间格式应为 09:00";
             if (from == 1440) return "开始时间不能为 24:00，请填写 00:00";
             return from == to ? "开始时间与结束时间相同" : null;

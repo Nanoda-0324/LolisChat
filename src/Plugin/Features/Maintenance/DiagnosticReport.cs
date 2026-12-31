@@ -32,44 +32,44 @@ namespace LolisChat.Plugin
         {
             var sb = new StringBuilder();
             sb.AppendLine("LolisChat 诊断报告");
-            sb.AppendLine("（贴进反馈之前自己再看一眼：密钥、网址、用户名、聊天内容都已经遮掉了）");
+            sb.AppendLine("（贴进反馈之前，请自己再检查一遍：密钥、网址、用户名、聊天内容都已经隐藏）");
             sb.AppendLine($"生成于 {DateTime.Now:yyyy-MM-dd HH:mm}");
 
             Section(sb, "版本");
             sb.AppendLine($"LolisChat {LolisChatPlugin.BuildVersion} · VPet {CompatCheck.VPetVersion(host)} · {Environment.OSVersion.VersionString} · .NET {Environment.Version} · {CultureInfo.CurrentUICulture.Name}");
             var layout = LolisChatPlugin.Layout;
-            sb.AppendLine($"数据目录：布局 {layout.DetectVersion()}（{(layout.VersionNote() == LolisChat.Kernel.Storage.DataLayout.FreshNote ? "新装" : "从旧版本搬过来的")}）");
+            sb.AppendLine($"数据目录：布局 {layout.DetectVersion()}（{(layout.VersionNote() == LolisChat.Kernel.Storage.DataLayout.FreshNote ? "新装" : "从旧版本迁移来的")}）");
 
             Section(sb, "运行情况");
             Line(sb, () =>
             {
                 var w = host.Kernel?.World.Current;
-                if (w == null) return "内核没起来";
+                if (w == null) return "内核没有启动";
                 return "桌面上的聊天：" + host.MW.Dispatcher.Invoke(host.Talking) switch
                 {
                     TalkMode.Ours => "LolisChat 的输入框",
-                    TalkMode.Original => "VPet 原版的对话，或者关着（她照常过日子；想要我们的输入框：菜单「快捷设置 → 聊天窗口」，或 VPet 设置面板 → 聊天设置 → 使用模式选「自定义聊天接口」，下面再选 LolisChat）",
-                    TalkMode.Other => "别的聊天 mod 在管，LolisChat 不出声",
-                    _ => "看不出来",
+                    TalkMode.Original => "VPet 原版的对话，或者已关闭（她照常生活。想用 LolisChat 的输入框：菜单「快捷设置 → 聊天窗口」，或 VPet 设置面板 → 聊天设置 → 使用模式选「自定义聊天接口」，下面再选 LolisChat）",
+                    TalkMode.Other => "由别的聊天模组接管，LolisChat 不说话",
+                    _ => "无法判断",
                 };
             });
             Line(sb, () =>
             {
                 var c = host.Config;
-                if (c == null) return "对话线路：配置没读出来";
+                if (c == null) return "对话线路：无法读取配置";
                 string kind = Diagnosis.EndpointKind(c.ApiBaseUrl);
-                return $"对话线路：{kind} · 模型 {Diagnosis.Describe(c.Model)} · 思考 {c.EffectiveThinkingLevel} · 密钥{(string.IsNullOrWhiteSpace(c.ApiKey) ? "没填" : "填了")} · 备用线路{(string.IsNullOrWhiteSpace(c.BackupProfile) ? "没设" : "设了")}";
+                return $"对话线路：{kind} · 模型 {Diagnosis.Describe(c.Model)} · 思考 {c.EffectiveThinkingLevel} · 密钥{(string.IsNullOrWhiteSpace(c.ApiKey) ? "未填写" : "已填写")} · 备用线路{(string.IsNullOrWhiteSpace(c.BackupProfile) ? "未设置" : "已设置")}";
             });
             Line(sb, () =>
             {
                 var all = host.ModuleNames;
                 var started = host.StartedModules;
                 var missing = all.Where(n => !started.Contains(n)).ToList();
-                return $"模块：{started.Count}/{all.Count} 启动了" + (missing.Count > 0 ? "；没起来的：" + string.Join("、", missing) : "");
+                return $"模块：已启动 {started.Count}/{all.Count}" + (missing.Count > 0 ? "；没有启动的：" + string.Join("、", missing) : "");
             });
             Line(sb, () => "补丁：\n" + Diagnosis.Scrub(VPetPatches.Report()));
             Line(sb, () => CompatCheck.Summary(host));
-            Line(sb, () => "搭配 mod：" + (host.Kernel?.Partners.Summary() ?? "（内核没启动）"));
+            Line(sb, () => "搭配模组：" + (host.Kernel?.Partners.Summary() ?? "（内核没有启动）"));
 
             Section(sb, "改过的设置（和默认值不一样的项）");
             Line(sb, () =>
@@ -88,7 +88,7 @@ namespace LolisChat.Plugin
                 return lines.Count == 0 ? "（都是默认值）" : string.Join("\n", lines);
             });
 
-            Section(sb, "最近的问题（日志里最近 40 条出错、失败、超时，已脱敏）");
+            Section(sb, "最近的问题（日志里最近 40 条出错、失败、超时的记录，已隐藏隐私内容）");
             Line(sb, () =>
             {
                 string log = LolisChatPlugin.DataFile("log.txt");
@@ -123,7 +123,7 @@ namespace LolisChat.Plugin
         private static void Line(StringBuilder sb, Func<string> part)
         {
             try { sb.AppendLine(part()); }
-            catch (Exception ex) { sb.AppendLine("（这一段没读出来：" + Diagnosis.Scrub(ex.Message) + "）"); }
+            catch (Exception ex) { sb.AppendLine("（这一段无法读取：" + Diagnosis.Scrub(ex.Message) + "）"); }
         }
     }
 }

@@ -73,6 +73,8 @@ internal static partial class Program
             }
             string prior = stamp + "线路：「聊天」10:00 起连不上（API 503：invalid " + marker + "），没设备用线路";
             Check(!Diagnosis.Scrub(prior).Contains(marker), "旧版换线日志不带短回显");
+            string later = stamp + "线路：「聊天」10:00 起无法连接（API 503：invalid " + marker + "），没有设置备用线路";
+            Check(!Diagnosis.Scrub(later).Contains(marker), "换过说法的换线日志也不带短回显");
         }
         finally { DeepSeekClient.Line = old; }
     }

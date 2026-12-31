@@ -89,8 +89,8 @@ internal static partial class Program
     private static void FixPickBudget()
     {
         string code = File.ReadAllText(Path.Combine(RepoRoot(), "src/Plugin/Features/Life/SelfCareModule.cs"));
-        Check(code.Contains("askModel && opts.Any(o => o.LevelLimit <= level) && TryUseModel(now)"), "自理：时间合适且等级够的活动至少有一件才花次数");
-        Check(code.Contains("TryUseModel(now)") && code.Contains("if (!_modelUse.TryReload()) return false;")
+        Check(code.Contains("askModel && opts.Any(o => o.LevelLimit <= level) && TryUseModel(now, byUser)"), "自理：时间合适且等级够的活动至少有一件才花次数");
+        Check(code.Contains("TryUseModel(now, byUser)") && code.Contains("if (!_modelUse.TryReload()) return false;")
             && code.Contains("if (_modelUse.Save()) return true;"), "自理：确认当天次数读写成功，再问模型");
     }
 

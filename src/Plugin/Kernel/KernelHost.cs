@@ -319,12 +319,14 @@ namespace LolisChat.Plugin
                     {
                         var c = options.Thinking ? _host.Config.Copy() : _host.Config.NoThinking();   // 要想一想：跟聊天的思考档位
                         if (options.MaxTokens > 0) c.MaxTokens = options.MaxTokens;                   // 0 = 跟聊天的输出上限
+                        else c.RequestTimeoutSeconds = Math.Max(c.RequestTimeoutSeconds, ThinkRoom.Patience);   // 写得长，没人等着：别写到一半掐了，还当成线路不通
                         return c;
-                    }) { Ledger = _host.Ledger };
+                    }) { Ledger = _host.Ledger, RetryTag = options.Tag, ReserveRetry = options.ReserveRetry };
                     var msgs = messages.Select(m => m.Role == "system" ? Msg.System(m.Content) : m.Role == "assistant" ? Msg.Assistant(m.Content) : Msg.User(m.Content)).ToList();
                     var res = await client.SendAsync(msgs, null, ct, options.OnSent).ConfigureAwait(false);
                     _host.Ledger.Record(res, options.Tag);
-                    return new ModelReply { Ok = true, Text = res.Message?.Content ?? "", PromptTokens = res.Usage?.Prompt ?? 0, CompletionTokens = res.Usage?.Completion ?? 0 };
+                    string? cut = res.Shortfall;   // 没写完的不算她说了，也不算她没话说
+                    return new ModelReply { Ok = cut == null, Unfinished = cut != null, Error = cut, Text = res.Message?.Content ?? "", PromptTokens = res.Usage?.Prompt ?? 0, CompletionTokens = res.Usage?.Completion ?? 0 };
                 }
                 catch (OperationCanceledException) { throw; }
                 catch (Exception ex) { return ModelReply.Fail(LineGuard.Reason(ex)); }

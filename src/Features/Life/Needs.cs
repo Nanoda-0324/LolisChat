@@ -16,24 +16,24 @@ namespace LolisChat.Features.Life
     [SettingPreset("自理程度", "全靠自己|多半自己|一半一半|多半靠你|全靠你",
         "shopBelow=0.7,0.5,0.4,0.3,0.27; giftBelow=0.5,0.4,0.35,0.3,0.27; askBelow=0.25,0.55,0.6,0.65,0.7; lonelyBelow=0,0.45,0.5,0.55,0.6; "
         + "playBelow=0.66,0.55,0.45,0.35,0.27; askGapMinutes=45,60,60,45,30; askDailyCap=4,4,6,8,10",
-        Hint = "越往右越依赖你。真饿坏之前她会自己吃一点")]
+        Hint = "越往右越依赖你，快饿坏时她会自己吃一点")]
     public sealed class NeedsConfig
     {
-        [Setting("饿了渴了闷了找你", Hint = "关掉就不来找你要吃的", Level = SettingLevel.Tune, Costs = true, Keywords = "讨吃的")]
+        [Setting("饿了、渴了或无聊时找你", Hint = "关闭后不会来找你要吃的", Level = SettingLevel.Tune, Costs = true, Keywords = "讨吃的 饿了渴了闷了找你")]
         public bool Ask { get; set; } = true;
         [Setting("饱腹、口渴低于多少来找你", Level = SettingLevel.Tune, Min = 0, Max = 1)]
         public double AskBelow { get; set; } = 0.6;
-        [Setting("心情低于多少来找你陪", Hint = "0 = 不为这个来", Level = SettingLevel.Tune, Min = 0, Max = 1)]
+        [Setting("心情低于多少来找你陪", Hint = "0 表示不会因为心情来找你", Level = SettingLevel.Tune, Min = 0, Max = 1)]
         public double LonelyBelow { get; set; } = 0.5;
-        [Setting("饱腹、口渴低于多少才自己买", Hint = "VPet 要开着「自动购买」", Level = SettingLevel.Tune, Min = 0.1, Max = 1, Keywords = "自动购买")]
+        [Setting("饱腹、口渴低于多少才自己买", Hint = "VPet 需要开启「自动购买」", Level = SettingLevel.Tune, Min = 0.1, Max = 1, Keywords = "自动购买")]
         public double ShopBelow { get; set; } = 0.4;
-        [Setting("心情低于多少才自己买礼物", Hint = "VPet 要开着「自动买礼物」", Level = SettingLevel.Tune, Min = 0, Max = 1, Keywords = "自动购买 送礼")]
+        [Setting("心情低于多少才自己买礼物", Hint = "VPet 需要开启「自动买礼物」", Level = SettingLevel.Tune, Min = 0, Max = 1, Keywords = "自动购买 送礼")]
         public double GiftBelow { get; set; } = 0.35;
         [Setting("心情低于多少自己去玩", Level = SettingLevel.Tune, Min = 0, Max = 1)]
         public double PlayBelow { get; set; } = 0.45;
-        [Setting("来找你至少隔", Unit = "分钟", Hint = "没理她的话，下次会隔更久", Level = SettingLevel.Tune, Min = 5, Max = 1440)]
+        [Setting("来找你的最短间隔", Unit = "分钟", Hint = "没理她的话，下次会隔更久", Level = SettingLevel.Tune, Min = 5, Max = 1440, Keywords = "来找你至少隔")]
         public double AskGapMinutes { get; set; } = 60;
-        [Setting("一天最多来找几次", Unit = "次", Level = SettingLevel.Tune, Min = 0, Max = 50, Hint = "0 = 不来")]
+        [Setting("每天最多来找你几次", Unit = "次", Level = SettingLevel.Tune, Min = 0, Max = 50, Hint = "0 表示不主动来找", Keywords = "一天最多来找几次")]
         public int AskDailyCap { get; set; } = 6;
 
         /// <summary>时段内（分时段设置）用的那份：来找他的间隔换成时段内的。不在时段里、没填就是自己。</summary>

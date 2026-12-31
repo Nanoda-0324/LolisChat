@@ -54,29 +54,29 @@ namespace LolisChat.Features.Companion
     /// <summary>proactive.json 里的 monologue 节。</summary>
     public sealed class MonologueConfig
     {
-        [Setting("自言自语", Hint = "说给自己听的，不用你回")]
+        [Setting("自言自语", Hint = "她说给自己听的话，不需要你回复")]
         public bool Enabled { get; set; } = true;
         /// <summary>三个锚点：心气 LowMorale / MidMorale / HighMorale 时自言自语的概率。</summary>
-        [Setting("「心气低」按多少算", Level = SettingLevel.Lab, Min = 0, Max = 100, Hint = "只影响嘀咕的几率")]
+        [Setting("「心气低」的参考值", Level = SettingLevel.Lab, Min = 0, Max = 100, Hint = "只影响自言自语的概率", Keywords = "「心气低」按多少算")]
         public double LowMorale { get; set; } = 20;
-        [Setting("「心气平常」按多少算", Level = SettingLevel.Lab, Min = 0, Max = 100)]
+        [Setting("「心气平常」的参考值", Level = SettingLevel.Lab, Min = 0, Max = 100, Keywords = "「心气平常」按多少算")]
         public double MidMorale { get; set; } = 60;
-        [Setting("「心气高」按多少算", Level = SettingLevel.Lab, Min = 0, Max = 100)]
+        [Setting("「心气高」的参考值", Level = SettingLevel.Lab, Min = 0, Max = 100, Keywords = "「心气高」按多少算")]
         public double HighMorale { get; set; } = 90;
-        [Setting("心气低时嘀咕的几率", Level = SettingLevel.Tune, Min = 0, Max = 1)]
+        [Setting("心气低时自言自语的概率", Hint = "填 0 到 1，比如 0.5 表示 50%", Level = SettingLevel.Tune, Min = 0, Max = 1, Keywords = "心气低时嘀咕的几率")]
         public double ChanceLow { get; set; } = 0.15;
-        [Setting("心气平常时嘀咕的几率", Level = SettingLevel.Tune, Min = 0, Max = 1)]
+        [Setting("心气平常时自言自语的概率", Level = SettingLevel.Tune, Min = 0, Max = 1, Keywords = "心气平常时嘀咕的几率")]
         public double ChanceMid { get; set; } = 0.40;
-        [Setting("心气高时嘀咕的几率", Level = SettingLevel.Tune, Min = 0, Max = 1)]
+        [Setting("心气高时自言自语的概率", Level = SettingLevel.Tune, Min = 0, Max = 1, Keywords = "心气高时嘀咕的几率")]
         public double ChanceHigh { get; set; } = 0.65;
         /// <summary>嘀咕完开口欲留下几成（对他说话是清零）。</summary>
-        [Setting("嘀咕完开口欲还剩多少", Level = SettingLevel.Tune, Min = 0, Max = 1)]
+        [Setting("自言自语后保留的开口欲比例", Hint = "0 表示清零，1 表示不变", Level = SettingLevel.Tune, Min = 0, Max = 1, Keywords = "嘀咕完开口欲还剩多少")]
         public double Keep { get; set; } = 0.4;
         /// <summary>两次自言自语之间至少隔几分钟。</summary>
-        [Setting("两次嘀咕至少隔", Unit = "分钟", Level = SettingLevel.Tune, Min = 0, Max = 240)]
+        [Setting("两次自言自语的最短间隔", Unit = "分钟", Level = SettingLevel.Tune, Min = 0, Max = 240, Keywords = "两次嘀咕至少隔")]
         public double MinGapMinutes { get; set; } = 10;
         /// <summary>他不在电脑前时嘀咕几率加多少（上限 0.95）：人不在还对着他说话本来就怪。</summary>
-        [Setting("你不在时嘀咕几率加", Level = SettingLevel.Tune, Min = 0, Max = 0.9)]
+        [Setting("你不在时，自言自语的概率增加多少", Hint = "在原来的概率上直接相加，最高 95%", Level = SettingLevel.Tune, Min = 0, Max = 0.9, Keywords = "你不在时嘀咕几率加")]
         public double AwayBonus { get; set; } = 0.30;
 
         /// <summary>抄一份，两次之间至少隔几分钟换成这个（分时段设置）。</summary>

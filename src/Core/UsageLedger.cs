@@ -36,13 +36,14 @@ namespace LolisChat.Core
         /// <summary>记一次对话接口的请求（聊天、旁路、看图）。</summary>
         public void Record(ChatResult r, string tag = null)
         {
-            if (r?.Usage == null) return;
+            if (r?.Usage == null || r.Recorded) return;
+            var usage = r.Unrecorded ?? r.Usage;
             string pf = r.Profile;   // 走了备用线路就记备用那份
             if (string.IsNullOrEmpty(pf)) try { pf = Profile?.Invoke(); } catch { }
             var o = new JsonObject
             {
-                ["m"] = r.Model, ["p"] = r.Usage.Prompt, ["c"] = r.Usage.Completion,
-                ["h"] = r.Usage.CacheHit, ["mi"] = r.Usage.CacheMiss, ["rt"] = r.Usage.Reasoning,
+                ["m"] = r.Model, ["p"] = usage.Prompt, ["c"] = usage.Completion,
+                ["h"] = usage.CacheHit, ["mi"] = usage.CacheMiss, ["rt"] = usage.Reasoning,
             };
             if (tag != null) o["tag"] = tag;
             if (!string.IsNullOrEmpty(pf)) o["pf"] = pf;

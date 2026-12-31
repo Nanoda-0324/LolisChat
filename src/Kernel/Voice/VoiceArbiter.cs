@@ -14,10 +14,10 @@ namespace LolisChat.Kernel.Voice
     [SettingsSection("voice", "陪伴", "说话间隔", Summary = "她一次只说一句，两句之间留点空。", Order = 90)]
     public sealed class VoiceRules
     {
-        [Setting("她两句话之间至少隔", Unit = "秒", Hint = "回你的话不算", Level = SettingLevel.Lab, Min = 0, Max = 3600)]
+        [Setting("她两句话的最短间隔", Unit = "秒", Hint = "回你的话不算", Level = SettingLevel.Lab, Min = 0, Max = 3600, Keywords = "她两句话之间至少隔")]
         public double MinGapSeconds { get; set; } = 45;
 
-        [Setting("一句话最多想多久", Unit = "秒", Hint = "超过就不说了", Level = SettingLevel.Lab, Min = 10, Max = 600)]
+        [Setting("生成一句话最多等多久", Unit = "秒", Hint = "超过这个时间就不说了", Level = SettingLevel.Lab, Min = 10, Max = 600, Keywords = "一句话最多想多久")]
         public double ComposeTimeoutSeconds { get; set; } = 180;
     }
 

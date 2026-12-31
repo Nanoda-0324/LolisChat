@@ -95,7 +95,7 @@ namespace LolisChat
         {
             try
             {
-                string src = "mod:" + (string.IsNullOrWhiteSpace(owner) ? "未署名的 mod" : owner.Trim());
+                string src = "mod:" + (string.IsNullOrWhiteSpace(owner) ? "未署名的模组" : owner.Trim());
                 lock (Sync)
                 {
                     if (string.IsNullOrWhiteSpace(text)) Knowledge.Remove(src); else Knowledge[src] = text;
@@ -109,7 +109,7 @@ namespace LolisChat
         /// <summary>每轮实况里加一句（line 返回 null 或空就那一轮不加）；line 传 null 等于撤回。原文照放，不改称呼。</summary>
         public static bool SetStateLine(string owner, Func<string> line)
         {
-            string key = string.IsNullOrWhiteSpace(owner) ? "未署名的 mod" : owner.Trim();
+            string key = string.IsNullOrWhiteSpace(owner) ? "未署名的模组" : owner.Trim();
             if (line == null) return Lines.TryRemove(key, out _);
             Lines[key] = () => line();   // 每次登记一个新引用，同一函数撤回再挂也能区分
             return true;
@@ -123,7 +123,7 @@ namespace LolisChat
         {
             try
             {
-                string who = string.IsNullOrWhiteSpace(owner) ? "未署名的 mod" : owner.Trim();
+                string who = string.IsNullOrWhiteSpace(owner) ? "未署名的模组" : owner.Trim();
                 if (string.IsNullOrWhiteSpace(what)) return false;
                 LolisChat.Plugin.LolisChatPlugin host;
                 lock (Sync) host = _host;

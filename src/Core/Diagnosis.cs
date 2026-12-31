@@ -22,9 +22,9 @@ namespace LolisChat.Core
         public static string EndpointKind(string baseUrl)
         {
             string host = PrivacyGuard.HostOf(baseUrl ?? "");
-            if (string.IsNullOrEmpty(host)) return "接口地址没填";
+            if (string.IsNullOrEmpty(host)) return "还没有填写接口地址";
             if (host is "localhost" or "127.0.0.1") return "本机接口";
-            return KnownHosts.Any(h => string.Equals(h, host, StringComparison.OrdinalIgnoreCase)) ? "官方接口 " + host : "中转站或自己搭的接口（地址不写）";
+            return KnownHosts.Any(h => string.Equals(h, host, StringComparison.OrdinalIgnoreCase)) ? "官方接口 " + host : "中转站或自建接口（地址已隐藏）";
         }
 
         /// <summary>认得的官方接口与搜索域名（仅用于诊断报告「对话线路」行的类别说明，报告日志正文里的网址一律只留协议占位）。</summary>
@@ -44,7 +44,7 @@ namespace LolisChat.Core
         private static readonly Regex RunCmdAsk = new Regex(@"(run_command：命中「[^」]*」，问他)。命令：[^\r\n]*", RegexOptions.Compiled);
         private static readonly Regex RunCmdDone = new Regex(@"(run_command：(超时|退出码\s*-?\d+))，[^\r\n]*", RegexOptions.Compiled);
         private static readonly Regex SlashCmd = new Regex(@"(斜杠指令：危险命令没让跑)\s+[^\r\n]*", RegexOptions.Compiled);
-        private static readonly Regex SlashRun = new Regex(@"(斜杠指令：[^\r\n]*?跑命令)\s+[^\r\n]*", RegexOptions.Compiled);
+        private static readonly Regex SlashRun = new Regex(@"(斜杠指令：[^\r\n]*?(?:跑|执行)命令)\s+[^\r\n]*", RegexOptions.Compiled);
         private static readonly Regex WorkbenchTask = new Regex(@"(工作台：(一轮结束|她从聊天打开了工作台))（[^\r\n]*）", RegexOptions.Compiled);
         private static readonly Regex WorkbenchProject = new Regex(@"(工作台：(项目列表暂时读不到，先不切到|没切到|切到项目|清空))「[^」]*」", RegexOptions.Compiled);
         private static readonly Regex WorkbenchSwitchDir = new Regex(@"(工作台：切到项目「…」)（[^\r\n]*(，记录\s*\d+\s*条)）", RegexOptions.Compiled);
@@ -59,11 +59,11 @@ namespace LolisChat.Core
         private static readonly Regex PrivateAction = new(
             @"^(?:(?:成果(?:就绪)?|画画(?:就绪)?|小书架就绪|放歌识别|熟练度|日程|小计划(?:就绪)?|游记|回顾|来找他|想去干活|快下雨提醒" +
             @"|掉档嘀咕|自言自语调用失败|专心计时|装扮|小游戏|特殊日子|跨年)：|小委托：开口失败|search_web：|小助手：|MCP(?=「)|模型档案：连通测试|斜杠指令(?:失败|就绪)?：" +
-            @"|设置页：(?:测试看图接口|试搜|拉取绘画模型|测试绘画接口|试画一张，一般几十秒)，" +
+            @"|设置页：(?:测试看图接口|试搜|[拉抓]取绘画模型|测试绘画接口|试画一张，一般几十秒)，" +
             @"|设置页：(?=撤销「|[^\r\n]* → )" +
             @"|给她看图：|框屏幕没成：|see_image：|打开项目：|陪写代码：|套路嗅探：|假动作检查（(?:聊天|工作台)）：" +
-            @"|工作台：(?:(?=「|没切到「)|(?:新建文件|覆盖文件|改文件|执行命令|改长期记忆|用外来工具)要先问他|确认窗口出错)" +
-            @"|线路：(?=.*起连不上（)|(?:工作台)?这一轮失败：)", RegexOptions.Compiled);
+            @"|工作台：(?:(?=「|没切到「)|(?:新建文件|覆盖文件|修?改文件|执行命令|修?改长期记忆|用外来工具|使用外部工具)要先问他|确认窗口出错)" +
+            @"|线路：(?=.*起(?:连不上|无法连接)（)|(?:工作台)?这一轮失败：)", RegexOptions.Compiled);
         private static readonly Regex Stamp = new Regex(@"^\[[^\]]*\]\s*", RegexOptions.Compiled);
 
         /// <summary>
@@ -130,7 +130,7 @@ namespace LolisChat.Core
                     "工作台：" when detail.StartsWith("没切到「", StringComparison.Ordinal) => "没切到「…」（详情已省略）",
                     "这一轮失败：" or "工作台这一轮失败：" => TurnSummary(detail),
                     "斜杠指令：" when detail.StartsWith("危险命令没让跑", StringComparison.Ordinal) => "危险命令没让跑（命令已遮）",
-                    "斜杠指令：" when detail.Contains("跑命令") => "跑命令（命令已遮）",
+                    "斜杠指令：" when detail.Contains("跑命令") || detail.Contains("执行命令") => "执行命令（命令已遮）",
                     _ => Regex.IsMatch(detail, @"^(?:通过|失败(?:：(?:接口请求(?: HTTP [1-5]\d\d)?|任务处理))?)\z") ? detail : "（详情已省略）",
                 };
                 return stamp + action.Value + result;

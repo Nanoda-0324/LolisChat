@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using LolisChat.Core;
@@ -103,8 +105,8 @@ namespace LolisChat.Plugin
             catch (Exception ex) { Log.Write("场景感知异常：" + ex.Message); }
         }
 
-        /// <summary>正在放的歌（「歌名 - 歌手」）；没在放返回 null。会枚举播放器进程，别在 UI 线程上调。</summary>
-        private static bool? _lastAudible;
+        /// <summary>每个播放器上一次在不在出声：变了才记一行日志。</summary>
+        private static readonly Dictionary<string, bool> _lastAudible = new Dictionary<string, bool>();
 
         /// <summary>每分钟采一次前台就报一次：（场景，他在不在）；读不到、或者他正对着 VPet 时场景是 null。「场景切换」关着时不报。后台线程上来。</summary>
         internal event Action<string, bool> Sampled;
@@ -118,26 +120,30 @@ namespace LolisChat.Plugin
         /// <summary>最近一次采到的真的在放的歌（没在放为 null）。</summary>
         internal static volatile string LastSong;
 
+        /// <summary>正在放的歌（「歌名 - 歌手」）；没在放返回 null。会枚举播放器进程和窗口，别在 UI 线程上调。</summary>
         internal static string CurrentSong()
         {
-            foreach (var name in new[] { "cloudmusic", "QQMusic", "Spotify", "KuGou", "KwMusic", "foobar2000", "AIMP", "MusicBee" })
+            var players = new Dictionary<int, string>();
+            foreach (var name in Scene.Players)
             {
                 Process[] ps;
                 try { ps = Process.GetProcessesByName(name); } catch { continue; }
-                foreach (var p in ps)
+                foreach (var p in ps) using (p) players[p.Id] = name;
+            }
+            if (players.Count == 0) return null;
+            var titles = Desktop.Titles(players.Keys);   // 收进托盘的也读得到
+            foreach (var name in Scene.Players)
+            {
+                string s = Scene.SongIn(name, titles.Where(t => players[t.pid] == name).Select(t => t.title));
+                if (s == null) continue;
+                // 暂停了标题还挂着歌名：要这个播放器真的在出声才算（歌与歌之间的空档 20 秒内不算停）
+                bool audible = AudioSessions.Audible(name);
+                if (!_lastAudible.TryGetValue(name, out bool was) || was != audible)
                 {
-                    try
-                    {
-                        string s = Scene.Song(p.ProcessName, p.MainWindowTitle);
-                        // 暂停了标题还挂着歌名：要这个播放器真的在出声才算（歌与歌之间的空档 20 秒内不算停）
-                        if (s == null) continue;
-                        bool audible = AudioSessions.Audible(name);
-                        if (audible != _lastAudible) { _lastAudible = audible; Log.Write($"放歌识别：{name} 窗口挂着「{s}」，" + (audible ? "在出声，算在放" : "没在出声（暂停了），不算在放")); }
-                        if (audible) return s;
-                    }
-                    catch { }
-                    finally { p.Dispose(); }
+                    _lastAudible[name] = audible;
+                    Log.Write($"放歌识别：{name} 窗口挂着「{s}」，" + (audible ? "在出声，算在放" : "没在出声（暂停了），不算在放"));
                 }
+                if (audible) return s;
             }
             return null;
         }

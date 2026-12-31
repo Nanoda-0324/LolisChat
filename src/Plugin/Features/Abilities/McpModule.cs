@@ -75,12 +75,12 @@ namespace LolisChat.Plugin
         {
             if (!UpdateCache(name, c.Tools)) return null;
             NeedsRestart = true;
-            return _registered.ContainsKey(name) ? "；工具有变化，重启 VPet 后生效" : "；第一次连上，重启 VPet 后工作台就能用";
+            return _registered.ContainsKey(name) ? "；工具有变化，重启 VPet 后生效" : "；首次连接成功，重启 VPet 后就能在工作台里使用";
         }
 
         /// <summary>设置页看的状态。</summary>
         internal string StatusOf(string name) =>
-            _pool.StatusOf(name) ?? (!LoadConfig().McpServers.TryGetValue(name, out var c) ? null : c.Disabled ? "已停用" : "没开着（她用到时自动开，闲半小时自动关）");
+            _pool.StatusOf(name) ?? (!LoadConfig().McpServers.TryGetValue(name, out var c) ? null : c.Disabled ? "已停用" : "没有启动（她用到时会自动启动，闲置 30 分钟后自动关闭）");
 
         /// <summary>
         /// 动手前把关：ConfirmTools 每次都问；GuardedTools 的参数当命令看，危险、看不懂的才问；从聊天带来的活，不管哪个工具都问。
@@ -95,7 +95,7 @@ namespace LolisChat.Plugin
             {
                 Kind = WorkActKind.Outside, Target = server + " · " + tool, Detail = Pretty(argsJson),
                 Look = guarded ? confirm.Look(ArgsText(argsJson), CommandShell.Any) : CommandLook.Plain,
-                MustAsk = always ? "这个工具设了每次都要确认" : guarded && !confirm.Enabled ? ConfirmConfig.AskEvery : null,
+                MustAsk = always ? "这个工具已设为每次都要确认" : guarded && !confirm.Enabled ? ConfirmConfig.AskEvery : null,
             };
             if (await _host.WorkGate.Ask(act, ct).ConfigureAwait(false)) return null;
             return Who.T($"他没同意用 {tool}。别换个工具绕过去，问他怎么办。");

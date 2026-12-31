@@ -89,17 +89,17 @@ namespace LolisChat.Features.Abilities
         public static (OpenEntry? entry, string? why) ParseFavorite(string line)
         {
             int eq = line.IndexOfAny(new[] { '=', '＝' });
-            if (eq <= 0) return (null, "少了等号，写成「名字 = 路径」");
+            if (eq <= 0) return (null, "缺少等号，请写成「名字 = 路径」");
             var names = line.Substring(0, eq).Split(new[] { '、', '，', ',' }, StringSplitOptions.RemoveEmptyEntries).Select(n => n.Trim()).Where(n => Key(n).Length > 0).ToList();
             string raw = line.Substring(eq + 1).Trim().Trim('"', '“', '”').Trim(), target = Environment.ExpandEnvironmentVariables(raw);
-            if (names.Count == 0) return (null, "等号前面没写名字");
-            if (target.Length == 0) return (null, "等号后面没写路径或网址");
+            if (names.Count == 0) return (null, "等号前面没有写名字");
+            if (target.Length == 0) return (null, "等号后面没有写路径或网址");
             if (SiteAddress.Parse(raw) is { } site) return (new OpenEntry(OpenKind.Favorite, names[0], site.AbsoluteUri, names.Skip(1).ToList()), null);
             if (UrlShortcut.Steam(raw) is { } game)
-                return UrlShortcut.StartsVPet(game) ? (null, "不能用她打开 VPet 自己") : (new OpenEntry(OpenKind.Favorite, names[0], game, names.Skip(1).ToList()), null);
-            if (raw.Contains("://") || raw.StartsWith("file:", StringComparison.OrdinalIgnoreCase)) return (null, "网址只认 http、https 和 steam://rungameid/ 开头的，里面也不能带账号密码");
-            if (!Path.IsPathFullyQualified(target)) return (null, "路径要写全，从盘符开始；网址写成 https://… 或者 bilibili.com 这样");
-            if (IsVPet(target)) return (null, "不能用她打开 VPet 自己");
+                return UrlShortcut.StartsVPet(game) ? (null, "不能用来打开 VPet 本身") : (new OpenEntry(OpenKind.Favorite, names[0], game, names.Skip(1).ToList()), null);
+            if (raw.Contains("://") || raw.StartsWith("file:", StringComparison.OrdinalIgnoreCase)) return (null, "网址只支持以 http、https 和 steam://rungameid/ 开头的，而且不能带账号密码");
+            if (!Path.IsPathFullyQualified(target)) return (null, "路径要从盘符开始写全，网址要写成 https://… 或者 bilibili.com 这样");
+            if (IsVPet(target)) return (null, "不能用来打开 VPet 本身");
             return (new OpenEntry(OpenKind.Favorite, names[0], target, names.Skip(1).ToList()), null);
         }
 

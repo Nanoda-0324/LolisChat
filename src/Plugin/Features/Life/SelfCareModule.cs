@@ -22,7 +22,7 @@ namespace LolisChat.Plugin
     ///   1. 她知道：实况挂「你正在学：学书法（自己想做的，大概还要 12 分钟）」；干完的结算由陪伴那边记。
     ///   2. 她能动手：start_activity / stop_activity 两个工具。
     /// 自己去工作、学习要有 VPet 日程表里签的套餐（<see cref="WorkPasses"/>，把关在 <see cref="StartOption"/>）；没签的来问他，见 SelfCareModule.Ask.cs。
-    ///   3. 她自己挑：按设置里「问她想干什么的比例」（0 = 从不问）问她一句挑哪件（灵感服务的办事请求，不出声、不进聊天，
+    ///   3. 她自己挑：按设置里「选活动时问她的比例」（0 = 从不问）问她一句挑哪件（灵感服务的办事请求，不出声、不进聊天，
     ///      每天有上限；当前聊天接口不是 LolisChat、或正在对话时，退回本地按心情随机挑）。
     /// 每 5 秒（心跳）看一眼世界快照：夜间窗口、生病、饿/渴、他刚说过话、别的自理 mod 在加载时不挑。
     /// 本地挑活跟聊天接口无关（这是桌宠本体的行为）；只有交给模型那一步要求当前接口是 LolisChat。
@@ -81,7 +81,7 @@ namespace LolisChat.Plugin
             host.Pet.WorkStarted += OnStart;
             _k.Console.Register("开活", "开活 <活名> [不加倍]：马上开一件活（正在干别的先停）", args => StartNow(string.Join(" ", args)));
             _k.Console.RegisterAsync("挑活", "挑活 [问她]：不等歇够，马上按规矩挑一件（默认本地挑；加「问她」交给她挑，花一个后台小请求）", async args =>
-                await PickAsync(_k.Clock.Now, askModel: args.Length > 0 && args[0].Contains("问")).ConfigureAwait(false) ?? "她现在不闲着（在干活、睡觉或出门），没挑");
+                await PickAsync(_k.Clock.Now, askModel: args.Length > 0 && args[0].Contains("问"), byUser: true).ConfigureAwait(false) ?? "她现在不闲着（在干活、睡觉或出门），没挑");
             host.Pet.WorkEnded += _ => { _logic.OnWorkEnd(); SyncCharge(); };
             StartAsking();
             if (host.Pet.Current is GraphHelper.Work now) OnStart(now);   // 启动时已经在干活（VPet 存档恢复）：先记上，来源算"不是你挑的"
@@ -116,7 +116,7 @@ namespace LolisChat.Plugin
                 var d = _logic.Tick(_cfg, now, env);
                 if (d.Log != null) Log.Write("自理：" + d.Log);
                 if (!d.Pick || Volatile.Read(ref _modelRunning) == 1 || _ask.Asking != null) return;
-                bool askModel = w.InCharge && !_host.Agent.Busy && !_logic.PreferLocal(_cfg) && _logic.WantModel(_cfg, now);
+                bool askModel = w.InCharge && !_host.Agent.Busy && !_logic.PreferLocal(_cfg);
                 await PickAsync(now, askModel).ConfigureAwait(false);
             }
             catch (Exception ex) { Log.Write("自理异常：" + ex.Message); }
@@ -126,7 +126,7 @@ namespace LolisChat.Plugin
         /// 挑一件：askModel 就交给她自己挑（后台，不等），否则本地按心情挑一件马上开。
         /// 快照最多晚 3 秒：真开工前在 UI 线程上再看一眼她是不是还闲着。返回结果（她不闲着返回 null）。
         /// </summary>
-        private async Task<string> PickAsync(DateTime now, bool askModel)
+        private async Task<string> PickAsync(DateTime now, bool askModel, bool byUser = false)
         {
             List<ActOption> opts = null; int level = 0; double feel = 1;
             bool mayAsk = MayAsk(now);
@@ -139,22 +139,24 @@ namespace LolisChat.Plugin
                 level = MW.Core.Save.Level; feel = FeelingRatio();
                 return true;
             }).Task.ConfigureAwait(false);
-            if (!idle) return null;
+            if (!idle || (!byUser && _cfg.HoursOff)) return null;
 
             // 确认她闲着、真要发请求了才占今天的次数（存盘：重启后接着算）
-            if (askModel && opts.Any(o => o.LevelLimit <= level) && TryUseModel(now))
+            now = _k.Clock.Now;
+            if (!byUser && askModel) askModel = _logic.WantModel(_cfg, now);
+            if (askModel && opts.Any(o => o.LevelLimit <= level) && TryUseModel(now, byUser))
             {
                 _logic.NotePicked(now, true);
-                AskModel(opts, level, feel, now);
+                AskModel(opts, level, feel, now, byUser);
                 return "交给她自己挑了，结果看日志";
             }
-            return await PickLocalAsync(now, opts, level, feel).ConfigureAwait(false);
+            return await PickLocalAsync(now, opts, level, feel, byUser: byUser).ConfigureAwait(false);
         }
 
-        private async Task<string> PickLocalAsync(DateTime now, List<ActOption> opts, int level, double feel, DateTime? askedAt = null)
+        private async Task<string> PickLocalAsync(DateTime now, List<ActOption> opts, int level, double feel, DateTime? askedAt = null, bool byUser = false)
         {
             // 从挑活请求那边转过来的（预算不够改本地挑）：请求在路上时他来说话、或者自理被关了，就不挑了
-            if (askedAt is DateTime at && !_logic.StillWanted(_cfg, at, _k.Clock.Now)) { _logic.NotePicked(_k.Clock.Now, false); Log.Write("自理：挑活请求回来时他在说话或自理关了，这次不挑"); return "不挑了"; }
+            if (askedAt is DateTime at && !_logic.StillWanted(_cfg, at, _k.Clock.Now, byUser)) { _logic.NotePicked(_k.Clock.Now, false); Log.Write("自理：挑活请求回来时他在说话或自理关了，这次不挑"); return "不挑了"; }
             // 小计划里还没做的那件先来；没有再按心情挑
             ActOption planned = null;
             try { planned = _host.PlanPrefer?.Invoke(opts, level); } catch (Exception ex) { Log.Write("自理：问小计划出错 " + ex.Message); }
@@ -162,9 +164,10 @@ namespace LolisChat.Plugin
             var cheer = planned == null && MusicOn() ? SelfCareLogic.MusicPick(opts, level, true, _cfg) : null;
             var o = planned ?? cheer ?? SelfCareLogic.Choose(opts, level, feel, _host.Settings.Needs.Value.PlayBelow, _rand);
             if (o == null) { _logic.NotePicked(now, false); Log.Write("自理：等级够的活一件都没有，10 分钟后再看"); return "等级够的活一件都没有"; }
+            if (!AllowedNow(o, byUser)) { _logic.NotePicked(now, false); return "不挑了"; }
             if (await AskFirstAsync(o, now).ConfigureAwait(false) is string asked) return asked;
             string how = null;
-            bool ok = await MW.Dispatcher.InvokeAsync(() => Busy() == null && StartOption(o, ActSource.Self, out how)).Task.ConfigureAwait(false);
+            bool ok = await MW.Dispatcher.InvokeAsync(() => Busy() == null && AllowedNow(o, byUser) && StartOption(o, ActSource.Self, out how)).Task.ConfigureAwait(false);
             if (ok) _logic.ResetRests();
             _logic.NotePicked(now, ok);
             string line = ok ? $"自己去{SelfCareLogic.KindName(o.Kind)}「{o.Name}」{how}" + (planned != null ? "（照小计划）" : cheer != null ? "（你在放歌）" : "") : $"想去「{o.Name}」但 VPet 没让开工，10 分钟后再试";
@@ -172,12 +175,14 @@ namespace LolisChat.Plugin
             return line;
         }
 
+        private bool AllowedNow(ActOption o, bool byUser) => byUser || (!_cfg.HoursOff && _host.Crafts?.Held(o.Name) == null);
+
         /// <summary>
         /// 第三层：让她自己决定去干什么（或者接着歇）。灵感服务的办事请求：不进聊天历史、不出气泡——
         /// 做事和说话分开：她可以一声不吭就去干活；想说话由开口欲那边决定。
         /// 只给一句规矩 + 能做的活（system）、时间和心情（user）：不带人设、聊天、工具，最多回十几个字。
         /// </summary>
-        private void AskModel(List<ActOption> opts, int level, double feel, DateTime askedAt)
+        private void AskModel(List<ActOption> opts, int level, double feel, DateTime askedAt, bool byUser)
         {
             Interlocked.Exchange(ref _modelRunning, 1);
             Log.Write($"自理：闲着了，交给她自己挑（今日第 {_logic.ModelPicksToday} 次，不出声）");
@@ -191,12 +196,12 @@ namespace LolisChat.Plugin
                     var r = await _k.Muse.AskAsync(MuseRequest.Errand(TurnTag, SelfCareLogic.SilentSystem(opts, level), prompt, 200, matter: Matter.Always)).ConfigureAwait(false);
                     if (!r.Ok)
                     {
-                        if (r.OverBudget || r.Skipped) { Log.Write("自理：" + r.Error + "，这次本地挑"); await PickLocalAsync(_k.Clock.Now, opts, level, feel, askedAt).ConfigureAwait(false); }
+                        if (r.OverBudget || r.Skipped || r.Unfinished) { Log.Write("自理：" + r.Error + "，这次本地挑"); await PickLocalAsync(_k.Clock.Now, opts, level, feel, askedAt, byUser).ConfigureAwait(false); }
                         else { _logic.NotePicked(_k.Clock.Now, false); Log.Write("自理：模型挑活失败，10 分钟后再看：" + r.Error); }
                         return;
                     }
                     var pick = SelfCareLogic.ParsePick(opts, level, r.Text);
-                    if (pick != null && !_logic.StillWanted(_cfg, askedAt, _k.Clock.Now))
+                    if (pick != null && (!_logic.StillWanted(_cfg, askedAt, _k.Clock.Now, byUser) || !AllowedNow(pick, byUser)))
                     {
                         _logic.NotePicked(_k.Clock.Now, false);
                         Log.Write($"自理：她挑了「{pick.Name}」，但请求在路上时他来说话或自理关了，不开了");
@@ -207,7 +212,7 @@ namespace LolisChat.Plugin
                     {
                         string how = null;
                         bool idle = true;
-                        bool ok = await MW.Dispatcher.InvokeAsync(() => (idle = Busy() == null) && StartOption(pick, ActSource.Model, out how)).Task.ConfigureAwait(false);
+                        bool ok = await MW.Dispatcher.InvokeAsync(() => (idle = Busy() == null) && AllowedNow(pick, byUser) && StartOption(pick, ActSource.Model, out how)).Task.ConfigureAwait(false);
                         Log.Write(ok ? $"自理：她挑了{SelfCareLogic.KindName(pick.Kind)}「{pick.Name}」{how}" : idle ? $"自理：她挑了「{pick.Name}」，但 VPet 没让开工" : $"自理：她挑了「{pick.Name}」，但这会儿已经不闲着了");
                     }
                     else Log.Write("自理：她回「" + Txt.Brief(r.Text, 20) + "」，没开活");
@@ -317,14 +322,14 @@ namespace LolisChat.Plugin
         }
 
         // 挑活次数和其他后台请求分开算，先记好这一次。读写失败时仍能本地挑。
-        private bool TryUseModel(DateTime now)
+        private bool TryUseModel(DateTime now, bool byUser)
         {
             lock (_modelUse)
             {
                 if (!_modelUse.TryReload()) return false;
                 var before = _modelUse.Value;
                 _logic.RestoreModelUse(before.Day, before.Count);
-                if (!_logic.UseModel(_cfg, now)) return false;
+                if (!_logic.UseModel(_cfg, now, byUser)) return false;
                 var (day, count) = _logic.ModelUse;
                 _modelUse.Replace(new ModelUseState { Day = day, Count = count });
                 if (_modelUse.Save()) return true;

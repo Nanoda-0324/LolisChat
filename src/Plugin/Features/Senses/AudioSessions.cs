@@ -61,7 +61,8 @@ namespace LolisChat.Plugin
             IMMDeviceCollection devices = null;
             try
             {
-                enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
+                // 这个对象整个进程只有一个。别的 mod 带的旧版 NAudio 正占着时，用自己声明的类去 new 会转换失败，一直当没人出声；按编号建、只转接口就没事
+                enumerator = (IMMDeviceEnumerator)Activator.CreateInstance(Type.GetTypeFromCLSID(MMDeviceEnumeratorId));
                 if (enumerator.EnumAudioEndpoints(0 /*eRender*/, 1 /*DEVICE_STATE_ACTIVE*/, out devices) != 0 || devices == null) return names;
                 devices.GetCount(out int count);
                 for (int d = 0; d < count; d++)
@@ -104,8 +105,7 @@ namespace LolisChat.Plugin
 
         // ---- Core Audio 接口（只声明用到的，前面的方法占位保住虚表顺序）----
 
-        [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
-        private class MMDeviceEnumeratorCom { }
+        private static readonly Guid MMDeviceEnumeratorId = new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E");
 
         [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         private interface IMMDeviceEnumerator

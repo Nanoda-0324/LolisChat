@@ -134,6 +134,7 @@ internal static partial class Program
         await CachePrefix();
         await ToolLoop();
         await Rollback();
+        await TalkQueueTests();
         Trim();
         await MemoryTool();
         MemoryMuseParity();

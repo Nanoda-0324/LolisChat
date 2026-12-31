@@ -137,7 +137,7 @@ namespace LolisChat.Plugin
         {
             var h = v.Host;
             return Buttons(
-                ("渲染全部预览", () => { _ = Task.Run(() => h.Kernel?.Console.RunAsync("渲染")); v.Toast("在渲染，半分钟左右后看 settings_preview 文件夹", undo: false); }),
+                ("渲染全部预览", () => { _ = Task.Run(() => h.Kernel?.Console.RunAsync("渲染")); v.Toast("正在渲染，约半分钟后查看 settings_preview 文件夹", undo: false); }),
                 ("打开预览文件夹", () => OpenFolder(Data("settings_preview"))));
         }
     }

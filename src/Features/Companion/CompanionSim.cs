@@ -52,7 +52,7 @@ namespace LolisChat.Features.Companion
             string? talk = _hours?.Wait(Matter.Talk);
             var step = _loop.Tick(new CompanionInputs
             {
-                Now = w.Now, Away = !w.Present, IdleSeconds = w.IdleSeconds, Feeling = w.Feeling, Quiet = w.Quiet || talk != null, QuietRest = w.Quiet ? "安静时段" : null, TalkRest = talk, MutterRest = _hours?.Wait(Matter.Mutter),
+                Now = w.Now, Away = !w.Present, IdleSeconds = w.IdleSeconds, Feeling = w.Feeling, Quiet = w.Quiet || talk != null, QuietRest = (_hours?.QuietAt(w.Now) ?? w.Quiet) ? "安静时段" : null, TalkRest = talk, MutterRest = _hours?.Wait(Matter.Mutter),
                 PetState = w.PetSleeping ? "Sleep" : w.PetWorking ? "Work" : "Nomal", Coding = Coding(w),
             });
             if (step.MoraleTo != null) events.Add(new SimEvent { At = w.Now, Kind = "心气", Text = $"心气 · {step.MoraleTo.Replace("心气：", "")}（{_morale.Value:0}）" });
@@ -62,7 +62,7 @@ namespace LolisChat.Features.Companion
             {
                 _drive.Muttered(_cfg.Monologue.Keep);
                 _lastTalk = w.Now;
-                events.Add(new SimEvent { At = w.Now, Kind = "嘀咕", Text = $"自己嘀咕一句（心气 {_morale.Value:0}）", CostTag = "自言自语" });
+                events.Add(new SimEvent { At = w.Now, Kind = "嘀咕", Text = $"自言自语一句（心气 {_morale.Value:0}）", CostTag = "自言自语" });
                 return;
             }
             _lastTalk = w.Now;
@@ -79,7 +79,7 @@ namespace LolisChat.Features.Companion
             {
                 ProactiveKind.Scheduled => "定点那句",
                 ProactiveKind.Activity => "干完活来找你说",
-                _ => "主动找你说话",
+                _ => "主动搭话",
             };
             events.Add(new SimEvent { At = w.Now, Kind = "开口", Text = what + (w.Present ? "" : "（你不在，回来补看）"), CostTag = "主动搭话", WantsReply = true });
         }

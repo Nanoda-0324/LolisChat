@@ -66,7 +66,8 @@ namespace LolisChat.Plugin
         /// <param name="side">旁路请求（嘀咕）：跳过一次性片段，带上只给旁路看的片段。</param>
         /// <param name="acts">这回能不能标动作（<see cref="AddActs"/>）。</param>
         /// <param name="his">他这几句的原话（回他的那轮才有）。</param>
-        public string Line(bool foreground = true, bool side = false, bool acts = true, string his = null)
+        /// <param name="once">一次性片段读到的记在这里：这一轮收回重发时再给进来，读过的还在。</param>
+        public string Line(bool foreground = true, bool side = false, bool acts = true, string his = null, System.Collections.Generic.IDictionary<Func<string>, string> once = null)
         {
             var now = _now();
             var sb = new StringBuilder("［实况 ");
@@ -86,7 +87,7 @@ namespace LolisChat.Plugin
             foreach (var (f, kind, raw) in _fragments)
             {
                 if (kind == (side ? Kind.OneShot : Kind.SideOnly) || kind == Kind.Acts && !acts) continue;
-                Add(f, raw);
+                Add(kind == Kind.OneShot && once != null ? () => once.TryGetValue(f, out string read) && !string.IsNullOrWhiteSpace(read) ? read : once[f] = f() : f, raw);
             }
             if (!side) foreach (var f in _replies) Add(() => f(his), raw: false);
             return sb.Append('］').ToString();

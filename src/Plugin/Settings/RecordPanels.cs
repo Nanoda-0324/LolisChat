@@ -48,7 +48,7 @@ namespace LolisChat.Plugin
                 }
                 if (diaries.Count > max) body.Children.Add(SettingsTheme.Small($"更早的 {diaries.Count - max} 篇在「记忆」里搜「日记」。"));
             }
-            catch (Exception ex) { body.Children.Add(SettingsTheme.Small("读不出来：" + ex.Message, SettingsTheme.Bad)); }
+            catch (Exception ex) { body.Children.Add(SettingsTheme.Small("无法读取：" + ex.Message, SettingsTheme.Bad)); }
             return body;
         }
 
@@ -132,11 +132,11 @@ namespace LolisChat.Plugin
                         result.Children.Add(Table(new[] { "日期", "次数", "输入", "输出", "命中率", "花费" },
                             b.ByDay.AsEnumerable().Reverse().Select(s => new[] { s.Label, s.Requests.ToString(), s.Prompt.ToString("N0", Num.Culture), s.Completion.ToString("N0", Num.Culture), s.CacheRate.ToString("0.0", Num.Culture) + "%", Yuan(s.CostUsd, b.CnyRate) })));
                     }
-                    var note = SettingsTheme.Small("按档案里填的价格算，没填的按 deepseek-flash 估。", SettingsTheme.Faint);
+                    var note = SettingsTheme.Small("按档案里填写的价格计算，没填的按 deepseek-flash 估算。", SettingsTheme.Faint);
                     note.Margin = new Thickness(0, 10, 0, 0);
                     result.Children.Add(note);
                 }
-                catch (Exception ex) { result.Children.Add(SettingsTheme.Small("读账本失败：" + ex.Message, SettingsTheme.Bad)); }
+                catch (Exception ex) { result.Children.Add(SettingsTheme.Small("读取账本失败：" + ex.Message, SettingsTheme.Bad)); }
             }
             pick.SelectionChanged += (_, __) => Show();
             pick.SelectedIndex = 0;

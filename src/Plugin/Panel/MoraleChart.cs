@@ -28,7 +28,7 @@ namespace LolisChat.Plugin
             var days = MoraleHistory.Window(range, today, Days);
             if (days.Count(d => d.range != null) < NeedDays)
                 return PanelParts.Card("近 30 天的心气", null, SettingsTheme.Small("再过几天这里会有一张图。", SettingsTheme.Faint));
-            return PanelParts.Card("近 30 天的心气", "竖条从最低到最高，圆点是大多时候；点一根翻到那天。", Fit(slot => Plot(days, slot, shown, style, open), days.Count));
+            return PanelParts.Card("近 30 天的心气", "竖条表示当天最低到最高，圆点表示大多数时候。点击竖条可以查看那一天。", Fit(slot => Plot(days, slot, shown, style, open), days.Count));
         }
 
         /// <summary>按这一刻的宽度排，拖窗口时跟着重排。</summary>

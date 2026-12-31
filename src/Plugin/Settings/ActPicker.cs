@@ -28,7 +28,7 @@ namespace LolisChat.Plugin
         {
             _all = all;
             _pick = pick;
-            Root = ActChip.Make("加一个…", "从动作库里找一个加上", false, Open);
+            Root = ActChip.Make("添加…", "从动作库里找一个加上", false, Open);
             _scroll = new ScrollViewer { Content = _list, MaxHeight = 264, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 6, 0, 0) };
             var hint = new TextBlock { Text = "搜动作", FontSize = SettingsTheme.BodySize, Foreground = SettingsTheme.Faint, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
             _find.TextChanged += (_, _) => { hint.Visibility = _find.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; Fill(); };

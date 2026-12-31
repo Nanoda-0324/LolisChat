@@ -33,7 +33,7 @@ namespace LolisChat.Plugin
             set
             {
                 _stop = value;
-                _send.Content = value != null ? "停下" : "发送";
+                _send.Content = value != null ? "停止" : "发送";
                 _send.ToolTip = value != null ? null : How;
                 SettingsTheme.Paint(_send, value == null);
             }
@@ -53,7 +53,7 @@ namespace LolisChat.Plugin
 
             Box = Writing();
             var water = Water(Box, hint);
-            water.Margin = new Thickness(18, 13, 18, 0);
+            water.Margin = new Thickness(18, 12, 18, 0);
             water.VerticalAlignment = VerticalAlignment.Top;
             Box.IsKeyboardFocusWithinChanged += (_, _) => Rim(Box.IsKeyboardFocusWithin);
             Box.PreviewKeyDown += (_, e) => { if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Shift) == 0) { e.Handled = true; if (_stop == null) go(); } };
@@ -85,7 +85,7 @@ namespace LolisChat.Plugin
             };
         }
 
-        /// <summary>空着时垫在输入框里的淡字，打上字就不见。放的人自己摆位置。</summary>
+        /// <summary>空着时垫在输入框里的淡字，打上字就不见。放的人自己摆位置；输入框要写明 Padding = 0，VPet 的样式默认左右各留 5，光标会压在淡字上。</summary>
         public static TextBlock Water(TextBox box, string hint)
         {
             var water = new TextBlock { Text = hint, FontSize = box.FontSize, Foreground = SettingsTheme.SubText, IsHitTestVisible = false };
@@ -105,7 +105,7 @@ namespace LolisChat.Plugin
             {
                 Template = SettingsTheme.BareText, FocusVisualStyle = null, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 FontSize = 14, Foreground = SettingsTheme.Text, Background = Brushes.Transparent, BorderThickness = new Thickness(0),
-                Margin = new Thickness(16, 12, 12, 4), MinHeight = 42, MaxHeight = 140, VerticalContentAlignment = VerticalAlignment.Top,
+                Padding = new Thickness(0), Margin = new Thickness(16, 12, 12, 4), MinHeight = 42, MaxHeight = 140, VerticalContentAlignment = VerticalAlignment.Top,
             };
             return box.Follow(System.Windows.Controls.Primitives.TextBoxBase.CaretBrushProperty, nameof(PanelDress.Accent)).Follow(System.Windows.Controls.Primitives.TextBoxBase.SelectionBrushProperty, nameof(PanelDress.Accent));
         }
@@ -113,7 +113,7 @@ namespace LolisChat.Plugin
         /// <summary>「＋」：选文件，把路径插到光标处（多个就一行一个；带空格的加引号）。</summary>
         private Button Attach(Func<string> folder)
         {
-            var b = Small("M7,0 V14 M0,7 H14", 15, "选文件，把路径放进输入框");
+            var b = Small("M7,0 V14 M0,7 H14", 15, "选择文件，把路径填进输入框");
             b.Click += (_, _) => Pick(folder);
             return b;
         }
@@ -152,7 +152,7 @@ namespace LolisChat.Plugin
 
         private void Pick(Func<string> folder)
         {
-            var dlg = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = "选文件" };
+            var dlg = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = "选择文件" };
             try { string d = folder(); if (!string.IsNullOrWhiteSpace(d) && Directory.Exists(d)) dlg.InitialDirectory = d; } catch { }
             if (dlg.ShowDialog(Window.GetWindow(this)) != true || dlg.FileNames.Length == 0) return;
             string text = string.Join("\n", dlg.FileNames.Select(f => f.Contains(' ') ? "\"" + f + "\"" : f));

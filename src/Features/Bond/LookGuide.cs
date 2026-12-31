@@ -29,9 +29,9 @@ namespace LolisChat.Features.Bond
         }
 
         private static string Came(LookItem look, StarBuy? b, string days) =>
-            look.At > 0 ? $"攒到 {look.At} 枚贴纸得的"
-            : b == null ? "本来就有"
-            : Num.Format($"{b.At:MM-dd} ") + (b.Price > 0 ? $"用 {b.Price} 颗换的" : days + "送的");
+            look.At > 0 ? $"攒到 {look.At} 枚贴纸获得"
+            : b == null ? "默认拥有"
+            : Num.Format($"{b.At:MM-dd} ") + (b.Price > 0 ? $"用 {b.Price} 颗星糖兑换" : days + "赠送");
 
         private static string Get(LookItem look, int stickers, string days) =>
             look.At > 0 ? $"{look.At} 枚贴纸，还差 {Math.Max(0, look.At - stickers)}"

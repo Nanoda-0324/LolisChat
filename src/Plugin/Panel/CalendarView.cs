@@ -41,12 +41,12 @@ namespace LolisChat.Plugin
             _month = new CalendarMonth(_face, NamesOf, day => { if (_sample == null) MainPanel.OpenDay(_host, day); }, day => _day!.Show(day));
             _day = new TimetableDayCard(_face);
             _plans = new TimetablePlansCard(_face, _month.PickDays);
-            var note = SettingsTheme.Small("加自己的日子：在数据目录的 persona\\holidays.txt 里加一行「2027-05-20 名字」。");
+            var note = SettingsTheme.Small("添加自己的日子：在数据目录的 persona\\holidays.txt 里加一行「2027-05-20 名字」。");
             note.Margin = new Thickness(4, 2, 0, 0);
             foreach (UIElement x in new UIElement[]
             {
                 SettingsTheme.Title("日历"), _next, PanelParts.Card(null, null, _month), PanelParts.Card(null, null, _day),
-                PanelParts.Card("存着的日程", "存成一套，套到哪几天她就照着来。到点在忙会等一等，错过了不补。", _plans), _year, note,
+                PanelParts.Card("已保存的日程", "存成一套日程，套用到哪天，她那天就按它行动。到时间在忙会稍等，错过不补。", _plans), _year, note,
             }) _content.Children.Add(x);
             Children.Add(new ScrollViewer { Content = _content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
             _day.Show(_today);

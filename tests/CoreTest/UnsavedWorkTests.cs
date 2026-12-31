@@ -28,7 +28,7 @@ internal static partial class Program
 
             text = "新";
             w.Leave(Go, Stay);
-            Check(went == 1 && w.Asking && w.Question == "「人设」改了还没存。" && w.Trouble == null, "改了没存：停下来问，还没走");
+            Check(went == 1 && w.Asking && w.Question == "「人设」有修改还没有保存。" && w.Trouble == null, "改了没存：停下来问，还没走");
             w.Stay();
             Check(went == 1 && stayed == 1 && !w.Asking && text == "新", "留在这里：不走，字还在，界面拨回来");
 
@@ -76,7 +76,7 @@ internal static partial class Program
             Check(went == 5, "换一条记忆只看记忆那一处");
             memory = true;
             w.Leave(Go);
-            Check(w.Question == "「人设」「记忆」改了还没存。", "两处没存：一起问");
+            Check(w.Question == "「人设」「记忆」有修改还没有保存。", "两处没存：一起问");
             w.Save();
             Check(went == 6 && !memory && saved == "关之前改的", "两处一起存");
 

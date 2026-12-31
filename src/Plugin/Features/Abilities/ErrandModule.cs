@@ -87,7 +87,7 @@ namespace LolisChat.Plugin
             if (left.Count == 0) return;
             _host.MW.Dispatcher.BeginInvoke(new Action(() => { if (!On) CornerCards.Show(ErrandCards.Rest(left, _k.Clock.Now, cancelAll: () =>
             {
-                if (left.Count(r => !Cancel(r.Id)) is int failed and > 0) _host.Say($"（有 {failed} 个没取消成，在设置的「小助手」里再试一次）");
+                if (left.Count(r => !Cancel(r.Id)) is int failed and > 0) _host.Say($"（有 {failed} 个提醒没能取消，请在设置的「小助手」里再试一次）");
             })); }));
         }
 
@@ -162,7 +162,7 @@ namespace LolisChat.Plugin
                     // 小助手关着时响的：他写的备注不进聊天记录（关着就不该有小助手的话）
                     HistoryStub = !on ? null : "［系统·提醒｜他让你到点叫他的，到点了" + (r.Note.Length > 0 ? "：" + r.Note : "") + "］", Line = Line(r, on), Still = on ? still : null,
                 }, late: (_k.Clock.Now - r.Due).TotalSeconds > NudgeDesk.LateSeconds));
-            for (int i = 0; i < done; i++) _k.Journal.Add(JournalKinds.Errand, "到点叫了你一次");
+            for (int i = 0; i < done; i++) _k.Journal.Add(JournalKinds.Errand, "到时间提醒了你一次");
         }
 
         /// <summary>请她按自己的性格说到点那句。小助手关着（留下来的提醒不为它多发请求）、没接模型时返回 null，说现成的。</summary>

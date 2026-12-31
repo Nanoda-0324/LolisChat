@@ -28,7 +28,7 @@ namespace LolisChat.Core
             using var req = new HttpRequestMessage(HttpMethod.Get, (baseUrl ?? "").TrimEnd('/') + "/models");
             req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + key);
             try { return await ReadModels(req, limit.Token).ConfigureAwait(false); }
-            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new TimeoutException($"超时，{waitSeconds} 秒没有回音"); }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new TimeoutException($"超时，{waitSeconds} 秒没有响应"); }
         }
 
         private static async Task<List<string>> ReadModels(HttpRequestMessage req, CancellationToken ct)
@@ -38,7 +38,7 @@ namespace LolisChat.Core
             string why = resp.IsSuccessStatusCode ? "" : Txt.Brief(ErrorMessage(text), 120);
             if (!resp.IsSuccessStatusCode) throw new HttpRequestException($"HTTP {(int)resp.StatusCode}" + (why.Length > 0 ? "：" + why : ""), null, resp.StatusCode);
             try { return ParseModelIds(text); }
-            catch (JsonException) { throw new InvalidOperationException("回的不是接口数据，地址可能填错了"); }
+            catch (JsonException) { throw new InvalidOperationException("返回的不是接口数据，地址可能填错了"); }
         }
 
         public static List<string> ParseModelIds(string json)
@@ -96,18 +96,18 @@ namespace LolisChat.Core
             try
             {
                 var ids = await FetchModelsAsync(baseUrl, key, ct).ConfigureAwait(false);
-                string head = $"通了：{sw.ElapsedMilliseconds} ms，";
-                if (ids.Count == 0) return (true, head + "但接口没给模型列表，模型对不对得试画一张才知道");
+                string head = $"已连通：{sw.ElapsedMilliseconds} ms，";
+                if (ids.Count == 0) return (true, head + "但接口没有返回模型列表，请试画一张，确认模型是否可用");
                 return ids.Contains(model, StringComparer.OrdinalIgnoreCase) ? (true, head + $"模型列表里有「{model}」")
-                    : (false, $"连上了，但模型列表里没有「{model}」（共 {ids.Count} 个），点「拉取模型」另挑一个");
+                    : (false, $"已连接，但模型列表里没有「{model}」（共 {ids.Count} 个），请点「抓取模型」重新选择");
             }
             catch (HttpRequestException ex) when (ex.StatusCode != null)
             {
-                string what = (int)ex.StatusCode switch { 401 or 403 => "地址通了，密钥没通过", 404 or 405 => "连上了，但这里查不到模型列表，地址可能填错了", _ => "连上了，但接口出错" };
+                string what = (int)ex.StatusCode switch { 401 or 403 => "地址已连通，但密钥没有通过验证", 404 or 405 => "已连接，但获取不到模型列表，地址可能填错了", _ => "已连接，但接口出错" };
                 return (false, what + "：" + ex.Message);
             }
-            catch (Exception ex) when (ex is OperationCanceledException or TimeoutException) { return (false, $"不通：超时（{sw.ElapsedMilliseconds} ms）"); }
-            catch (Exception ex) { return (false, "不通：" + LineGuard.Reason(ex)); }
+            catch (Exception ex) when (ex is OperationCanceledException or TimeoutException) { return (false, $"测试未通过：超时（{sw.ElapsedMilliseconds} ms）"); }
+            catch (Exception ex) { return (false, "测试未通过：" + LineGuard.Reason(ex)); }
         }
 
         /// <summary>连通测试：发一句「ping」，最多回 8 个 token。返回给人看的一行结果。</summary>
@@ -120,9 +120,10 @@ namespace LolisChat.Core
         /// <summary>
         /// 连通测试，顺手试出这个模型的思考开关怎么写（<see cref="ThinkingSwitch"/>）。档案里记着的写法管用就只发一句；
         /// 接口不认（400、422），或者叫它别想它还是想，才换一种再发，最多五句。别的错（密钥、限流、断网）换写法也没用，马上停。
+        /// 都试过还在想的就是关不掉：再问一句认不认最低一档，认就记下（<see cref="ThinkingSwitch.Always"/>）。
         /// </summary>
         /// <returns>found：该记进档案的写法；没通就是原来那种。</returns>
-        public static async Task<(bool ok, string text, ThinkingSwitch found)> FindSwitchAsync(ModelProfile p, CancellationToken ct, int moreSeconds = 20)
+        public static async Task<(bool ok, string text, ThinkingSwitch found)> FindSwitchAsync(ModelProfile p, CancellationToken ct, int moreSeconds = 60)
         {
             var now = ThinkingSwitch.Of(p);
             (Pong pong, ThinkingSwitch how)? passes = null;   // 通是通了，但还是先想再答
@@ -133,12 +134,15 @@ namespace LolisChat.Core
             {
                 var pong = await PingAsync(p, how, limit.Token).ConfigureAwait(false);
                 if (pong.Ok && !pong.Thought) return (true, pong.Text, how);
-                if (pong.Ok) { if (passes == null) { passes = (pong, how); limit.CancelAfter(TimeSpan.FromSeconds(moreSeconds)); } continue; }   // 已经能用了：别为了找开关让他一直等
+                if (pong.Ok) { if (passes == null) { passes = (pong, how); limit.CancelAfter(TimeSpan.FromSeconds(moreSeconds)); } continue; }   // 已经能用了：别为了找开关让他一直等（免费的线路一句要五到十秒）
                 failed = pong;
                 if (!pong.Refused) { triedAll = false; break; }
             }
             if (passes is not var (first, works)) return (false, failed.Text, now);
-            return (true, first.Text + (triedAll ? "。该模型固定先思考再回答，无法关闭，回复较慢、费用较高" : ""), works);
+            if (!triedAll) return (true, first.Text, works with { Always = now.Always });   // 没试完，说不准：以前记着的照旧
+            var least = works with { Always = true };
+            bool low = (await PingAsync(p, least, limit.Token).ConfigureAwait(false)).Ok;
+            return (true, first.Text + "。该模型无法关闭思考，" + (low ? "已改用最低档，" : "") + "回复较慢、费用较高", low ? least : works);
         }
 
         /// <param name="Refused">接口说请求写得不对（400、422）：可能是不认这种写法。</param>

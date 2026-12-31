@@ -38,6 +38,9 @@ namespace LolisChat.Plugin
 
         public string Name => "跨年";
 
+        // 回拨后委托心跳可能先到，不能等当晚的结束标记刷新。
+        internal bool QuestsWait(DateTime at) => On && NewYear.QuestsWait(at);
+
         private bool On => _host.Settings.Days.Value.NewYear && !_host.ProactiveConfig.OnlyAsked;
 
         public void Start(LolisChatPlugin host)
@@ -409,7 +412,7 @@ namespace LolisChat.Plugin
             {
                 wait.Stop();
                 _tryNote = null;
-                CornerCards.Show(new CornerCard { Key = "note:try", Head = "她给你写了张小纸条", Look = CardLook.Note, Body = () => PaperCard.Letter(Num.Format($"（试看）真到那天，零点过后 {NewYear.NoteAfterMinutes} 分钟给你，\n这里是她写的新年祝福。")) });
+                CornerCards.Show(new CornerCard { Key = "note:try", Head = "她给你写了张小纸条", Look = CardLook.Note, Body = () => PaperCard.Letter(Num.Format($"（预览）新年零点过后 {NewYear.NoteAfterMinutes} 分钟会发给你，\n这里显示她写的新年祝福。")) });
             };
             wait.Start();
         }
@@ -418,7 +421,9 @@ namespace LolisChat.Plugin
 
         private void Count(int year)
         {
-            if (_disposed || _card?.Open == true || SideCard.AnyOpen || _host.Play?.Playing == true || Night()?.CardClosed == true) return;   // 排队的工夫他收起了：不再冒出来
+            if (_disposed || _card?.Open == true || SideCard.AnyOpen || _host.Play?.Playing == true) return;
+            // 从心跳排到界面期间，他可能收起了卡片、改了设置或拨了钟。
+            if (WhyNot() != null || Night() is not { } night || night.Year != year || !NewYear.ShouldCount(night, _k.Clock.Now)) return;
             _card ??= new NewYearCard(_host) { Quit = () => { _card!.Close(); Mark(n => n.CardClosed = true); }, Replaced = () => _card!.Close() };
             _card.Count(NewYear.Midnight(year), year, CardStaySeconds);
             Log.Write("跨年：倒数的小卡片出来了");

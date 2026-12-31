@@ -6,12 +6,12 @@ using LolisChat.Kernel.Settings;
 
 namespace LolisChat.Features.Expression
 {
-    [SettingsSection("morning", "她的生活", "晨间小报", Summary = "早上回到电脑前，弹一张昨天的小结。", Order = 1.6)]
+    [SettingsSection("morning", "她的生活", "晨间小报", Summary = "早上回到电脑前，弹出昨天的小结。", Order = 1.6)]
     public sealed class MorningConfig
     {
         [Setting("晨间小报", Switch = true)]
         public bool Enabled { get; set; } = true;
-        [Setting("加一句她的话", Costs = true, Hint = "每天花一次小请求", Level = SettingLevel.Tune)]
+        [Setting("加一句她的话", Costs = true, Hint = "每天消耗一次小请求", Level = SettingLevel.Tune)]
         public bool HerLine { get; set; } = true;
         [Setting("早上几点后弹", Unit = "点", Min = 4, Max = 12, Level = SettingLevel.Tune)]
         public int FromHour { get; set; } = 6;

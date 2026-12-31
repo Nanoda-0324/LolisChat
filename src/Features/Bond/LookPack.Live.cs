@@ -31,7 +31,7 @@ namespace LolisChat.Features.Bond
                 Waves = Several(o, "waves", 3, ".svg"), Stars = Several(o, "stars", FallPlan.MaxKinds), Trim = Several(o, "trim", 3, ".svg"),
                 Walker = Walker(), Smoke = Smoke(),
                 Light = Text(o, "light") is string light ? LookColor.Parse(light) ?? throw new FormatException("live 的 light 要写成 #RRGGBB") : null,
-                Pile = pile switch { "heap" => PileKind.Heap, "snow" => PileKind.Snow, "none" => PileKind.None, _ => throw new FormatException($"live 的 pile 写的「{pile}」不认识，只有 heap、snow、none") },
+                Pile = pile switch { "heap" => PileKind.Heap, "snow" => PileKind.Snow, "none" => PileKind.None, _ => throw new FormatException($"无法识别 live 的 pile 的值「{pile}」，只能填 heap、snow、none") },
                 PileHigh = Between("high", plain.PileHigh, 4, 26), PileSeconds = Between("seconds", plain.PileSeconds, 5, 600), Many = Between("many", plain.Many, 0.3, 3),
             };
 

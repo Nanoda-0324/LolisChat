@@ -54,7 +54,7 @@ internal static partial class Program
             Check(r.Asked.Count == 4 && File.Exists(At("4.txt")) && built.Contains("[退出码 0]"), "同一轮里再写文件、跑平常的命令都不问");
             string del = await r.Cmd("powershell -NoProfile -Command Remove-Item 1.txt -Recurse"), odd = await r.Cmd("python -c \"print(1)\"");
             Check(r.Asked.Count == 6 && !r.Asked[4].q.CanAllowAll && r.Asked[4].q.Why == "危险：递归删除" && del.Contains("没同意执行这条命令（危险：递归删除）") && File.Exists(At("1.txt")), "危险的照样问，没有「不再问」，不同意就没跑");
-            Check(!r.Asked[5].q.CanAllowAll && r.Asked[5].q.Why.StartsWith("看不懂") && odd.Contains("没同意"), "看不懂的也照样问");
+            Check(!r.Asked[5].q.CanAllowAll && r.Asked[5].q.Why.StartsWith("无法判断") && odd.Contains("没同意"), "看不懂的也照样问");
             r.C.Finish(); r.C.Send(); await r.File("5.txt", "x");
             Check(r.Asked.Count == 7 && !File.Exists(At("5.txt")) && !r.C.Allowed, "接着说一句还是这件活：允许不带到下一轮，重新问");
 
@@ -65,7 +65,7 @@ internal static partial class Program
             await own.Cmd("rmdir /s /q " + dir);
             Check(own.Asked.Count == 1 && Directory.Exists(dir) && own.Asked[0].act.Purpose == "试一下" && own.Asked[0].act.Detail.StartsWith("rmdir") && own.Asked[0].act.Target == dir, "危险的问：命令原文、目录、目的都给他看");
             own.Confirm.Enabled = false; await own.Cmd("echo 2");
-            Check(own.Asked.Count == 2 && own.Asked[1].q == new WorkQuestion(ConfirmConfig.AskEvery, false), "关了「平常的命令直接跑」：每条都问");
+            Check(own.Asked.Count == 2 && own.Asked[1].q == new WorkQuestion(ConfirmConfig.AskEvery, false), "关了「普通命令直接执行」：每条都问");
 
             Console.WriteLine("[工作台] 「从聊天带来」跟着这件活走");
             var c = new WorkConsent(); int changed = 0; c.Changed += () => changed++;

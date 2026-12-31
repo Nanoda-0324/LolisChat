@@ -99,7 +99,7 @@ internal static partial class Program
         string wizard = File.ReadAllText(Path.Combine(RepoRoot(), "src/Plugin/Panel/WelcomeWindow.Steps.cs"));
         string save = wizard[wizard.IndexOf("string Save(string what", StringComparison.Ordinal)..wizard.IndexOf("void Rows()", StringComparison.Ordinal)];
         string failure = save[save.IndexOf("catch (Exception", StringComparison.Ordinal)..];
-        Check(failure.Contains("Rows();") && failure.Contains("没存上") && failure.Contains("Visibility.Visible"),
+        Check(failure.Contains("Rows();") && failure.Contains("未能保存") && failure.Contains("Visibility.Visible"),
             "新手引导：关闭收费项写盘失败，要重画真实开关并显示原因");
     }
 

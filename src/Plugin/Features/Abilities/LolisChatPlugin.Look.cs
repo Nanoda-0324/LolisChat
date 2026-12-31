@@ -28,13 +28,13 @@ namespace LolisChat.Plugin
             if (Interlocked.Exchange(ref _looking, 1) == 1) return;   // 上一块还没框完或没看完
             try
             {
-                if (_see.WhyNot() is { } why) { Say("（看不了：" + Txt.Brief(why, 80) + "）"); return; }
+                if (_see.WhyNot() is { } why) { Say("（无法看图：" + Txt.Brief(why, 80) + "）"); return; }
                 await Task.Delay(250).ConfigureAwait(false);   // 等菜单收起来，免得截进去
                 string path = await MW.Dispatcher.InvokeAsync(() => RegionPicker.Pick(dir)).Task.ConfigureAwait(false);
                 if (path == null) { Log.Write("框屏幕：他取消了"); return; }
                 await SeeFileAsync(path, words).ConfigureAwait(false);
             }
-            catch (Exception ex) { Log.Write("框屏幕没成：" + Diagnosis.TurnFailure(ex)); Say("（没看成：" + LineGuard.Reason(ex) + "）"); }
+            catch (Exception ex) { Log.Write("框屏幕没成：" + Diagnosis.TurnFailure(ex)); Say("（没能看图：" + LineGuard.Reason(ex) + "）"); }
             finally { Interlocked.Exchange(ref _looking, 0); }
         }
 
@@ -43,7 +43,7 @@ namespace LolisChat.Plugin
         {
             Say(LolisTalkBox.HintLook);
             var (ok, seen) = await _see.SeeAsync(path, LookNote.Ask(words), CancellationToken.None).ConfigureAwait(false);
-            if (!ok) { Log.Write("给她看图：失败"); Say("（没看成：" + Txt.Brief(seen, 80) + "）"); return; }
+            if (!ok) { Log.Write("给她看图：失败"); Say("（没能看图：" + Txt.Brief(seen, 80) + "）"); return; }
             string file = Path.GetRelativePath(WorkDir(), path);
             if (file.StartsWith("..")) file = path;
             bool silent = string.IsNullOrWhiteSpace(words);
@@ -59,7 +59,7 @@ namespace LolisChat.Plugin
             string path = null;
             try
             {
-                path = await MW.Dispatcher.InvokeAsync(() => RegionPicker.Pick(LookTemp, tip: "拖个框，选一块给她看　只发框里的，看完就删　Esc 取消", seconds: PickSeconds, ct: ct)).Task.ConfigureAwait(false);
+                path = await MW.Dispatcher.InvokeAsync(() => RegionPicker.Pick(LookTemp, tip: "拖动鼠标，框选一块给她看　只发送框里的内容，看完就删除　按 Esc 取消", seconds: PickSeconds, ct: ct)).Task.ConfigureAwait(false);
                 ct.ThrowIfCancellationRequested();   // 框好的那一刻叫停了：图不发出去
                 if (path == null) return (null, "他没框（按了取消，或者过了一分钟）");
                 Say(LolisTalkBox.HintLook);

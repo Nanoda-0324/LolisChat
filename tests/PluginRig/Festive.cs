@@ -82,6 +82,42 @@ internal static partial class Program
         if (Part == "圣诞") await Christmas();
         else if (Part == "回顾") await Recaps();
         else if (Part is "到手" or "补说" or "改口" or "不提" or "关铺" or "补说入睡") await Gifts();
+        else if (Part == "卡片排队")
+        {
+            var module = Get(mod, "NewYear");
+            var config = Get(Get(Get(mod, "Settings"), "Days"), "Value");
+            var days = Get(GetField(Get(mod, "Days"), "_state"), "Value");
+            var night = Activator.CreateInstance(T("LolisChat.Features.Calendar.NewYearNight"));
+            Set(night, "Year", 2027); Set(night, "Began", true);
+            Set(days, "Night", night);
+            await Ui(() =>
+            {
+                To("2026-12-31 23:56:30");
+                bool OpenNow()
+                {
+                    Call(module, "Count", 2027);
+                    var card = GetField(module, "_card");
+                    if (card == null || !(bool)Get(card, "Open")) return false;
+                    Call(card, "Close");
+                    return true;
+                }
+                Set(config, "NewYear", false);
+                Ok(!OpenNow(), "排队后关了开关，轮到时不再开卡片");
+                Set(config, "NewYear", true);
+                var before = _main.State;
+                _main.State = Going.Sleep;
+                Ok(!OpenNow(), "排队后睡下，轮到时不再开卡片");
+                _main.State = before;
+                To("2026-12-31 23:45:00");
+                Ok(!OpenNow(), "排队后拨回时段外，不提前开卡片");
+                To("2027-01-01 00:00:01");
+                Ok(!OpenNow(), "排队跨过截止点，不补开卡片");
+                To("2026-12-31 23:56:30");
+                Ok(OpenNow(), "恢复在有效时段，可以再开");
+                Set(night, "CardClosed", true);
+                Ok(!OpenNow(), "收起记录仍然有效");
+            });
+        }
         else if (Part is "烟花" or "收起卡片") await Sparks();
         else if (Part is "零点动作" or "零点不做") await Leaping();
         else if (Part is "没模型" or "没写成") await NoLine();
@@ -113,6 +149,115 @@ internal static partial class Program
             Corners();
             await Ui(() => { Call(year, "ShowTryNote"); Call(year, "Dispose"); });
             Ok(!await Soon(Pending, 8), "卸载后不再弹出或排队");
+        }
+        else if (Part == "委托回拨")
+        {
+            var during = new DateTime(2027, 1, 1, 0, 2, 0);
+            var state = Get(GetField(Get(mod, "Days"), "_state"), "Value");
+            var night = Activator.CreateInstance(T("LolisChat.Features.Calendar.NewYearNight"));
+            Set(night, "Year", 2027); Set(night, "Over", true); Set(state, "Night", night);
+            bool Waiting() => (bool)Call(mod, "QuestsWait", during);
+            var config = Get(Get(Get(mod, "Settings"), "Days"), "Value");
+            Set(config, "NewYear", true);
+            Ok(Waiting(), "时钟回拨后先跑委托，尚未刷新当晚状态也应暂停");
+            Set(config, "NewYear", false);
+            Ok(!Waiting(), "开关关着不暂停");
+            Set(config, "NewYear", true);
+            var pc = Get(mod, "ProactiveConfig");
+            Set(pc, "Talk", Enum.Parse(Get(pc, "Talk").GetType(), "Asked"));
+            Ok(!Waiting(), "被动应答不暂停");
+        }
+        else if (Part == "委托末拍")
+        {
+            Paper(true);
+            object book = Get(mod, "Quests");
+            object keeper = ((System.Collections.IEnumerable)GetField(mod, "_started")).Cast<object>().Single(m => m.GetType().Name == "QuestModule");
+            To("2026-12-31 23:59:20");
+            var start = new DateTime(2026, 12, 31, 23, 58, 45);
+            object w = Activator.CreateInstance(T("LolisChat.Kernel.World.WorldSnapshot"));
+            Set(w, "Song", "虚构的歌"); Set(w, "Speaking", true);
+            object IssueEnd(string name)
+            {
+                var q = Activator.CreateInstance(T("LolisChat.Features.Bond.Quest"));
+                Set(q, "Kind", Enum.Parse(T("LolisChat.Features.Bond.QuestKind"), name));
+                Set(q, "Target", 10); Set(q, "Announced", true);
+                Set(q, "IssuedAt", start.AddMinutes(-25)); Set(q, "Deadline", start.Date.AddDays(1).AddTicks(-1));
+                Call(book, "Issue", q);
+                return q;
+            }
+            object music = IssueEnd("Music");
+            Set(music, "Progress", 9.5); Set(music, "Daily", true);
+            SetField(keeper, "_lastTick", start);
+            Call(keeper, "Tick", w);
+            Ok((bool)Get(music, "Done"), "最后一拍达标的听歌仍算完成");
+            object chat = IssueEnd("Chat");
+            Set(chat, "Progress", 9.0);
+            Call(keeper, "Talked");
+            Ok((bool)Get(chat, "Done") && Journal("bond.quest.done").Count == 0, "有效完成照记，奖励等到暂停结束");
+            To("2027-01-01 00:06:12");
+            Call(keeper, "Tick", w); Call(keeper, "Tick", w);
+            Ok(Journal("bond.quest.done").Count == 2 && Journal("bond.quest.expired").Count == 0, "重排两拍每项只发一次奖励");
+        }
+        else if (Part == "委托约定")
+        {
+            Paper(true);
+            Set(Get(Get(Get(mod, "Settings"), "Night"), "Value"), "Enabled", false);
+            object book = Get(mod, "Quests");
+            object keeper = ((System.Collections.IEnumerable)GetField(mod, "_started")).Cast<object>().Single(m => m.GetType().Name == "QuestModule");
+            Set(Get(Get(Get(mod, "Settings"), "Quests"), "Value"), "Unlocks", true);
+            var settings = Get(Get(Get(mod, "Settings"), "Days"), "Value");
+            Set(settings, "NewYear", false);
+            int attempts = 0;
+            _writes = ask =>
+            {
+                if (!ask.Contains("你们一起攒的贴纸")) return FestiveScript(ask);
+                attempts++;
+                if (attempts == 1) { Set(settings, "NewYear", true); To("2026-12-31 23:59:12"); }
+                return "小石头\n试验约定送到了。";
+            };
+            await Go("2026-12-31 23:58:30");
+            Call(book, "QueueUnlock", 10);
+            Call(keeper, "OfferUnlock", 10, "nickname");
+            Ok(await Soon(() => attempts == 1 && (int)GetField(keeper, "_speaking") == 0, 65), "约定在暂停期间返回", Log("小委托"));
+            int Items() => ((System.Collections.IEnumerable)Call(book, "UnlockList")).Cast<object>().Count();
+            Ok(Items() == 0 && Call(book, "PeekUnlock") != null && Said("试验约定送到了") == 0, "回包进入暂停，保留待办且不抢先解锁");
+            To("2027-01-01 00:06:12");
+            Call(keeper, "Tick", Activator.CreateInstance(T("LolisChat.Kernel.World.WorldSnapshot")));
+            Ok(await Soon(() => Items() == 1 && Said("试验约定送到了") == 1, 65) && attempts == 1 && Call(book, "PeekUnlock") == null,
+                "暂停结束只解锁、宣布一次", Log("小委托"));
+        }
+        else if (Part == "委托报喜")
+        {
+            Paper(true);
+            Set(Get(Get(Get(mod, "Settings"), "Night"), "Value"), "Enabled", false);
+            object book = Get(mod, "Quests");
+            object keeper = ((System.Collections.IEnumerable)GetField(mod, "_started")).Cast<object>().Single(m => m.GetType().Name == "QuestModule");
+            var settings = Get(Get(Get(mod, "Settings"), "Days"), "Value");
+            Set(settings, "NewYear", false);
+            await Go("2026-12-31 23:58:30");
+            var q = Activator.CreateInstance(T("LolisChat.Features.Bond.Quest"));
+            Set(q, "Kind", Enum.Parse(T("LolisChat.Features.Bond.QuestKind"), "Pat"));
+            Set(q, "Announced", true);
+            Set(q, "IssuedAt", new DateTime(2026, 12, 31, 23, 45, 0));
+            Set(q, "DoneAt", new DateTime(2026, 12, 31, 23, 58, 0));
+            Call(book, "Issue", q);
+            int attempts = 0;
+            _writes = ask =>
+            {
+                if (!ask.Contains("他刚刚照做了")) return FestiveScript(ask);
+                attempts++;
+                if (attempts > 1) return "迟到的报喜。";
+                Set(settings, "NewYear", true); To("2026-12-31 23:59:12");
+                return "……";
+            };
+            Call(keeper, "OfferLine", q, true);
+            Ok(await Soon(() => attempts == 1 && (int)GetField(keeper, "_speaking") == 0, 65), "报喜在暂停期间返回");
+            Ok(!(bool)Get(q, "Reported"),
+                "暂停中才回来的沉默不提前划掉报喜", Log("小委托："));
+            To("2027-01-01 00:06:12");
+            Call(keeper, "Tick", Activator.CreateInstance(T("LolisChat.Kernel.World.WorldSnapshot")));
+            Ok(await Soon(() => (bool)Get(q, "Reported") && Said("迟到的报喜") == 1, 65) && attempts == 2,
+                "暂停结束下一拍补报一次", Log("小委托："));
         }
         else await NewYearsEve(stays: Part == "跨年");
         string errors = Part == "没写成" ? "" : Log("出错") + Log("异常") + Log("失败") + Log("没画出来");
@@ -192,7 +337,7 @@ internal static partial class Program
             Ok(await Soon(() => Links().Count == 1, 5), "聊天里她那句下面有一个「去小铺看看 ›」", await Ui(() => string.Join("｜", Inside(Panel()).OfType<TextBlock>().Select(t => t.Text))));
             await Shot(() => (FrameworkElement)Panel().Content, "聊天_" + Part);
             await Ui(() => Links()[0].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)));
-            Ok(await Soon(() => Panel().Title == "LolisChat · 小铺", 5) && await Ui(() => Inside(Panel()).OfType<TextBlock>().Any(t => t.Text == "雪夜") && !Inside(Panel()).OfType<TextBlock>().Any(t => t.Text is "能换的" or "图鉴")), "点了：到小铺的「已拥有」", await Ui(() => Panel().Title + "｜" + string.Join("｜", Inside(Panel()).OfType<TextBlock>().Select(t => t.Text))));
+            Ok(await Soon(() => Panel().Title == "LolisChat · 小铺", 5) && await Ui(() => Inside(Panel()).OfType<TextBlock>().Any(t => t.Text == "雪夜") && !Inside(Panel()).OfType<TextBlock>().Any(t => t.Text is "可兑换" or "图鉴")), "点了：到小铺的「已拥有」", await Ui(() => Panel().Title + "｜" + string.Join("｜", Inside(Panel()).OfType<TextBlock>().Select(t => t.Text))));
             await Shot(() => (FrameworkElement)Panel().Content, "小铺_" + Part);
             await Ui(() => Panel().Close());
         }
@@ -285,7 +430,7 @@ internal static partial class Program
             await Shot(() => Card(), "跨年_十秒");
             Ok(await Soon(() => Cries() == AllCries && Face().Contains("新的一年"), 14) && Count() == 1, "她从 10 喊到 1，再喊新年快乐，不花钱", Cries() + "\n" + await Ui(Face));
             await Shot(() => Card(), "跨年_到点");
-            Ok(await Soon(() => Corner().Contains("真到那天"), 9) && Papers().Count == 0, "过几秒弹一张小纸条看样子，不存", Corner());
+            Ok(await Soon(() => Corner().Contains("新年零点过后"), 9) && Papers().Count == 0, "过几秒弹一张小纸条看样子，不存", Corner());
             Ok(await Soon(() => Card() == null, 12), "倒数的卡片自己收起");
         }
 

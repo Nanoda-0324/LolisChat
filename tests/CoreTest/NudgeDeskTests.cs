@@ -276,12 +276,12 @@ internal static partial class Program
         var (a, sa) = Off(r => r.Focus.StartSingle(45), 45 + 29.9);
         Check(sa == "时间到啦，专心了 45 分钟，辛苦啦，歇会儿吧。" && a.Focus.State.Phase == FocusPhase.None && QuietAfterRestarts(a), "P2-03 单次迟到 30 分钟：补一张卡片");
         var (b, sb) = Off(r => r.Focus.StartSingle(45), 45 + 31);
-        Check(sb == "45 分钟的专心计时到点了，那会儿没能叫你。" && !b.Focus.State.Running && QuietAfterRestarts(b), "P2-03 单次迟到 31 分钟：也补一张，写明没叫成");
+        Check(sb == "45 分钟的专心计时已经结束，当时没能提醒你。" && !b.Focus.State.Running && QuietAfterRestarts(b), "P2-03 单次迟到 31 分钟：也补一张，写明没叫成");
         var (c, sc) = Off(r => r.Focus.StartPomodoro(r.FocusCfg), 25 + 6);
-        Check(sc == "番茄钟第 1 轮专心到点了，那会儿没能叫你，就停在这儿了：一共专心 1 轮、25 分钟。" && !c.Focus.State.Running && QuietAfterRestarts(c), "P2-03 番茄钟错过整个休息：只补一张总结，不自动重开");
+        Check(sc == "番茄钟第 1 轮专心已经结束，当时没能提醒你，计时停在这里：一共专心 1 轮、25 分钟。" && !c.Focus.State.Running && QuietAfterRestarts(c), "P2-03 番茄钟错过整个休息：只补一张总结，不自动重开");
         void ToRest(NudgeRig r) { r.Focus.StartPomodoro(r.FocusCfg); r.Skip(25 * 60); r.Run(20); r.Bubbles.Clear(); }
         var (d, sd) = Off(ToRest, 5 + 26);
-        Check(sd == "番茄钟第 1 轮后的休息到点了，那会儿没能叫你，就停在这儿了：一共专心 1 轮、25 分钟。" && !d.Focus.State.Running && QuietAfterRestarts(d), "P2-03 番茄钟错过整个专心段：只补一张总结");
+        Check(sd == "番茄钟第 1 轮后的休息已经结束，当时没能提醒你，计时停在这里：一共专心 1 轮、25 分钟。" && !d.Focus.State.Running && QuietAfterRestarts(d), "P2-03 番茄钟错过整个专心段：只补一张总结");
         var (e, se) = Off(r => r.Focus.StartPomodoro(r.FocusCfg), 300, seen: false);
         bool held = se.Length == 0;
         e.Restart(); e.Run(20); e.Seen = true; e.Run(6);

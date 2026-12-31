@@ -71,7 +71,7 @@ namespace LolisChat.Plugin
                 layout.ForgetVersion();
                 var bad = LegacyLayout.Verify(Root, plan, before);
                 Directory.CreateDirectory(layout.BackupsDir);
-                File.WriteAllText(report, LegacyLayout.Report(plan) + "\n\n核对：" + (bad.Count == 0 ? "每一项都对上了" : string.Join("\n", bad)) + "\n整份备份：" + backup);
+                File.WriteAllText(report, LegacyLayout.Report(plan) + "\n\n核对：" + (bad.Count == 0 ? "每一项都核对一致" : string.Join("\n", bad)) + "\n整份备份：" + backup);
                 if (bad.Count > 0)
                 {
                     log.Write("迁移", "核对对不上，马上退回 1.x：" + string.Join("；", bad));
@@ -99,9 +99,9 @@ namespace LolisChat.Plugin
             if (v >= DataLayout.CurrentVersion) return "已经是 2.0 布局了。" + RollbackLine();
             var plan = LegacyLayout.Plan(Root);
             return LegacyLayout.Report(plan)
-                + $"\n\n要搬 {plan.Count(i => i.Action == LegacyAction.Move)} 项（搬之前整份备份、搬完逐个核对，对不上自动退回）；"
-                + $"旧备份 {plan.Count(i => i.Action == LegacyAction.Archive)} 项收进 backups\\legacy-v1；不认识的 {plan.Count(i => i.Action == LegacyAction.Unknown)} 项留在原地。"
-                + "\n真要搬：发「迁移 确认」，下次启动 VPet 时搬。";
+                + $"\n\n要迁移 {plan.Count(i => i.Action == LegacyAction.Move)} 项（先完整备份，迁移后逐个核对，对不上就自动退回）；"
+                + $"旧备份 {plan.Count(i => i.Action == LegacyAction.Archive)} 项移到 backups\\legacy-v1；不认识的 {plan.Count(i => i.Action == LegacyAction.Unknown)} 项留在原处。"
+                + "\n要迁移请发送「迁移 确认」，下次启动 VPet 时开始迁移。";
         }
 
         /// <summary>搬到 2.0 是哪天、还能不能退回。</summary>
@@ -110,7 +110,7 @@ namespace LolisChat.Plugin
             var at = MigratedAt();
             if (at == null) return "";
             int left = RollbackDays - (int)(DateTime.Now - at.Value).TotalDays;
-            return left > 0 ? $"{at:MM-dd} 搬的，还有 {left} 天可以退回（发「迁移 回退」，下次启动生效）；{at.Value.AddDays(RollbackDays):MM-dd} 以后迁移前的整份备份自动清掉。" : $"{at:MM-dd} 搬的，已经过了 {RollbackDays} 天的退回期。";
+            return left > 0 ? $"{at:MM-dd} 迁移的，还有 {left} 天可以退回（发送「迁移 回退」，下次启动时生效）；{at.Value.AddDays(RollbackDays):MM-dd} 以后，迁移前的完整备份会自动删除。" : $"{at:MM-dd} 迁移的，已经过了 {RollbackDays} 天的退回期。";
         }
 
         /// <summary>layout.json 里记的搬家时间；没搬过是 null。</summary>
@@ -136,13 +136,13 @@ namespace LolisChat.Plugin
                 if (v < DataLayout.CurrentVersion) return "现在就是 1.x 布局，不用退回";
                 if (layout.VersionNote() == DataLayout.FreshNote) return "这份数据一开始就是 2.0 布局（新装的），没有 1.x 可退回";
                 var at = MigratedAt();
-                if (at != null && (DateTime.Now - at.Value).TotalDays > RollbackDays) return $"已经过了 {RollbackDays} 天的退回期；真要退回，从 backups\\ 里的整份备份手动拷回来";
+                if (at != null && (DateTime.Now - at.Value).TotalDays > RollbackDays) return $"已经过了 {RollbackDays} 天的退回期。仍要退回的话，请从 backups\\ 里的完整备份手动复制回来";
                 File.WriteAllText(Path.Combine(Root, RollbackFlag), DateTime.Now.ToString("s"));
-                return "下次启动 VPet 时退回 1.x 布局（东西搬回根目录，搬完以后新写的也带回去）；反悔了就删掉数据目录里的 " + RollbackFlag;
+                return "下次启动 VPet 时退回 1.x 布局（文件移回根目录，迁移以后新写的也一起带回）。要取消，请删除数据目录里的 " + RollbackFlag;
             }
             if (v >= DataLayout.CurrentVersion) return "已经是 2.0 布局了";
             File.WriteAllText(Path.Combine(Root, MigrateFlag), DateTime.Now.ToString("s"));
-            return "下次启动 VPet 时搬到 2.0 布局（先整份备份、搬完逐个核对，对不上自动退回）；反悔了就删掉数据目录里的 " + MigrateFlag;
+            return "下次启动 VPet 时迁移到 2.0 布局（先完整备份，迁移后逐个核对，对不上就自动退回）。要取消，请删除数据目录里的 " + MigrateFlag;
         }
     }
 }

@@ -8,27 +8,27 @@ using LolisChat.Kernel.Settings;
 namespace LolisChat.Features.Companion
 {
     /// <summary>
-    /// 她什么时候做什么动作（settings.json 的「body」节）。设置里是单独一页「LolisActions」，从概览「搭配的 mod」、VPet 的 mod 设置进：
+    /// 她什么时候做什么动作（settings.json 的「body」节）。设置里是单独一页「LolisActions」，从概览「搭配的模组」、VPet 的 mod 设置进：
     /// 一张卡管一类时候，卡里再一条条列出来，每条开不开、做哪几样都能改（<see cref="ActBook"/>、<see cref="Rules"/>）。
     /// </summary>
-    [SettingsSection("body", SettingsPages.Acts, "说话时", Order = 8, Summary = "她按这句话的心情，自己挑一个。")]
+    [SettingsSection("body", SettingsPages.Acts, "说话时", Order = 8, Summary = "她会按这句话的心情选择动作。")]
     [SettingCard("说话时", Fold = true)]
-    [SettingCard("碰她时", Order = 3, Fold = true, Summary = "摸她、送她礼物，做我们的动作。")]
-    [SettingCard("闲着时", Order = 4, Fold = true, Summary = "你在电脑前、没在聊天时，她自己做的。")]
-    [SettingCard("听你说话时", Order = 5, Fold = true, Summary = "听懂了先有个反应，再想怎么回。")]
-    [SettingCard("有事时", Order = 6, Fold = true, Summary = "你回来了、她干完活了、在帮你查东西。")]
+    [SettingCard("碰她时", Order = 3, Fold = true, Summary = "摸她、送她礼物时，做本模组的专属动作。")]
+    [SettingCard("闲着时", Order = 4, Fold = true, Summary = "你在电脑前、没有聊天时，她自己做的动作。")]
+    [SettingCard("听你说话时", Order = 5, Fold = true, Summary = "听懂你的话后，她先做出反应，再想怎么回答。")]
+    [SettingCard("有事时", Order = 6, Fold = true, Summary = "你回来、她做完工作、帮你查资料时做的动作。")]
     public sealed class BodyConfig
     {
         /// <summary>隔一阵按心气做个动作（高兴吹泡泡、低落蹲下、生气鼓脸……）；心气平常时看场合：喝口茶、探头看你在干嘛，或者做 VPet 自己的闲时小动作。干活时歇口气也归它管。</summary>
         [Setting("自己做小动作", Card = "闲着时", Switch = true, Hint = "开心吹泡泡，困了打哈欠，闲着喝口茶")]
         public bool IdleActions { get; set; } = true;
-        [Setting("闲着时大约多久做一次", Card = "闲着时", Unit = "分钟", Hint = "会上下浮动一半", Min = 3, Max = 120)]
+        [Setting("闲着时大约多久做一次动作", Card = "闲着时", Unit = "分钟", Hint = "每次的实际间隔会上下浮动一半", Min = 3, Max = 120, Keywords = "闲着时大约多久做一次")]
         public double IdleMinutes { get; set; } = 6;
         /// <summary>工作、学习时大约多久停下来歇一下（伸个懒腰、打个哈欠），做完接着干，计时不断；0 = 不歇。玩耍时不歇。</summary>
-        [Setting("干活时大约多久歇一下", Card = "闲着时", Unit = "分钟", Hint = "不影响干活，0 = 不歇", Min = 0, Max = 240)]
+        [Setting("工作时大约多久休息一下", Card = "闲着时", Unit = "分钟", Hint = "不影响工作，0 表示不休息", Min = 0, Max = 240, Keywords = "干活时大约多久歇一下")]
         public double WorkBreakMinutes { get; set; } = 20;
         /// <summary>摸她、送她礼物时，不总是 VPet 那一套，从总表里挑着做（<see cref="ActBook.Touch"/>）。关着就照 VPet 原版。</summary>
-        [Setting("碰她时做我们的动作", Card = "碰她时", Switch = true, Hint = "关掉就都照 VPet 原版")]
+        [Setting("碰她时做本模组的专属动作", Card = "碰她时", Switch = true, Hint = "关闭后，全部使用 VPet 原版动作", Keywords = "碰她时做我们的动作")]
         public bool Reactions { get; set; } = true;
         /// <summary>他一说话先当场有个反应，再去想怎么回：哪种话做什么见 <see cref="HeardCues"/>。</summary>
         [Setting("你一说话她先有反应", Card = "听你说话时", Switch = true, Hint = "比如打招呼她先挥挥手")]

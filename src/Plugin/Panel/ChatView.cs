@@ -52,7 +52,7 @@ namespace LolisChat.Plugin
             _composer = new Composer("想和她说点什么…", host.WorkDir, Send) { MaxWidth = ColumnWidth };
             _input = _composer.Box;
             _faces = new PicPicker(host, _composer.AddKey(PicPicker.Icon, 21, "表情"), SendPic);
-            _input.TextChanged += (_, __) => host.Pose?.Typed(_input.Text.Length > 0);   // 她在听他打字（只看有没有字）
+            _input.TextChanged += (_, __) => host.TalkBox?.Typed(_input.Text.Length > 0);
             _head = new ChatHead(numbers, keep ?? (_ => { })) { MaxWidth = ColumnWidth };
             SetDock(_head, Dock.Top);
             Children.Add(_head);
@@ -152,12 +152,12 @@ namespace LolisChat.Plugin
             string numbers = null;
             if (cfg.ChatNumbers)
             {
-                try { numbers = _host.CompanionStatus?.Invoke() ?? "（主动搭话模块没在跑）"; } catch (Exception ex) { numbers = "（状态读取失败：" + ex.Message + "）"; }
+                try { numbers = _host.CompanionStatus?.Invoke() ?? "（主动搭话模块未启动）"; } catch (Exception ex) { numbers = "（状态读取失败：" + ex.Message + "）"; }
             }
             var m = _host.Morale;
             bool mood = m != null && _host.ProactiveConfig.Morale.Enabled;
             string tip = !mood ? null : $"心气 {m.Value:0}" + (string.IsNullOrEmpty(m.Reason) ? "" : " · " + m.Reason)
-                + (m.IsHurt ? "\n她低落着，不会自己好：夸她、道歉、摸摸抱抱、喂她、陪她玩，还差 " + m.ComfortsLeft(_host.ProactiveConfig.Morale) + " 下" : "") + (m.ContentNote() is string calm ? "\n" + calm : "");
+                + (m.IsHurt ? "\n她心情低落，不会自己恢复：夸她、道歉、摸摸抱抱、喂她、陪她玩都可以，还差 " + m.ComfortsLeft(_host.ProactiveConfig.Morale) + " 下" : "") + (m.ContentNote() is string calm ? "\n" + calm : "");
             IReadOnlyList<TodayRow> quests = null;
             TodayRow wish = null;
             try { quests = _host.QuestsToday?.Invoke(); wish = _host.WishToday?.Invoke(); } catch (Exception ex) { Log.Write("今日委托、心愿没读到：" + ex.Message); }
@@ -199,10 +199,8 @@ namespace LolisChat.Plugin
                 }
             }
             catch (Exception ex) { Log.Write("聊天记录读取失败：" + ex.Message); return; }
-            // 她还在说上一句时他又发的：还没进历史，接在后面显示
+            // 等他说完、她还在说上一句时他又发的：还没进历史，接在后面显示
             var waiting = (_sample != null ? null : _host.TalkBox?.Waiting) ?? new List<string>();
-            var last = lines.Where(l => l.IsUser).TakeLast(waiting.Count > 0 ? HisPic.Split(waiting[0]).Count() : 0).Select(l => (l.Text, l.Pic));
-            if (waiting.Count > 0 && _host.TalkBox.SendingKept && HisPic.Split(waiting[0]).SequenceEqual(last)) waiting.RemoveAt(0);   // 正在回的那句已经进历史了
             _shown = lines.Concat(waiting.SelectMany(HisPic.Split).Select(t => new ChatLine { IsUser = true, Text = t.text, Pic = t.pic, At = _host.Now })).ToList();
             Draw();
         }

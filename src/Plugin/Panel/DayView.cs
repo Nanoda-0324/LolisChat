@@ -115,7 +115,7 @@ namespace LolisChat.Plugin
             _content.Children.Add(Summary(sum, chats, range, DayTimeline.Quests(entries)));
             _content.Children.Add(Morale30(today));
             AddDiary();
-            if (items.Count > 0) _content.Children.Add(PanelParts.Card("时间线", "一天从早上 4 点算起；聊天的内容在「聊天」里。", Timeline(items)));
+            if (items.Count > 0) _content.Children.Add(PanelParts.Card("时间线", "一天从凌晨 4 点算起，聊天内容请在「聊天」里查看。", Timeline(items)));
         }
 
         /// <summary>近 30 天的心气：不管在看哪天，都从今天往前数。</summary>
@@ -144,12 +144,12 @@ namespace LolisChat.Plugin
                 row.Children.Add(box);
             }
             Tile(chats, "你说了几句", SettingsTheme.BlueGray);
-            Tile(s.Talks, "她主动找你", SettingsTheme.BlueGray);
-            Tile(s.Mutters, "嘀咕", SettingsTheme.GrayPurple);
+            Tile(s.Talks, "她主动搭话", SettingsTheme.BlueGray);
+            Tile(s.Mutters, "自言自语", SettingsTheme.GrayPurple);
             Tile(s.Paintings, "画", SettingsTheme.GrayPink);
             Tile(s.Research, "笔记", SettingsTheme.GrayGreen);
             Tile(s.QuestsDone, "委托完成", SettingsTheme.PaleGold);
-            if (s.Activities > 0) Tile(s.Activities, "干完的活", SettingsTheme.GrayGreen);
+            if (s.Activities > 0) Tile(s.Activities, "完成的活动", SettingsTheme.GrayGreen);
             if (s.Pages > 0) Tile(s.Pages, "翻书", SettingsTheme.GrayGreen);
             var panel = new StackPanel();
             panel.Children.Add(row);
@@ -247,7 +247,7 @@ namespace LolisChat.Plugin
                 case DayKind.Mutter:
                 {
                     var t = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = SettingsTheme.BodySize, Foreground = SettingsTheme.Text };
-                    t.Inlines.Add(new System.Windows.Documents.Run(it.Kind == DayKind.Talk ? "找你说　" : "嘀咕　") { FontSize = SettingsTheme.SmallSize, Foreground = SettingsTheme.SubText });
+                    t.Inlines.Add(new System.Windows.Documents.Run(it.Kind == DayKind.Talk ? "主动搭话　" : "自言自语　") { FontSize = SettingsTheme.SmallSize, Foreground = SettingsTheme.SubText });
                     t.Inlines.Add(new System.Windows.Documents.Run("「" + it.Text + "」"));
                     return t;
                 }

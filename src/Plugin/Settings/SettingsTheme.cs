@@ -216,7 +216,7 @@ namespace LolisChat.Plugin
             }
             var wrap = new StackPanel { Orientation = Orientation.Horizontal };
             wrap.Children.Add(box);
-            if (selected == 0) wrap.Children.Add(new TextBlock { Text = "自定", FontSize = SmallSize, Foreground = SubText, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), ToolTip = "细调里的项改过，跟哪一档都对不上" });
+            if (selected == 0) wrap.Children.Add(new TextBlock { Text = "自定", FontSize = SmallSize, Foreground = SubText, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), ToolTip = "细调里的项已修改，与预设档位都不同" });
             return wrap;
         }
 

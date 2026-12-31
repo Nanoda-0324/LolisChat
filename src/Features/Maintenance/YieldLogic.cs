@@ -5,7 +5,7 @@ using LolisChat.Kernel.Settings;
 namespace LolisChat.Features.Maintenance
 {
     /// <summary>全屏时让路：他打游戏、看片时，桌宠整个改用省电的方式跑。</summary>
-    [SettingsSection("yield", "能力与安全", "全屏时让路", Order = 8, Summary = "你全屏玩游戏时，桌宠少占处理器。")]
+    [SettingsSection("yield", "能力与安全", "全屏时让路", Order = 8, Summary = "你全屏玩游戏时，减少桌宠占用的处理器资源。")]
     public sealed class YieldConfig
     {
         [Setting("全屏时让路", Level = SettingLevel.Tune,

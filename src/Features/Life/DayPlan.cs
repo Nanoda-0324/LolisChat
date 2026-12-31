@@ -6,12 +6,12 @@ using LolisChat.Kernel.Settings;
 
 namespace LolisChat.Features.Life
 {
-    [SettingsSection("plan", "她的生活", "小计划", Summary = "早上她给自己定一到三件事，晚上对一下做完没有。", Order = 1.5)]
+    [SettingsSection("plan", "她的生活", "小计划", Summary = "早上她会给自己定一到三件事，晚上核对是否完成。", Order = 1.5)]
     public sealed class PlanConfig
     {
         [Setting("小计划", Switch = true, Hint = "她早上想好今天做什么，聊天时会提到")]
         public bool Enabled { get; set; } = true;
-        [Setting("早上几点后定", Unit = "点", Min = 4, Max = 12, Level = SettingLevel.Tune)]
+        [Setting("早上几点后制定", Unit = "点", Min = 4, Max = 12, Level = SettingLevel.Tune, Keywords = "早上几点后定")]
         public int MakeFromHour { get; set; } = 6;
         [Setting("晚上几点对一下", Unit = "点", Min = 17, Max = 23, Level = SettingLevel.Tune)]
         public int ReviewHour { get; set; } = 21;

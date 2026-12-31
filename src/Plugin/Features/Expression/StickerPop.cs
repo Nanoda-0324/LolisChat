@@ -125,11 +125,14 @@ namespace LolisChat.Plugin
         private Point Outline(double x, double y, BubblePlace.Side side, double toward)
         {
             const double Half = 8;
+            // 小号窄图的短边可能放不下两边的圆角和尾巴，此时尾巴居中。
+            double Along(double start, double length) => length <= 2 * (Round + Half)
+                ? start + length / 2 : Math.Clamp(toward, start + Round + Half, start + length - Round - Half);
             var box = new RectangleGeometry(new Rect(x, y, _wide, _high), Round, Round);
             Point a, b, tip, bendA, bendB;
             if (side == BubblePlace.Side.Above)
             {
-                double at = Math.Clamp(toward, x + Round + Half, x + _wide - Round - Half);
+                double at = Along(x, _wide);
                 (a, b, tip) = (new Point(at - Half, y + _high - 2), new Point(at + Half, y + _high - 2), new Point(at + 4, y + _high + Tail));
                 (bendA, bendB) = (new Point(at - 3, y + _high + Tail * 0.55), new Point(at + Half - 1, y + _high + Tail * 0.45));
             }
@@ -137,7 +140,7 @@ namespace LolisChat.Plugin
             {
                 bool right = side == BubblePlace.Side.Left;   // 卡片在她左边：尾巴在卡片右沿
                 double edge = right ? x + _wide - 2 : x + 2, dir = right ? 1 : -1, out0 = right ? x + _wide : x;
-                double at = Math.Clamp(toward, y + Round + Half, y + _high - Round - Half);
+                double at = Along(y, _high);
                 (a, b, tip) = (new Point(edge, at - Half), new Point(edge, at + Half), new Point(out0 + dir * Tail, at - 5));
                 (bendA, bendB) = (new Point(out0 + dir * Tail * 0.4, at - Half + 1), new Point(out0 + dir * Tail * 0.6, at + 4));
             }

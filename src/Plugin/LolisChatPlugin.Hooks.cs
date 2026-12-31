@@ -85,7 +85,7 @@ namespace LolisChat.Plugin
         /// <summary>她正盯着跨年的倒数：闲时的小动作先停一停。</summary>
         internal bool CountingDown(DateTime at) => LolisChat.Features.Calendar.NewYear.AllEyes(at) && StaysUp(at);
         /// <summary>跨年零点那几分钟，小委托先不结算、不派发、不开口（跟「跨年」的开关）。</summary>
-        internal bool QuestsWait(DateTime at) => LolisChat.Features.Calendar.NewYear.QuestsWait(at) && StaysUp(at);
+        internal bool QuestsWait(DateTime at) => NewYear?.QuestsWait(at) == true;
         /// <summary>那一刻算不算她睡觉的夜里：跨年夜陪着他的时候不算。要问「她该不该在睡」都问这里。</summary>
         internal bool NightAt(DateTime at) => Settings.Night.Value.InWindow(at) && !StaysUp(at);
         /// <summary>她睡着时回绝要她起身的事。</summary>

@@ -250,7 +250,7 @@ internal static partial class Program
         {
             var defaults = Activator.CreateInstance(companion.Type);
             Check(companion.Presets.Count == 2 && companion.Presets.All(p => p.Detect(defaults) == 3), "陪伴的两根档位（黏人、敏感）：代码默认值正好是「平常」那档");
-            Check(companion.Cards.Select(c => c.card).SequenceEqual(new[] { "找你说话", "作息", "心气" }) && companion.Presets[1].Card == "心气", "陪伴一节分三张卡：找你说话、作息、心气");
+            Check(companion.Cards.Select(c => c.card).SequenceEqual(new[] { "主动搭话", "作息", "心气" }) && companion.Presets[1].Card == "心气", "陪伴一节分三张卡：找你说话、作息、心气");
         }
         var quests = described.FirstOrDefault(x => x.Key == "quests");
         if (quests != null)
@@ -362,7 +362,7 @@ internal static partial class Program
             && A("timeline.json") == LegacyAction.Journal && A("bubble.json.bak1213") == LegacyAction.Archive && A("memory_patch.json.20261202-173911.applied") == LegacyAction.Archive
             && A("say.flag") == LegacyAction.Drop && A("settings_preview") == LegacyAction.Drop && A("chat_archive") == LegacyAction.Move && A("weird.dat") == LegacyAction.Unknown, "迁移计划：每个文件的去处");
         string report = LegacyLayout.Report(plan);
-        Check(report.Contains("不认识，留在原地") && report.Contains("weird.dat") && report.Contains("转成事件簿"), "报告列出每一项，不认识的单独标出");
+        Check(report.Contains("不认识，留在原处") && report.Contains("weird.dat") && report.Contains("转成事件簿"), "报告列出每一项，不认识的单独标出");
 
         var log = new MemoryLog();
         var backups = new BackupKeeper(layout.BackupsDir, clock, log, keep: 2);

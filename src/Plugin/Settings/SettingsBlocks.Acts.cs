@@ -9,7 +9,7 @@ using LolisChat.Kernel.World;
 
 namespace LolisChat.Plugin
 {
-    // 设置页上手搭的内容：「LolisActions」页（动作 mod 的设置），和概览里「搭配的 mod」。登记在 SettingsBlocks.cs 的 Register 里。
+    // 设置页上手搭的内容：「LolisActions」页（动作 mod 的设置），和概览里「搭配的模组」。登记在 SettingsBlocks.cs 的 Register 里。
     internal static partial class SettingsBlocks
     {
         /// <summary>「LolisActions」页最上面：装没装、会多少个，低落时的要不要。</summary>
@@ -23,8 +23,8 @@ namespace LolisChat.Plugin
                 Children =
                 {
                     SettingsTheme.Body(ours.Count == 0
-                        ? $"没装动作 mod「LolisActions」，现在有 {known.Count} 个动作。"
-                        : $"装着 LolisActions，一共 {ours.Count} 个动作" + (low > 0 ? $"，其中 {low} 个只在低落时用。" : "。")),
+                        ? $"没有安装动作模组「LolisActions」，目前有 {known.Count} 个动作。"
+                        : $"已安装 LolisActions，共 {ours.Count} 个动作" + (low > 0 ? $"，其中 {low} 个只在低落时用。" : "。")),
                     v.RowFor("companion", "morale.lowActions"),
                 },
             };
@@ -37,7 +37,7 @@ namespace LolisChat.Plugin
             if (v.Host.Kernel?.Partners is not { } set) { panel.Children.Add(SettingsTheme.Small("（内核没启动，认不了）", SettingsTheme.Faint)); return panel; }
             foreach (var part in Partners.All.GroupBy(p => p.Ours))
             {
-                var head = SettingsTheme.Small(part.Key ? "LolisChat 的子 mod" : "别家的 mod");
+                var head = SettingsTheme.Small(part.Key ? "LolisChat 的子模组" : "其他模组");
                 head.Margin = new Thickness(0, part.Key ? 0 : 12, 0, 2);
                 panel.Children.Add(head);
                 foreach (var p in part)
@@ -64,7 +64,7 @@ namespace LolisChat.Plugin
                     panel.Children.Add(line);
                 }
             }
-            var foot = SettingsTheme.Small("都在创意工坊，装好后重启 VPet。", SettingsTheme.Faint);
+            var foot = SettingsTheme.Small("都在创意工坊，安装后重启 VPet 生效。", SettingsTheme.Faint);
             foot.Margin = new Thickness(0, 10, 0, 0);
             panel.Children.Add(foot);
             return panel;

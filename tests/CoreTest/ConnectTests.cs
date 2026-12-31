@@ -18,6 +18,7 @@ internal static partial class Program
         Troubles();
         await SlowFetch();
         await ThinkingSwitchTests();
+        await UnfinishedTests();
     }
 
     private static void PresetTable()
@@ -87,7 +88,7 @@ internal static partial class Program
         string url = $"http://127.0.0.1:{((IPEndPoint)server.LocalEndpoint).Port}/v1";
         async Task<Exception> Fails(Func<Task> go) { try { await go(); return null; } catch (Exception ex) { return ex; } }
         var slow = await Fails(() => ModelApi.FetchModelsAsync(url, "k", default, waitSeconds: 1));
-        Check(slow is TimeoutException && slow.Message == "超时，1 秒没有回音" && ConnectTrouble.Explain(slow.Message)?.kind == ConnectTrouble.NoNet, "一直不回：超时，说得出来：" + slow?.Message);
+        Check(slow is TimeoutException && slow.Message == "超时，1 秒没有响应" && ConnectTrouble.Explain(slow.Message)?.kind == ConnectTrouble.NoNet, "一直不回：超时，说得出来：" + slow?.Message);
         using var stop = new CancellationTokenSource(200);
         var gone = await Fails(() => ModelApi.FetchModelsAsync(url, "k", stop.Token, waitSeconds: 20));
         Check(gone is OperationCanceledException, "他换了地址、走开了：是取消，不是超时");

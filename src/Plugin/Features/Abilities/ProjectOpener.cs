@@ -27,15 +27,15 @@ namespace LolisChat.Plugin
 
         public string? Switch(string name, string dir) => _host.MW.Dispatcher.Invoke(() =>
         {
-            if (_host.WorkBusy) return "工作台正在干活，干完再切";
-            if (WorkbenchView.HasDraft) return "工作台的输入框里有没发的字，发掉或者删掉再切";
-            if (ProjectOpening.Folder(_host.Projects.Find(name)) != dir) return "它刚改过，再打开一次";
+            if (_host.WorkBusy) return "工作台正在做任务，请等它做完再切换";
+            if (WorkbenchView.HasDraft) return "工作台的输入框里有没发送的内容，请先发送或删除，再切换";
+            if (ProjectOpening.Folder(_host.Projects.Find(name)) != dir) return "这个项目刚改过，请再打开一次";
             bool ok = false;
             if (!_act(() => ok = WorkbenchView.Switch(_host, name))) return Closed;
-            return ok ? null : "现在这个项目的记录存不上，或者项目列表读不到，过一会儿再试";
+            return ok ? null : "当前项目的记录无法保存，或者项目列表无法读取，请过一会儿再试";
         });
 
-        private const string Closed = "开关刚关上";
+        private const string Closed = "开关刚刚关闭";
 
         public OpenedFolder Open(string dir)
         {
@@ -55,7 +55,7 @@ namespace LolisChat.Plugin
             catch (Exception ex)
             {
                 Log.Write("打开项目：启动不了 " + ex.Message);
-                return "Windows 没让它启动";   // 系统的原话里带着程序和项目的路径，这句会进聊天，不能照抄
+                return "Windows 没能启动它";   // 系统的原话里带着程序和项目的路径，这句会进聊天，不能照抄
             }
         }
 

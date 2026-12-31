@@ -155,6 +155,19 @@ internal static partial class Program
             await (Task)Call(notes, "WriteWaitingAsync");
             Ok(Count() == sent && Directory.GetFiles(dir, "*.md").Length == 2,
                 "游记：补写前复核今天的上限，不多问一次", $"额外请求 {Count() - sent}");
+            Call(Get(Get(mod, "Settings"), "Store"), "PatchSection", "hours", new System.Collections.Generic.Dictionary<string, System.Text.Json.Nodes.JsonNode>
+            {
+                ["profiles"] = System.Text.Json.Nodes.JsonNode.Parse("""[{"id":"busy","name":"忙","enabled":true,"write":false,"quest":false,"needs":false,"spans":[{"days":"Daily","from":"00:00","to":"24:00"}]}]""")
+            });
+            var test = await (Task<string>)Call(Get(Get(mod, "Kernel"), "Console"), "RunAsync", "游记 试写 山里 40");
+            Ok(Count() == sent + 1 && test.Contains("这次写的") && Directory.GetFiles(dir, "*.md").Length == 2,
+                "时段停用自动写作时，手动试写照发且不落盘", test);
+            foreach (var command in new[] { "委托 试说 pat", "委托 试说 note", "讨吃的 试说 饿" })
+            {
+                int beforeTry = Count();
+                var line = await (Task<string>)Call(Get(Get(mod, "Kernel"), "Console"), "RunAsync", command);
+                Ok(Count() == beforeTry + 1 && !line.Contains("没说成"), command + " 不被自动时段拦下", line);
+            }
             Console.WriteLine(bad == 0 ? "全部通过" : $"有 {bad} 条不对");
             if (bad > 0) throw new InvalidOperationException("游记有不对的");
             return;

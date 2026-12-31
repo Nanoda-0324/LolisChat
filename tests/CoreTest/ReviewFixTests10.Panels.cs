@@ -162,7 +162,7 @@ internal static partial class Program
 
     private static void FixSettingsTestLog()
     {
-        foreach (string stage in new[] { "测试看图接口", "试搜", "拉取绘画模型", "测试绘画接口", "试画一张，一般几十秒" })
+        foreach (string stage in new[] { "测试看图接口", "试搜", "拉取绘画模型", "抓取绘画模型", "测试绘画接口", "试画一张，一般几十秒" })
         {
             string line = Log.Redact($"[2026-06-22 09:12:00] 设置页：{stage}，没成：HTTP 401 错误 MockZXkey");
             Check(Diagnosis.IsProblemEntry(line) && Diagnosis.Scrub(line).Contains(stage) && !Diagnosis.Scrub(line).Contains("MockZXkey"),

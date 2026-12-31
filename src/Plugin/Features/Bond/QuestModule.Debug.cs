@@ -63,10 +63,10 @@ namespace LolisChat.Plugin
         private Task<string> Rehearse(string raw)
         {
             raw = raw.ToLowerInvariant();
-            if (raw.Contains("note")) return _host.Rehearse("小纸条", NoteRequest("他今天把你托他的事做完了（投喂：零食），谢谢他"));
+            if (raw.Contains("note")) return _host.Rehearse("小纸条", NoteRequest("他今天把你托他的事做完了（投喂：零食），谢谢他", byUser: true));
             if (DebugPick(raw, _k.Clock.Now) is not { } q) return Task.FromResult($"「{raw}」出不了题");
             bool report = raw.Contains("报喜");
-            return _host.Rehearse(QuestText.Title(q) + (report ? " 报喜" : ""), LineRequest(report ? QuestPrompts.Report(q, q.Daily && Cfg.Cuddle) : QuestPrompts.Announce(q)));
+            return _host.Rehearse(QuestText.Title(q) + (report ? " 报喜" : ""), LineRequest(report ? QuestPrompts.Report(q, q.Daily && Cfg.Cuddle) : QuestPrompts.Announce(q), byUser: true));
         }
     }
 }

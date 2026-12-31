@@ -117,16 +117,16 @@ internal static partial class Program
         FrameworkElement Side() => (FrameworkElement)GetField(View("工作台"), "_side");
         Border Tip(string tip) => Inside(View("工作台")).OfType<Border>().FirstOrDefault(b => b.IsVisible && b.ToolTip as string == tip);
         double room = await Ui(() => { Panel().UpdateLayout(); return ((FrameworkElement)GetField(View("工作台"), "_scroll")).ActualWidth; });
-        Ok(await Ui(() => Side().IsVisible && Tip("摊开项目栏") == null), "工作台：项目栏平时摆着");
+        Ok(await Ui(() => Side().IsVisible && Tip("展开项目栏") == null), "工作台：项目栏平时摆着");
         await Ui(() => Click(Tip("收起项目栏")));
         double now = await Ui(() => { Panel().UpdateLayout(); return ((FrameworkElement)GetField(View("工作台"), "_scroll")).ActualWidth; });
-        string left = await Ui(() => string.Join("", Inside(Tip("摊开项目栏")).OfType<TextBlock>().Select(t => t.Text)));
+        string left = await Ui(() => string.Join("", Inside(Tip("展开项目栏")).OfType<TextBlock>().Select(t => t.Text)));
         Ok(await Ui(() => !Side().IsVisible) && now > room + 150 && left.Contains((string)Get(Get(mod, "Projects"), "Current")), "收起：地方让给对话，顶上还写着现在是哪个项目", $"{room:0} → {now:0} {left}");
         await Ui(() => Panel().Close()); await Open("工作台");
-        Ok(await Ui(() => { Panel().UpdateLayout(); return !Side().IsVisible && Tip("摊开项目栏") != null; }) && File.ReadAllText(state).Contains("\"projectsFolded\": true", StringComparison.OrdinalIgnoreCase), "关了再开：还收着", File.ReadAllText(state));
+        Ok(await Ui(() => { Panel().UpdateLayout(); return !Side().IsVisible && Tip("展开项目栏") != null; }) && File.ReadAllText(state).Contains("\"projectsFolded\": true", StringComparison.OrdinalIgnoreCase), "关了再开：还收着", File.ReadAllText(state));
         await Snap(Panel, "工作台_收起");
-        await Ui(() => Click(Tip("摊开项目栏")));
-        Ok(await Ui(() => { Panel().UpdateLayout(); return Side().IsVisible && Tip("摊开项目栏") == null; }), "点小箭头：回来了");
+        await Ui(() => Click(Tip("展开项目栏")));
+        Ok(await Ui(() => { Panel().UpdateLayout(); return Side().IsVisible && Tip("展开项目栏") == null; }), "点小箭头：回来了");
         await Snap(Panel, "工作台_摊开");
 
         // ---- 她的作品：放在数据目录里，设置里有地方打开 ----
@@ -171,7 +171,7 @@ internal static partial class Program
         Ok(await Ui(Tiles) == 27, "点「再看」：全摆出来");
         Ok(await Soon(() => Photo_("今天0").Background is ImageBrush && Photo_("今天26").Background is ImageBrush), "小图在后台解出来了");
         await Ui(() => Click(Pressable(View("相册"), PhotoHead(-1))));
-        Ok(await Ui(Tiles) == 29 && await Soon(() => Photo_("昨天的").Background is ImageBrush && Photo_("坏的").Child is TextBlock { Text: "（图打不开）" }), "点开昨天那堆；坏图写「打不开」，不影响别的");
+        Ok(await Ui(Tiles) == 29 && await Soon(() => Photo_("昨天的").Background is ImageBrush && Photo_("坏的").Child is TextBlock { Text: "（图片无法打开）" }), "点开昨天那堆；坏图写「打不开」，不影响别的");
         await Ui(() => Click(Pressable(View("相册"), PhotoHead(0))));
         Ok(await Ui(Tiles) == 2, "收起今天那堆");
         await Open("聊天"); await Open("相册");

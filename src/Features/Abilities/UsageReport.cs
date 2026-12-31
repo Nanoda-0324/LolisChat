@@ -235,9 +235,9 @@ namespace LolisChat.Features.Abilities
             if (tag.StartsWith("proactive")) return "主动搭话";
             if (tag == "monologue") return "自言自语";
             if (tag == "codemate") return "陪写代码";
-            if (tag == "selfcare") return "自理挑活";
-            if (tag == "selfcare-ask") return "想去干活，来问你";
-            if (tag == "moments-ask") return "饿了闷了，来找你";
+            if (tag == "selfcare") return "自理时选活动";
+            if (tag == "selfcare-ask") return "想去工作，来问你";
+            if (tag == "moments-ask") return "饿了或者无聊，来找你";
             if (tag == "vision") return "看图";
             if (tag == "diary") return "日记";
             if (tag == "memory-tidy") return "记忆整理（一次性）";

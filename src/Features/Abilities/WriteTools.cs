@@ -82,7 +82,7 @@ namespace LolisChat.Features.Abilities
             {
                 long size = new FileInfo(full).Length;
                 var file = size > WriteGuard.MaxCompareBytes ? null : TextFile.Decode(File.ReadAllBytes(full));
-                old = file?.Name == null ? $"（原来的内容{(file == null ? "太大" : "不是文本")}，{size:N0} 字节，会整个换掉）" : file.Text;
+                old = file?.Name == null ? $"（原来的内容{(file == null ? "太大" : "不是文本")}，无法逐行比较，共 {size:N0} 字节，会被全部替换）" : file.Text;
             }
             return TextDiff.Lines(old, content);
         }

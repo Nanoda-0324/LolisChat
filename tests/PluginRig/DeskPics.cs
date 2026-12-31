@@ -13,6 +13,13 @@ using VPet_Simulator.Core;
 /// <summary>桌面上的表情，接在 pics 后面跑：图库里一张都没有，只用自己放进文件夹的几张。</summary>
 internal static partial class Program
 {
+    private static volatile bool _mineOnUi, _mineRead;
+    private static void MineScanned()
+    {
+        if (Application.Current.Dispatcher.CheckAccess()) _mineOnUi = true;
+        _mineRead = true;
+    }
+
     private static async Task DeskStickers(object mod, Action<bool, string, string> ok, Func<string, string, Task<string>> turn, Func<string, Func<FrameworkElement>, Task> snap)
     {
         object desk = Get(mod, "DeskPics"), pop = Get(desk, "Pop"), section = Get(Get(Get(mod, "Settings"), "Bubble"), "Section");
@@ -43,6 +50,11 @@ internal static partial class Program
             Save("开心/虚构抠图.png", new PngBitmapEncoder(), (Colors.Plum, new Rect(150, 100, 100, 200)));
             Save("开心/虚构动图.gif", new GifBitmapEncoder(), (Colors.Red, all), (Colors.Blue, all));
         });
+
+        await Ui(() => { Change("deskPics", true); Change("deskPics", false); });
+        await Task.Delay(900);
+        ok(!await Ui(Open), "开了立即关，启用时的自动预览不再弹出", await Ui(Name));
+        await Ui(() => Call(pop, "Gone"));
 
         // ---- 打开：当场来一张 ----
         Change("deskPics", true);
@@ -112,6 +124,27 @@ internal static partial class Program
         string rows = ReadShared(Path.Combine(_root, "data", "logs", "log.txt"));
         ok(rows.Contains("张挑（他要的") && rows.Contains("张挑（对得上他的话，配 tease happy") && !rows.Contains("张挑（哈哈哈"), "日志写着给了几张、因为什么，不写他的原话", string.Join("｜", rows.Split('\n').Where(l => l.Contains("张挑（"))));
 
+        // 小号卡片的短边可能放不下两个圆角和尾巴，左右摆扁图、上方摆长图都要画得出来。
+        await Ui(() =>
+        {
+            var side = T("LolisChat.Features.Expression.BubblePlace+Side");
+            foreach (string where in new[] { "Left", "Right", "Above" })
+            {
+                bool above = where == "Above";
+                var image = new WriteableBitmap(above ? 50 : 300, above ? 300 : 50, 96, 96, PixelFormats.Bgra32, null);
+                var art = Activator.CreateInstance(T("LolisChat.Plugin.PicArt"), new BitmapSource[] { image }, new[] { TimeSpan.Zero });
+                Call(pop, "Dress", art, "虚构窄图", 72d);
+                string what = "小号窄图的尾巴能画出来：" + where;
+                try
+                {
+                    var tip = (Point)Call(pop, "Outline", 0d, 0d, Enum.Parse(side, where), 0d);
+                    ok(above ? tip.X > 0 && tip.X < 46 : tip.Y > 0 && tip.Y < 46, what, tip.ToString());
+                }
+                catch (System.Reflection.TargetInvocationException ex) { ok(false, what, ex.InnerException?.Message); }
+            }
+            Call(pop, "Gone");
+        });
+
         // ---- 怪图片：坏的、特别窄长的、特别大的、改了后缀的 ----
         string odd = Path.Combine(mine, "难过"); Directory.CreateDirectory(odd);
         File.WriteAllText(Path.Combine(odd, "虚构坏图.png"), "不是图片"); File.WriteAllBytes(Path.Combine(odd, "虚构半截.gif"), File.ReadAllBytes(Path.Combine(mine, "开心/虚构动图.gif")).Take(900).ToArray());
@@ -134,7 +167,7 @@ internal static partial class Program
         ok(await Show("虚构满幅") == "虚构满幅", "坏图之后，好图照样冒", await Ui(Name)); await Ui(() => Call(pop, "Gone"));
 
         // ---- 隔一阵自己冒 ----
-        object World() { var w = Call(Call(Get(Get(mod, "Kernel"), "World"), "Refresh", DateTime.Now), "<Clone>$"); Set(w, "QuietHours", false); return w; }   // 台架里整天都算安静时段：这儿当作不是
+        object World() { var w = Call(Call(Get(Get(mod, "Kernel"), "World"), "Refresh", DateTime.Now), "<Clone>$"); Set(w, "QuietHours", false); SetField(Get(Get(mod, "Kernel"), "World"), "_current", w); return w; }   // 台架里整天都算安静时段：这儿当作不是
         async Task Beat() { SetField(desk, "_next", (DateTime?)DateTime.Now.AddHours(-1)); await (Task)Call(desk, "Tick", World()); }
         string Hold() => (string)T("LolisChat.Features.Expression.DeskPics").GetMethod("Hold", Any).Invoke(null, new[] { World() });
         await Beat(); ok(!await Ui(Open), "刚说过话：到点了也先不冒", null);
@@ -146,7 +179,17 @@ internal static partial class Program
 
         // ---- 取图要花一点时间：这工夫里变了 ----
         Task Clear() => Ui(() => { _main.MsgBar.ForceClose(); _main.ToolBar.Visibility = Visibility.Collapsed; Call(pop, "Gone"); });   // 钟拨过，她可能自己又说了一句
-        await Clear(); Task coming = Beat(); await Ui(() => _main.ToolBar.Show()); await coming; await Task.Delay(300);
+        await Clear();
+        Task coming = await Ui(() =>
+        {
+            Task load = Beat();
+            var late = World();
+            Set(late, "QuietHours", true);
+            return load;
+        });
+        await coming;
+        ok(!await Ui(Open) && (DateTime?)GetField(desk, "_next") < DateTime.Now, "取图时进入安静时段，先不冒且仍留一张", await Ui(Name));
+        await Clear(); coming = Beat(); await Ui(() => _main.ToolBar.Show()); await coming; await Task.Delay(300);
         ok(!await Ui(Open) && (DateTime?)GetField(desk, "_next") < DateTime.Now, "取图的工夫他打开了菜单：先不冒，这张还欠着", GetField(desk, "_next")?.ToString());
         await Clear(); coming = Beat(); await Ui(() => Change("deskPics", false)); await coming; await Task.Delay(300);
         ok(!await Ui(Open), "取图的工夫他关了开关：不冒", await Ui(Name));
@@ -155,7 +198,13 @@ internal static partial class Program
         ok(await Soon(Open, 3) && (DateTime?)GetField(desk, "_next") < DateTime.Now.AddHours(1), "电脑的钟往回拨了三天：不会三天都不冒", $"{GetField(desk, "_next")}，占着 {await Ui(() => Call(desk, "Taken"))}");
 
         // ---- 设置页 ----
+        var probe = new HarmonyLib.Harmony("lolischat.rig.mine");
+        var scan = T("LolisChat.Plugin.ChatPicModule").GetProperty("MineCount", Any).GetGetMethod(true);
+        probe.Patch(scan, new HarmonyLib.HarmonyMethod(typeof(Program).GetMethod(nameof(MineScanned), Any)));
         await Ui(() => GoPage("表现"));
+        bool counted = await Soon(() => _mineRead && Words((FrameworkElement)PageBody).Contains("已添加 3 张图片"));
+        probe.Unpatch(scan, HarmonyLib.HarmonyPatchType.Prefix, probe.Id);
+        ok(counted && !_mineOnUi, "设置页在后台数自加表情，不在界面线程遍历目录", null);
         string look = await Ui(() => Words((FrameworkElement)PageBody));
         ok(look.Contains("桌面表情") && look.Contains("图片大小") && look.Contains("出现频率") && look.Contains("已添加 3 张图片"), "设置「表现」有一张「桌面表情」；自己加的图数得出几张", look);
         foreach (string card in new[] { "发表情", "桌面表情" }) await snap("设置卡_" + card, () => Up(Inside(PageBody).OfType<TextBlock>().First(t => t.Text == card)));

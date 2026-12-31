@@ -57,6 +57,8 @@ namespace LolisChat.Core
         public bool ThinkingParam { get; set; } = true;
         /// <summary>思考档位的写法：deepseek（reasoning_effort low/high/max）/ openai（low/medium/high，关 = none）/ enable_thinking（只有开和关）/ none（不发）。</summary>
         public string EffortStyle { get; set; } = "openai";
+        /// <summary>关不掉思考的模型（连通测试时怎么写都还在想）：叫它别想的请求改发最低一档，上限也多留。</summary>
+        public bool AlwaysThinks { get; set; }
         /// <summary>每百万 token 的价格：缓存命中输入 / 未命中输入 / 输出。全 0 = 不算钱。</summary>
         public double PriceHit { get; set; }
         public double PriceMiss { get; set; }
@@ -75,11 +77,11 @@ namespace LolisChat.Core
 
         internal bool SameAs(ModelProfile p) => p != null && Name == p.Name && BaseUrl == p.BaseUrl &&
             ApiKey == p.ApiKey && _lockedKey == p._lockedKey && Model == p.Model && ThinkingParam == p.ThinkingParam &&
-            EffortStyle == p.EffortStyle && PriceHit == p.PriceHit && PriceMiss == p.PriceMiss && PriceOut == p.PriceOut &&
+            EffortStyle == p.EffortStyle && AlwaysThinks == p.AlwaysThinks && PriceHit == p.PriceHit && PriceMiss == p.PriceMiss && PriceOut == p.PriceOut &&
             Currency == p.Currency && OffPeakFactor == p.OffPeakFactor;
 
         /// <summary>价格的一行说明，如「命中 0.006 / 未命中 0.30 / 输出 1.20 USD 每百万，闲时 ×0.5」。</summary>
-        public string PriceText() => !HasPrice ? "没设价格（不算钱）"
+        public string PriceText() => !HasPrice ? "没有设置价格（不计入花费）"
             : Num.Format($"命中 {PriceHit:0.###} / 未命中 {PriceMiss:0.###} / 输出 {PriceOut:0.###} {Currency} 每百万 token")
                 + (OffPeakFactor < 1 ? Num.Format($"，闲时 ×{OffPeakFactor:0.##}") : "");
     }
@@ -144,9 +146,9 @@ namespace LolisChat.Core
             if (p == null && !canSave) p = FromLastGood(path);
             Report(path, r.State switch
             {
-                ReadState.FromBackup => "models.json 坏了，改用上一版备份（.bak）：" + r.Error,
-                ReadState.Unavailable => "models.json 暂时读不到，" + FallbackText(p != null) + "，文件没动：" + r.Error,
-                ReadState.Damaged => "models.json 读不出来，" + FallbackText(p != null) + "，文件没动：" + r.Error,
+                ReadState.FromBackup => "models.json 已损坏，改用上一版备份（.bak）：" + r.Error,
+                ReadState.Unavailable => "models.json 暂时无法读取，" + FallbackText(p != null) + "，文件没有改动：" + r.Error,
+                ReadState.Damaged => "models.json 已损坏，" + FallbackText(p != null) + "，文件没有改动：" + r.Error,
                 _ => null,
             });
             if (p == null)
@@ -191,7 +193,7 @@ namespace LolisChat.Core
             return good == null ? null : ParseValid(good);
         }
 
-        private static string FallbackText(bool hasGood) => hasGood ? "先用上次读到的那份" : "先按 config.json 里的接口顶着";
+        private static string FallbackText(bool hasGood) => hasGood ? "先使用上次读取到的内容" : "先使用 config.json 里的接口";
 
         // 临时视图可以继续对话，但不能把过期或不完整的列表写回去。
         private bool _readOnly;
@@ -261,8 +263,8 @@ namespace LolisChat.Core
         internal void RemoveEntry(ModelProfile before, string active)
         {
             int i = CheckEntry(before, active);
-            if (Items.Count <= 1) throw new InvalidOperationException("至少留一份");
-            if (Current == before.Name) throw new InvalidOperationException("正在用的这份不能删，先切到别的");
+            if (Items.Count <= 1) throw new InvalidOperationException("至少要保留一份档案");
+            if (Current == before.Name) throw new InvalidOperationException("正在使用的档案不能删除，请先切换到别的档案");
             Items.RemoveAt(i);
         }
 
@@ -287,7 +289,7 @@ namespace LolisChat.Core
         public static Dictionary<string, object> ConfigPatch(ModelProfile p) => new Dictionary<string, object>
         {
             ["ApiBaseUrl"] = p.BaseUrl ?? "", ["ApiKey"] = p.StoredKey, ["Model"] = p.Model ?? "",
-            ["ThinkingParam"] = p.ThinkingParam, ["EffortStyle"] = p.EffortStyle ?? "none", ["Profile"] = p.Name,
+            ["ThinkingParam"] = p.ThinkingParam, ["EffortStyle"] = p.EffortStyle ?? "none", ["AlwaysThinks"] = p.AlwaysThinks, ["Profile"] = p.Name,
         };
     }
 }

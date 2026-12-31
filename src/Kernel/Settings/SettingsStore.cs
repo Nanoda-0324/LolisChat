@@ -273,8 +273,8 @@ namespace LolisChat.Kernel.Settings
         {
             ValidateKeys(next);   // 导入的节还可能没展开，不能等写盘后的 Tally 才发现重名
             // 暂时读不到：内存里那份可能是空的，写下去就把原文件盖了。这次写失败，等读到了再说
-            if (_locked && _unreadable) throw new IOException("损坏的 settings.json 暂时读不到，没能留底，已停止保存");
-            if (_locked) throw new IOException("settings.json 或它的备份暂时读不到（被别的程序占着），这次先不写");
+            if (_locked && _unreadable) throw new IOException("损坏的 settings.json 暂时无法读取，未能备份，已停止保存");
+            if (_locked) throw new IOException("settings.json 或它的备份暂时无法读取（被其他程序占用），这次先不写入");
             if (_unreadable)
             {
                 try
@@ -285,7 +285,7 @@ namespace LolisChat.Kernel.Settings
                     File.Copy(_path, keep, overwrite: false);
                     _log.Write("设置", $"settings.json 读不懂，原文件留在 {System.IO.Path.GetFileName(keep)}，按现在的设置重写");
                 }
-                catch (Exception ex) { throw new IOException("损坏的 settings.json 没能留底，已停止保存", ex); }
+                catch (Exception ex) { throw new IOException("损坏的 settings.json 未能备份，已停止保存", ex); }
             }
             // 读不懂的那份别留成 .bak：.bak 里是上一次能用的
             AtomicFile.Write(_path, next.ToJsonString(KernelJson.Settings), keepBackup: !_unreadable);

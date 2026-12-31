@@ -14,16 +14,16 @@ namespace LolisChat.Features.Companion
     [SettingsSection("night", "陪伴", "作息", Order = 3)]
     public sealed class NightSleepConfig
     {
-        [Setting("夜间睡眠", Hint = "到点她自己去睡，叫醒了过会儿又睡")]
+        [Setting("夜间睡眠", Hint = "到时间她会自己去睡，叫醒后过一会儿会再睡")]
         public bool Enabled { get; set; } = true;
         [Setting("睡觉：从", Format = SettingFormat.Time)]
         public string From { get; set; } = "23:00";
         [Setting("睡觉：到", Format = SettingFormat.Time)]
         public string To { get; set; } = "08:00";
         /// <summary>夜里最后一次互动之后静默多久自己睡（0~720）。</summary>
-        [Setting("夜里被叫醒后多久没动静再睡", Unit = "分钟", Level = SettingLevel.Tune, Min = 0, Max = 720)]
+        [Setting("夜里被叫醒后，多久没有互动就再睡", Unit = "分钟", Level = SettingLevel.Tune, Min = 0, Max = 720, Keywords = "夜里被叫醒后多久没动静再睡")]
         public double IdleSleepMinutes { get; set; } = 15;
-        [Setting("睡前那句", Hint = "一行一句，随机挑", Rows = 4, Level = SettingLevel.Tune)]
+        [Setting("睡前说的话", Hint = "一行一句，随机挑", Rows = 4, Level = SettingLevel.Tune, Keywords = "睡前那句")]
         public string[] Lines { get; set; } =
         {
             "……我先躺了。你还要折腾就折腾，别太晚，喵。",

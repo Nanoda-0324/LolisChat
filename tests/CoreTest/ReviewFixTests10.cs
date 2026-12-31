@@ -371,7 +371,7 @@ internal static partial class Program
             Check(result.Contains("PrivateOutput") && File.ReadAllText(log).Contains("退出码 0") && !File.ReadAllText(log).Contains("PrivateOutput"), "工作台确认：返回正文，日志只写退出码");
         }
         finally { Log.Path = old; }
-        foreach (string title in new[] { "执行命令", "新建文件", "改长期记忆", "用外来工具" })
+        foreach (string title in new[] { "执行命令", "新建文件", "改文件", "修改文件", "改长期记忆", "修改长期记忆", "用外来工具", "使用外部工具" })
             Check(!Diagnosis.Scrub($"[2026-06-22 09:12:00] 工作台：{title}要先问他（PrivateReason）：PrivateSample").Contains("Private"),
                 "工作台确认：旧日志导出略去原因和正文 " + title);
     }

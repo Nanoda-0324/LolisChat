@@ -20,7 +20,7 @@ namespace LolisChat.Plugin
             var h = v.Host;
             var panel = new StackPanel();
             var status = SettingsTheme.Small("", SettingsTheme.SubText);
-            void Refresh() => status.Text = h.Focus == null ? "（专心计时没启动）" : h.Focus.Describe() ?? "现在没在专心。";
+            void Refresh() => status.Text = h.Focus == null ? "（专心计时没启动）" : h.Focus.Describe() ?? "现在没有在专心计时。";
             panel.Children.Add(status);
             void Go(string arg) { if (h.Focus == null) return; v.Toast(h.Focus.Run(arg), undo: false); Refresh(); }
             var fc = h.Settings.Focus.Value;
@@ -53,14 +53,14 @@ namespace LolisChat.Plugin
                     Log.Write("设置页：回复长短 → " + (on ? "详尽" : "简短"));
                     v.Toast("已保存 · 回复长短 → " + (on ? "详尽" : "按人设说短话"), undo: false);
                 }
-                catch (Exception ex) { v.Toast("没存上：" + ex.Message, undo: false, error: true); }
+                catch (Exception ex) { v.Toast("未能保存：" + ex.Message, undo: false, error: true); }
             }
             sw.Checked += (_, __) => Write(true);
             sw.Unchecked += (_, __) => Write(false);
             var row = new DockPanel { Margin = new Thickness(0, 6, 0, 6) };
             DockPanel.SetDock(sw, Dock.Right);
             row.Children.Add(sw);
-            row.Children.Add(new StackPanel { Children = { SettingsTheme.Body("回复详尽"), SettingsTheme.Small("平时一到三句，打开后她会讲得更细", SettingsTheme.Faint) } });
+            row.Children.Add(new StackPanel { Children = { SettingsTheme.Body("回复详尽"), SettingsTheme.Small("平时一到三句，开启后她会讲得更详细", SettingsTheme.Faint) } });
             panel.Children.Add(row);
             panel.Children.Add(TextFile(v, "core_memory.md", "手写核心记忆", 6, rebuild: true, "她每次说话都带着，写最要紧的几条").Root);
             return panel;
@@ -73,7 +73,7 @@ namespace LolisChat.Plugin
             var panel = new StackPanel();
             panel.Children.Add(Note("输入「/5 8」给她刚说的那句打 8 分。"));
             string stats;
-            if (!File.Exists(p)) stats = "本子还不存在，第一次 /5 时会新建。";
+            if (!File.Exists(p)) stats = "发言本还不存在，第一次使用 /5 时会自动新建。";
             else
             {
                 string md = File.ReadAllText(p);
@@ -99,10 +99,10 @@ namespace LolisChat.Plugin
             var d = h.SpeakDrive;
             var cfg = h.ProactiveConfig.Drive;
             if (d == null) return Note("（主动搭话模块没启动）");
-            if (h.ProactiveConfig.OnlyAsked) return Note("对话模式是「被动应答」，开口欲停着", SettingsTheme.Faint);
+            if (h.ProactiveConfig.OnlyAsked) return Note("对话模式是「被动应答」，开口欲已暂停", SettingsTheme.Faint);
             return Note(Num.Format($"现在开口欲 {d.Value:0}，每分钟开口概率 {LolisChat.Features.Companion.SpeakDrive.Probability(d.Value, cfg):P1}")
-                + (d.ColdUntil > h.Now ? $"；被晾着，{d.ColdUntil:HH:mm} 前懒得开口" : "")
-                + (d.AwaitingSince > DateTime.MinValue ? $"；{d.AwaitingSince:HH:mm} 主动说了话，在等你回" : ""), SettingsTheme.Faint);
+                + (d.ColdUntil > h.Now ? $"，没得到回应，{d.ColdUntil:HH:mm} 前不太想开口" : "")
+                + (d.AwaitingSince > DateTime.MinValue ? $"，{d.AwaitingSince:HH:mm} 已主动搭话，等待你回复" : ""), SettingsTheme.Faint);
         }
 
         private static FrameworkElement MoraleNow(SettingsView v)
@@ -111,7 +111,7 @@ namespace LolisChat.Plugin
             var m = h.Morale;
             if (m == null) return Note("（主动搭话模块没启动）");
             var cfg = h.ProactiveConfig.Morale;
-            return Note($"现在 {m.Value:0} · " + (m.Word(cfg)?.Replace("心气：", "") ?? m.Level) + Num.Format($"；开口欲涨速 ×{m.Rate(cfg):0.##}")
+            return Note($"现在 {m.Value:0} · " + (m.Word(cfg)?.Replace("心气：", "") ?? m.Level) + Num.Format($"，开口欲增长速度 ×{m.Rate(cfg):0.##}")
                 + (m.LastUserTalk > DateTime.MinValue ? $"；你上次跟她说话 {m.LastUserTalk:MM-dd HH:mm}" : ""), SettingsTheme.Faint);
         }
 
@@ -134,7 +134,7 @@ namespace LolisChat.Plugin
                 }
                 spend = $"画画花费（含问她画什么）：今天 {Part("today")}，近 30 天 {Part("month")}";
             }
-            catch (Exception ex) { spend = "花费读不出来：" + ex.Message; }
+            catch (Exception ex) { spend = "无法读取花费：" + ex.Message; }
             panel.Children.Add(Note(spend, SettingsTheme.Faint));
             var notice = SettingsTheme.Small("", SettingsTheme.Bad);
             var stock = SettingsTheme.Small("", SettingsTheme.Faint);
@@ -155,7 +155,7 @@ namespace LolisChat.Plugin
             panel.Children.Add(Buttons(
                 ("打开参考图", () => OpenFolder(Dir(cfg.ReferenceDir, Path.Combine(work, "参考图")))),
                 ("打开自己的仓库", () => OpenFolder(PaintModule.StockDir(cfg))),
-                ("仓库从头再用一遍", () => { h.StockAgain?.Invoke(); RefreshNotice(); })));
+                ("从头重新使用仓库", () => { h.StockAgain?.Invoke(); RefreshNotice(); })));
             return panel;
         }
 
@@ -176,7 +176,7 @@ namespace LolisChat.Plugin
                 var row = (Panel)Buttons((open, () => OpenFolder(where().Home)));
                 if (left > 0)
                 {
-                    var bring = SettingsTheme.Button("从桌面搬过来");
+                    var bring = SettingsTheme.Button("从桌面移过来");
                     bring.Margin = new Thickness(0, 0, 8, 4);
                     bring.Click += async (_, __) =>
                     {
@@ -185,13 +185,13 @@ namespace LolisChat.Plugin
                         {
                             var (moved, stayed) = await System.Threading.Tasks.Task.Run(at.BringOver);
                             Log.Write($"作品：从 {at.Old[0]} 搬了 {moved} 个到 {at.Home}，留下 {stayed} 个");
-                            v.Toast(stayed == 0 ? $"搬好了 {moved} 个文件" : $"搬了 {moved} 个，{stayed} 个没动，请检查占用、同名文件或目录链接", undo: false, error: moved == 0);
+                            v.Toast(stayed == 0 ? $"已移动 {moved} 个文件" : $"已移动 {moved} 个，{stayed} 个没有移动，请检查占用、同名文件或目录链接", undo: false, error: moved == 0);
                             Draw();
                         }
                         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                         {
                             bring.IsEnabled = true;
-                            v.Toast("没搬完，请检查文件夹后重试", undo: false, error: true);
+                            v.Toast("没有全部移动，请检查文件夹后重试", undo: false, error: true);
                         }
                     };
                     row.Children.Add(bring);
@@ -212,15 +212,15 @@ namespace LolisChat.Plugin
             var h = v.Host;
             var file = TextFile(v, "paint_prompt.txt", "绘画提示词", 8, false, "# 开头的行不发；{idea} 她想画的、{time} 时刻、{season} 季节");
             var write = SettingsTheme.Button("看参考图，写风格提示词");
-            write.ToolTip = "最多看 6 张参考图（每张调一次看图模型），再调一次对话模型；写好填进上面的框，满意再点保存";
+            write.ToolTip = "最多查看 6 张参考图（每张请求一次看图模型），再请求一次对话模型。写好后填入上面的框，满意再点保存";
             var tip = SettingsTheme.Small("", SettingsTheme.Faint);
             tip.Margin = new Thickness(0, 4, 0, 0);
             object label = write.Content;
-            const string PutIn = "把写好的放进框里";
+            const string PutIn = "把生成的内容填入框中";
             if (_styleReady != null)
             {
                 write.Content = PutIn;
-                tip.Text = "上次她写好的还留着，点按钮放进上面的框，不用重写。";
+                tip.Text = "上次生成的内容仍在，点按钮即可填入框中，不用重新生成。";
             }
             void Put(string text)
             {
@@ -228,29 +228,29 @@ namespace LolisChat.Plugin
                 if (!file.Alive()) return;   // 写的时候换了页：这个框已经不在了，先留着，回到这一页再放
                 write.Content = PutIn;
                 tip.Foreground = SettingsTheme.Faint;
-                tip.Text = "她写好了。框里有你没存的字，在最上面选一下；先留着也行，想用再点这个按钮，不用重写。";
+                tip.Text = "已经写好了。框里有还没保存的内容，请在最上面选择。也可以先留着，想用时再点这个按钮，不用重新写。";
                 file.Replace(text, () =>
                 {
                     _styleReady = null;
                     write.Content = label;
-                    tip.Text = "写好了，已经填进上面的框（还没保存）。满意就点「保存」，不满意点「还原」。";
+                    tip.Text = "已经写好，填进了上面的框（还没有保存）。满意请点「保存」，不满意请点「还原」。";
                 }, null);
             }
             write.Click += async (_, __) =>
             {
                 if (_styleReady != null) { Put(_styleReady); return; }
-                if (h.WritePaintStyle == null) { tip.Text = "画画模块没启动，看看日志"; return; }
+                if (h.WritePaintStyle == null) { tip.Text = "画画模块未启动，请查看日志"; return; }
                 write.IsEnabled = false;
                 tip.Foreground = SettingsTheme.Faint;
-                tip.Text = "在看参考图，一张十几秒…";
+                tip.Text = "正在分析参考图，每张约十几秒…";
                 try
                 {
                     var writing = _styleWriting ??= h.WritePaintStyle();
                     var (ok, text) = await writing;
                     if (ok) Put(text);
-                    else { tip.Foreground = SettingsTheme.Bad; tip.Text = "没写成：" + text; }
+                    else { tip.Foreground = SettingsTheme.Bad; tip.Text = "没有写成：" + text; }
                 }
-                catch (Exception ex) { tip.Foreground = SettingsTheme.Bad; tip.Text = "没写成：" + ex.Message; Log.Write("设置页：写风格提示词失败 " + ex); }
+                catch (Exception ex) { tip.Foreground = SettingsTheme.Bad; tip.Text = "没有写成：" + ex.Message; Log.Write("设置页：写风格提示词失败 " + ex); }
                 finally { _styleWriting = null; write.IsEnabled = true; }
             };
             var panel = new StackPanel();
@@ -273,7 +273,7 @@ namespace LolisChat.Plugin
             row.Children.Add(SettingsTheme.Body($"{like:0} / {max:0}"));
             var panel = new StackPanel();
             panel.Children.Add(row);
-            panel.Children.Add(Note($"等级 {s.Level}（好感度上限随等级涨）"));
+            panel.Children.Add(Note($"等级 {s.Level}（好感度上限随等级提升）"));
             return panel;
         }
     }

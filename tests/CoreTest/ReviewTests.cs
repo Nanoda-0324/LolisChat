@@ -86,13 +86,13 @@ internal static class ReviewTests
         HttpClient.DefaultProxy = new WebProxy();   // 测试只连本机，别走系统代理
         async Task<(bool ok, string text)> Try(string status, string body) => await ModelApi.CheckModelAsync(ServeOnce(status, body), "k", "gpt-image-x", default);
         var r = await Try("200 OK", "{\"data\":[{\"id\":\"gpt-image-x\"},{\"id\":\"b\"}]}");
-        check(r.ok && r.text.StartsWith("通了") && r.text.Contains("gpt-image-x"), "都对：" + r.text);
+        check(r.ok && r.text.StartsWith("已连通") && r.text.Contains("gpt-image-x"), "都对：" + r.text);
         r = await Try("200 OK", "{\"data\":[{\"id\":\"b\"}]}");
-        check(!r.ok && r.text.Contains("模型列表里没有") && !r.text.Contains("密钥") && r.text.Contains("拉取模型"), "模型不在列表里：" + r.text);
+        check(!r.ok && r.text.Contains("模型列表里没有") && !r.text.Contains("密钥") && r.text.Contains("抓取模型"), "模型不在列表里：" + r.text);
         r = await Try("200 OK", "{\"data\":[]}");
         check(r.ok && r.text.Contains("试画一张"), "列表是空的：" + r.text);
         r = await Try("401 Unauthorized", "{\"error\":{\"message\":\"无效的令牌\"}}");
-        check(!r.ok && r.text.Contains("密钥没通过") && r.text.Contains("无效的令牌"), "密钥不对：" + r.text);
+        check(!r.ok && r.text.Contains("密钥没有通过验证") && r.text.Contains("无效的令牌"), "密钥不对：" + r.text);
         r = await Try("401 Unauthorized", "");
         check(!r.ok && r.text.EndsWith("HTTP 401"), "报错没说明：" + r.text);
         r = await Try("404 Not Found", "<html>nginx</html>");
@@ -104,7 +104,7 @@ internal static class ReviewTests
         var free = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
         free.Start(); int port = ((IPEndPoint)free.LocalEndpoint).Port; free.Stop();
         r = await ModelApi.CheckModelAsync($"http://127.0.0.1:{port}/v1", "k", "m", default);
-        check(!r.ok && r.text.StartsWith("不通"), "连不上：" + r.text);
+        check(!r.ok && r.text.StartsWith("测试未通过"), "连不上：" + r.text);
     }
 
     // ---------------- 密钥加密存放 ----------------
@@ -204,7 +204,7 @@ internal static class ReviewTests
             r = await Send();
             check(r.Message.Content == "bak.test" && r.Profile == "官方" && net.Hosts.Count(h => h == "main.test") == 3, "连着三次不通：这次走备用，记账记备用那份");
             check(used.ApiKey == "k2" && used.Model == "b" && used.EffortStyle == "deepseek" && used.MaxTokens == 77 && main.ApiKey == "k1", "备用只换接口，别的参数照旧，主配置不动");
-            check(states.SequenceEqual(new[] { LineGuard.Line.Backup }) && line.Text() == "「中转」12:00 起连不上（连接被重置），先用「官方」", "状态：" + line.Text());
+            check(states.SequenceEqual(new[] { LineGuard.Line.Backup }) && line.Text() == "「中转」12:00 起无法连接（连接被重置），暂时使用「官方」", "状态：" + line.Text());
             net.Hosts.Clear(); now = now.AddMinutes(4); await Send();
             check(net.Hosts.SequenceEqual(new[] { "bak.test" }), "5 分钟内直接走备用，不让他等");
             net.Hosts.Clear(); now = now.AddMinutes(2); await Send();
@@ -229,12 +229,12 @@ internal static class ReviewTests
 
             Fresh(); net.On = h => throw new HttpRequestException("断网");
             var ex2 = await Fails();
-            check(ex2 is HttpRequestException && ex2.Message.Contains("「中转」连不上") && ex2.Message.Contains("备用「官方」也不行") && line.Current == LineGuard.Line.Down, "都不通：说清楚两条都试过");
+            check(ex2 is HttpRequestException && ex2.Message.Contains("「中转」无法连接") && ex2.Message.Contains("备用「官方」也无法连接") && line.Current == LineGuard.Line.Down, "都不通：说清楚两条都试过");
             net.Hosts.Clear(); net.On = h => FakeNet.Say(h); r = await Send();
             check(r.Message.Content == "main.test" && line.Current == LineGuard.Line.Ok, "都不通之后，下一次照样先试主线路");
 
             Fresh(backup: false); net.On = h => throw new HttpRequestException("断网");
-            check((await Fails())?.Message == "「中转」连不上（断网）" && line.Text().Contains("没设备用线路"), "没设备用：直接报主线路的错");
+            check((await Fails())?.Message == "「中转」无法连接（断网）" && line.Text().Contains("没有设置备用线路"), "没设备用：直接报主线路的错");
 
             Fresh(); using (var cts = new CancellationTokenSource())
             {
@@ -411,7 +411,7 @@ internal static class ReviewTests
         var ps = new[] { new ModelProfile { Name = "空的", Model = "deepseek-flash", BaseUrl = "https://x" }, new ModelProfile { Name = "官方", Model = "deepseek-flash", BaseUrl = "https://ds.test", ApiKey = "d" } };
         check(SeeImageTool.Route(cur, "deepseek-flash", ps).Profile == "官方" && SeeImageTool.Route(cur, "", ps) == cur && SeeImageTool.Route(cur, "qwen-vl", ps) is var q && q.Model == "qwen-vl" && q.ApiKey == "r", "看图：模型在哪份档案就走哪份");
 
-        foreach (var (js, want) in new[] { ("{\"choices\":[]}", "接口没返回内容"), ("{\"error\":{\"message\":\"余额不足\"}}", "余额不足") })
+        foreach (var (js, want) in new[] { ("{\"choices\":[]}", "接口没有返回内容"), ("{\"error\":{\"message\":\"余额不足\"}}", "余额不足") })
         {
             string msg = null; try { DeepSeekClient.ParseResponse(js); } catch (Exception ex) { msg = ex.Message; }
             check(msg?.Contains(want) == true, "空结果报人话：" + msg);

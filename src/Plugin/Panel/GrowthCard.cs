@@ -50,8 +50,8 @@ namespace LolisChat.Plugin
             AddWords();
             AddSteps();
             if (_rows.Children.Count == 0) return null;
-            if (_view.Partial) _rows.Children.Add(Gap(SettingsTheme.Small("有几个月的记录没读出来，数会偏少。", SettingsTheme.Faint), 8));
-            return PanelParts.Card("成长", (_days > 0 ? $"认识第 {_days} 天。" : "") + (_skills.Length > 0 ? "画画、研究做一件算 1 分，你点的 ♥ 一个算 2 分。" : ""), _rows);
+            if (_view.Partial) _rows.Children.Add(Gap(SettingsTheme.Small("有几个月的记录无法读取，数量可能偏少。", SettingsTheme.Faint), 8));
+            return PanelParts.Card("成长", (_days > 0 ? $"认识第 {_days} 天。" : "") + (_skills.Length > 0 ? "画画、研究每完成一件计 1 分，你点的每个 ♥ 计 2 分。" : ""), _rows);
         }
 
         /// <summary>画画、研究的一行：现在哪一档、做了几件、离下一档还差多少。</summary>
@@ -99,7 +99,7 @@ namespace LolisChat.Plugin
         {
             var known = _view.Practices.Where(p => p.Level > 0).ToList();
             if (known.Count == 0) return;
-            _rows.Children.Add(Head("做熟了的事", _hide == null ? "说到时她知道自己熟不熟。" : "不想让她提哪样，点一下。"));
+            _rows.Children.Add(Head("做熟练的事", _hide == null ? "聊到这些时，她知道自己是否熟练。" : "不想让她提起哪件事，点一下即可。"));
             foreach (var level in known.Where(p => !Hidden(p)).GroupBy(p => p.Level))
             {
                 var chips = new WrapPanel();
@@ -112,7 +112,7 @@ namespace LolisChat.Plugin
             }
             if (!known.Any(Hidden)) return;
             var off = new WrapPanel { Margin = new Thickness(0, 6, 0, 0), Children = { SettingsTheme.Small("她不提的：", SettingsTheme.Faint) } };
-            foreach (var p in known.Where(Hidden)) off.Children.Add(Click(SettingsTheme.Small(p.Name + "　", SettingsTheme.SubText), "点一下放回去", () => _hide?.Invoke(p.Key, false)));
+            foreach (var p in known.Where(Hidden)) off.Children.Add(Click(SettingsTheme.Small(p.Name + "　", SettingsTheme.SubText), "点击恢复", () => _hide?.Invoke(p.Key, false)));
             _rows.Children.Add(off);
         }
 
@@ -120,11 +120,11 @@ namespace LolisChat.Plugin
 
         private Border Tag(Practice p)
         {
-            string next = p.Next is { } n ? "\n" + string.Join("、", new[] { p.Times < n.Times ? $"再做 {n.Times - p.Times} 回" : null, p.Days < n.Days ? $"再有 {n.Days - p.Days} 天做过" : null }.OfType<string>()) + $"，就到「{n.Word}」" : "";
-            var chip = SettingsTheme.Chip(p.Name, p.Level > Practices.Known ? SettingsTheme.PaleGold : SettingsTheme.BlueGray, $"做过 {p.Times} 回，前后 {p.Days} 天；第一回 {Date(p.First)}，最近 {Date(p.Last)}{next}");
+            string next = p.Next is { } n ? "\n" + string.Join("、", new[] { p.Times < n.Times ? $"再做 {n.Times - p.Times} 次" : null, p.Days < n.Days ? $"再有 {n.Days - p.Days} 天做过" : null }.OfType<string>()) + $"，就到「{n.Word}」" : "";
+            var chip = SettingsTheme.Chip(p.Name, p.Level > Practices.Known ? SettingsTheme.PaleGold : SettingsTheme.BlueGray, $"做过 {p.Times} 次，前后 {p.Days} 天。第一次 {Date(p.First)}，最近一次 {Date(p.Last)}{next}");
             chip.Margin = new Thickness(0, 0, 6, 6);
             if (_hide == null || p.Level < Practices.Known) return chip;   // 会一点的本来就不提
-            return Menu(chip, $"以后别提「{p.Name}」", () => _hide(p.Key, true));
+            return Menu(chip, $"以后不再提「{p.Name}」", () => _hide(p.Key, true));
         }
 
         /// <summary>点一下弹出一项菜单。</summary>
@@ -145,11 +145,11 @@ namespace LolisChat.Plugin
         private void AddWords()
         {
             if (_view.Words.Count == 0) return;
-            _rows.Children.Add(Head("你们之间的话", _forget == null ? "只有你们俩懂。" : "只有你们俩懂；不想要哪句，点一下。"));
+            _rows.Children.Add(Head("你们之间的话", _forget == null ? "只有你们俩懂。" : "只有你们俩懂。不想保留哪一句，点一下即可忘掉。"));
             var chips = new WrapPanel();
             foreach (var w in _view.Words)
             {
-                var chip = SettingsTheme.Chip(w.Say, SettingsTheme.GrayPink, $"{w.Mean}\n{Date(w.Days[0])} 来的");
+                var chip = SettingsTheme.Chip(w.Say, SettingsTheme.GrayPink, $"{w.Mean}\n{Date(w.Days[0])} 记下");
                 chip.Margin = new Thickness(0, 0, 6, 6);
                 chips.Children.Add(_forget == null ? chip : Menu(chip, $"忘掉「{w.Say}」", () => _forget(w.Say)));
             }

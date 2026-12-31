@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using LolisChat.Core;
@@ -9,7 +10,13 @@ namespace LolisChat.Features.Dialogue
     /// <summary>正有一轮在跑，这一轮没开始。</summary>
     public sealed class AgentBusyException : InvalidOperationException
     {
-        public AgentBusyException() : base("上一轮还没说完。") { }
+        public AgentBusyException() : base("上一轮回复还没有结束。") { }
+    }
+
+    /// <summary>他的话还没说完，这一轮收回了：当没发生过，历史里不留，也不发 TurnCompleted（见 <see cref="TalkQueue"/>）。</summary>
+    public sealed class TurnTakenBackException : OperationCanceledException
+    {
+        public TurnTakenBackException() : base("这一轮收回了。") { }
     }
 
     /// <summary>
@@ -51,7 +58,10 @@ namespace LolisChat.Features.Dialogue
             _client = client; _tools = tools; _history = history; _prompt = prompt; _ledger = ledger; _cfg = cfg; _events = events;
         }
 
-        public bool Busy => _gate.CurrentCount == 0;
+        public bool Busy => Held || _gate.CurrentCount == 0;
+        /// <summary>他的话收到了，正等他说完（<see cref="TalkQueue"/>）：还没开始跑，别处也当她在忙。他那一轮一开始就放下。</summary>
+        internal bool Held { get => _held; set => _held = value; }
+        private volatile bool _held;
         /// <summary>正在跑的那一轮的标签（null = 他打字发起的，或者没在跑）。聊天记录「她在想…」用来跳过自理那种后台轮。</summary>
         public string CurrentTag { get; private set; }
         /// <summary>她现在手上在做什么（表现模块挂，读缓存、不切线程）：记在她每句话上，给聊天记录看。</summary>
@@ -188,12 +198,16 @@ namespace LolisChat.Features.Dialogue
         /// 这一轮没成的话，整条都不留（留着就是一条没有回答的空消息）。
         /// </param>
         /// <param name="wait">正有一轮在跑时：true = 排着等它结束；false = 抛 AgentBusyException。</param>
-        /// <param name="lines">他发来的那几条（原话和附注分开）；系统发起的不用给。</param>
+        /// <param name="lines">他发来的那几条（原话和附注分开）；系统发起的不用给。给了的，取消就是整轮收回，抛 <see cref="TurnTakenBackException"/>。</param>
         /// <param name="receipt">不为空：跑成了先不算数，等 <see cref="Settle"/>（见 <see cref="TurnReceipt"/>）。</param>
         public async Task<string> RunTurnAsync(string userText, string stateLine, CancellationToken ct, string tag = null, string historyText = null, bool wait = false, TurnReceipt receipt = null, IReadOnlyList<UserLine> lines = null)
         {
             if (historyText != null) historyText = Who.T(historyText);   // 系统发起的那轮在历史里的占位句：称呼按设置换
-            if (!await _gate.WaitAsync(wait ? Timeout.Infinite : 0, ct).ConfigureAwait(false)) throw new AgentBusyException();
+            bool his = lines != null && !KeepPartialOnCancel, back = false;
+            if (!wait && Held) throw new AgentBusyException();
+            try { if (!await _gate.WaitAsync(wait ? Timeout.Infinite : 0, ct).ConfigureAwait(false)) throw new AgentBusyException(); }
+            catch (OperationCanceledException) when (his) { throw new TurnTakenBackException(); }
+            if (his) Held = false;
             // 先有 Turn 再换标签：别处看见标签是「主动搭话」时，Turn 已经是这一轮的了
             Turn = new TurnContext(tag, lines) { PresentedState = stateLine };
             CurrentTag = tag;
@@ -219,11 +233,16 @@ namespace LolisChat.Features.Dialogue
                 done = true;
                 return reply;
             }
+            catch (Exception) when (his && ct.IsCancellationRequested)
+            {
+                back = Held = true;   // 马上要合起来重发：中间别让她自己开口插进来
+                throw new TurnTakenBackException();
+            }
             finally
             {
                 // 出错/取消：丢掉本轮半截的 assistant/tool，免得下次请求带着没配对的 tool_calls。
-                // 他说的那句留着；系统发起的（historyText 不为空）连那条也不留
-                if (!done && userIndex >= 0) _history.TruncateAfter(historyText != null ? userIndex - 1 : userIndex);
+                // 他说的那句留着；系统发起的（historyText 不为空）、收回的连那条也不留
+                if (!done && userIndex >= 0) _history.TruncateAfter(historyText != null || back ? userIndex - 1 : userIndex);
                 if (done && historyText != null && userIndex >= 0 && userIndex < _history.Messages.Count)
                     _history.Replace(userIndex, Msg.User(PromptAssembler.ComposeUser(stateLine, historyText)));
                 _history.StripReasoning();
@@ -240,7 +259,7 @@ namespace LolisChat.Features.Dialogue
                 Turn = null;
                 _gate.Release();
                 // 放在释放之后：订阅者里要是想马上再跑一轮，不会撞上自己
-                if (!deferred) _events?.RaiseTurnCompleted(info);
+                if (!deferred && !back) _events?.RaiseTurnCompleted(info);
             }
         }
 
@@ -288,7 +307,9 @@ namespace LolisChat.Features.Dialogue
 
             _turnToolCalls = 0;
             _tone = null;
-            _history.Add(Msg.User(PromptAssembler.ComposeUser(stateLine, userText)));
+            var asked = Msg.User(PromptAssembler.ComposeUser(stateLine, userText));
+            if (Turn.Lines.Count > 1) asked.Cuts = Turn.Lines.Select(l => l.ForModel.Length).ToList();
+            _history.Add(asked);
             setUserIndex(_history.Messages.Count - 1);
 
             HashSet<string> active = cfg.LeanTools && ToolGate != null ? ToolGate.Begin(userText) : null;
@@ -300,7 +321,7 @@ namespace LolisChat.Features.Dialogue
                 var msgs = _prompt.Build(_history.Messages, cfg.LeanContext, cfg.LeanToolChars);
                 string shape = Composition(msgs, defs);
                 var res = await _client.SendStepAsync(route, msgs, defs, ct, Stream,
-                    d => Fire(() => ContentDelta?.Invoke(d)), r => Fire(() => ReasoningDelta?.Invoke(r)), onSent).ConfigureAwait(false);
+                    d => Fire(() => ContentDelta?.Invoke(d)), r => Fire(() => ReasoningDelta?.Invoke(r)), onSent, tag).ConfigureAwait(false);
                 _ledger?.Record(res, tag);
                 Log.Write($"请求组成（{tag ?? "聊天"}{(step > 0 ? " 第" + (step + 1) + "步" : "")}{(res.Profile != null && res.Profile != cfg.Profile ? "，走备用「" + res.Profile + "」" : "")}）：{shape}｜实际输入 {res.Usage?.Prompt} token");
                 _history.Add(res.Message);
@@ -309,6 +330,7 @@ namespace LolisChat.Features.Dialogue
 
                 if (!res.Message.HasToolCalls)
                 {
+                    if (res.Shortfall is string cut) { LastEnd = TurnEnd.Unfinished; Log.Write($"这一轮没写完（{tag ?? "聊天"}）：{cut}"); }
                     if (Pics)
                     {
                         // 没说能发的、名字对不上的：记号照样去掉，图不发
@@ -336,6 +358,7 @@ namespace LolisChat.Features.Dialogue
                 {
                     ct.ThrowIfCancellationRequested();
                     Fire(() => ToolStarted?.Invoke(call.Name));
+                    ct.ThrowIfCancellationRequested();   // 正好在这当口收回的：还没动手，来得及（往后就不收回了，见 TalkQueue）
                     Fire(() => ToolCallStarted?.Invoke(call));
                     var sw = System.Diagnostics.Stopwatch.StartNew();
                     string output;

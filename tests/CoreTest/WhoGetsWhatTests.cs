@@ -57,7 +57,7 @@ internal static partial class Program
         }
         Check(await Go("https://a.example/s?302https://b.example/x", "X-Subscription-Token") == ("GET https://a.example/s", 302), "带着密钥头：不跟到别家，把 302 交回去");
         Check(await Go("https://a.example/s?307https://b.example/x", body: true) == ("POST https://a.example/s 带内容", 307), "带着内容：不跟到别家");
-        Check(words.Contains("让转去 b.example") && ConnectTrouble.Explain("不通：HTTP 307 " + words)?.why.Contains("地址是不是换了") == true, "…报错里说得出让转去哪家：" + words);
+        Check(words.Contains("让转去 b.example") && ConnectTrouble.Explain("不通：HTTP 307 " + words)?.why.Contains("地址是否有变动") == true, "…报错里说得出让转去哪家：" + words);
         var wrapped = new HttpRequestException($"「名字很长很长的一条线路档案」连不上（HTTP 302 {words}）", null, System.Net.HttpStatusCode.Found);
         Check(wrapped.Message.Length > 60 && LineGuard.Reason(wrapped).Contains("让转去 b.example"), "…档案名再长，这句也不缩掉");
         await Go("https://a.example/s?302https://a.example:8443/x", body: true);
@@ -131,10 +131,10 @@ internal static partial class Program
         PaintRoute Go(PaintConfig c, LolisConfig chat, ModelProfile[] all, string key = "", string? other = null) => PaintLogic.Route(c, chat, all, _ => (key, other));
 
         // 默认：什么都没另配，不拿聊天的密钥去画
-        Check(Go(new PaintConfig(), relay, both) is { Key: "", Why: string why } && why.Contains("没单独配绘画接口"), "没另配绘画接口：不画，不花聊天那边的钱");
+        Check(Go(new PaintConfig(), relay, both) is { Key: "", Why: string why } && why.Contains("没有单独设置绘画接口"), "没另配绘画接口：不画，不花聊天那边的钱");
         Check(Go(new PaintConfig(), ds, dsOnly).Why.Contains("api.deepseek.com"), "只接了 DeepSeek：说清它不支持出图");
 
-        // 打开「没另配时，用对话的接口画」
+        // 打开「未单独配置时，用对话的接口画画」
         var follow = new PaintConfig { FollowChat = true };
         Check(Go(follow, relay, both) is { Key: "k-relay", Why: null, Endpoint: "https://relay.example.com/v1/images/generations" }, "他点了头：用聊天那份");
         Check(Go(follow, ds, both) is { Key: "", Why: string hint } && hint.Contains("「中转」") && hint.Contains("relay.example.com"), "聊天在 DeepSeek、另有一份能画的：他没指定过，不拿来用，告诉他怎么指定");
@@ -145,7 +145,7 @@ internal static partial class Program
 
         // 另填了地址
         var own = new PaintConfig { Endpoint = "https://img.example.com/v1" };
-        Check(Go(own, relay, both).Why.Contains("单独填密钥") && Go(own, relay, both, key: "img-own") is { Key: "img-own", Why: null }, "另填了别家的地址：不借聊天的密钥，要单独填");
+        Check(Go(own, relay, both).Why.Contains("单独填写密钥") && Go(own, relay, both, key: "img-own") is { Key: "img-own", Why: null }, "另填了别家的地址：不借聊天的密钥，要单独填");
         foreach (var chat in new[] { relay, ds })
             Check(Go(new PaintConfig { Endpoint = "https://relay.example.com" }, chat, both) is { Key: "k-relay", Why: null }, $"填了地址、档案里有这一家（聊天在{chat.Profile}）：用那份的密钥");
     }

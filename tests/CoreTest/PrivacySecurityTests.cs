@@ -101,7 +101,7 @@ internal static partial class Program
         string c6 = Diagnosis.Scrub("[2026-12-19 10:00:00] 工作台：没切到「私密项目」（当前项目的记录存不上）：boom");
         string c7 = Diagnosis.Scrub("[2026-12-19 10:00:00] 斜杠指令：危险命令没让跑 rm -rf D:\\secret");
         string c8 = Diagnosis.Scrub("[2026-12-19 10:00:00] 工作台：切到项目「报错排查」（D:\\Clients\\SecretApp，记录 3 条）");
-        string c9 = Diagnosis.Scrub("[2026-12-19 10:00:00] 斜杠指令：/清理 → 安静 60 分钟 → 跑命令 rm -rf D:\\secret；她说「好」");
+        string c9 = Diagnosis.Scrub("[2026-12-19 10:00:00] 斜杠指令：/清理 → 安静 60 分钟 → 跑命令 rm -rf D:\\secret；她说「好」"), c10 = Diagnosis.Scrub("[2026-12-19 10:00:00] 斜杠指令：/清理 → 安静 60 分钟 → 执行命令 rm -rf D:\\secret；她说「好」");
         Check(c1.Contains("run_command：退出码 1（命令已遮）") && !c1.Contains("curl") && !c1.Contains("secret123456"), "run_command 退出码：只留类别和结果");
         Check(c2.Contains("run_command：超时（命令已遮）") && !c2.Contains("Get-Content") && !c2.Contains("pw.txt"), "run_command 超时：只留类别和结果");
         Check(c3.Contains("run_command：命中「递归删除」，问他（命令已遮）") && !c3.Contains("D:\\secret"), "run_command 命中确认：遮掉命令正文");
@@ -110,7 +110,7 @@ internal static partial class Program
         Check(c6.Contains("工作台：没切到「…」") && !c6.Contains("私密项目"), "工作台项目名：短名也遮掉");
         Check(c7.Contains("斜杠指令：危险命令没让跑（命令已遮）") && !c7.Contains("D:\\secret"), "斜杠指令危险命令：遮掉命令正文");
         Check(c8.Contains("工作台：切到项目「…」（目录已遮，记录 3 条）") && !c8.Contains("报错排查") && !c8.Contains("SecretApp"), "工作台切换项目：项目名和目录都遮掉，保留记录条数");
-        Check(c9.Contains("跑命令（命令已遮）") && !c9.Contains("D:\\secret"), "斜杠指令描述里的跑命令：遮掉命令正文");
+        Check(Array.TrueForAll(new[] { c9, c10 }, c => c.Contains("执行命令（命令已遮）") && !c.Contains("D:\\secret")), "斜杠指令描述里的执行命令（旧日志写的是跑命令）：遮掉命令正文");
 
         // 6. 共用密钥和联系方式规则
         string sec = Diagnosis.Scrub("pem -----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----；ghp_1234567890abcdefghij；AKIAIOSFODNN7EXAMPLE；11010119900101123X；4111 1111 1111 1111；13812345678");
@@ -146,9 +146,9 @@ internal static partial class Program
         var diffLegacy = SearchProviders.Target(new SearchConfig { Provider = SearchProviders.Tavily, Endpoint = "https://evil.example/search" }, "", "tvly-legacy-secret", "https://relay.example/search");
         var sameLegacy = SearchProviders.Target(new SearchConfig { Provider = SearchProviders.Tavily, Endpoint = "https://api.tavily.com/search" }, "", "tvly-legacy-secret", "");
         var ownSearch = SearchProviders.Target(new SearchConfig { Provider = SearchProviders.Tavily, Endpoint = "https://evil.example/search" }, "new-key", "tvly-legacy-secret", "");
-        Check(diffSearch.Provider == SearchProviders.Web && diffSearch.Key == "" && diffSearch.Fallback?.Contains("单独填密钥") == true,
+        Check(diffSearch.Provider == SearchProviders.Web && diffSearch.Key == "" && diffSearch.Fallback?.Contains("单独填写密钥") == true,
             "搜索：tavily.key 默认来源是官方域名，改成别家域名时不发送并提示");
-        Check(diffLegacy.Provider == SearchProviders.Web && diffLegacy.Key == "" && diffLegacy.Fallback?.Contains("单独填密钥") == true,
+        Check(diffLegacy.Provider == SearchProviders.Web && diffLegacy.Key == "" && diffLegacy.Fallback?.Contains("单独填写密钥") == true,
             "搜索：tavily.key 来源是 A 域名时，改成 B 域名不发送");
         Check(sameLegacy.Provider == SearchProviders.Tavily && sameLegacy.Key == "tvly-legacy-secret", "搜索：同域名仍兼容旧版 tavily.key");
         Check(ownSearch.Provider == SearchProviders.Tavily && ownSearch.Key == "new-key", "搜索：单独填了 search.key 则照用");

@@ -180,6 +180,11 @@ internal static partial class Program
         await Do(() => GoPage("概览"));
         await Do(() => Click(Fast()));
         ok(await Ui(() => Kept() && Fast().IsChecked == true), "…在概览拨安静时段：一样不存");
+        root["hours"] = System.Text.Json.Nodes.JsonNode.Parse("""{"profiles":[{"id":"mine","name":"虚构档案","spans":[{"days":10,"from":"09:00","to":"12:00"}]}]}""");
+        File.WriteAllText(path, root.ToJsonString());
+        await Do(() => { Call(store, "Refresh", true); GoPage("概览"); });
+        await Do(() => GoPage("连接与花费"));
+        ok(await Ui(() => { try { return Words(Card()).Contains("虚构档案") && Words(Card()).Contains("未设置时段"); } catch { return false; } }), "星期写成没有的数字：卡片照样显示，那一段不生效");
         File.WriteAllText(path, good);
         await Do(() => { Call(store, "Refresh", true); GoPage("连接与花费"); });
         ok(await Ui(() => !Words(Card()).Contains("档案内容有误")), "…改好以后那句就没了");

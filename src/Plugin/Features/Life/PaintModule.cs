@@ -126,7 +126,7 @@ namespace LolisChat.Plugin
             var cfg = Cfg;
             if (cfg.Source != PaintSource.Model) return null;
             if (Route(cfg).Why is string why)
-                return "当前不会真的画：" + why + "（学画画照常进行；要画请到「连接与花费 · 绘画接口」单独填地址）。";
+                return "当前不会出图：" + why + "（学画画照常进行。要出图，请到「连接与花费 · 绘画接口」单独填写地址）。";
             string lastErr;
             lock (_sync) lastErr = _state?.Value?.LastError;
             return string.IsNullOrEmpty(lastErr) ? null : "上次出图失败：" + lastErr + "（可到「连接与花费 · 绘画接口」检查）。";
@@ -144,9 +144,9 @@ namespace LolisChat.Plugin
             {
                 foreach (var (dir, text) in new[]
                 {
-                    (RefDir(cfg), "这里放你喜欢的画（png / jpg / webp）。\r\n设置 → 她的生活 → 学画画 → 细调里点「看参考图，写风格提示词」，她会看这些画的画风写一份绘画提示词；\r\n学画画时每隔几张也会挑一张来临摹（要绘画接口支持参考图）。"),
-                    (StockDir(cfg), "这里放现成的画（png / jpg / webp）。\r\n设置 → 她的生活 → 学画画 →「她的画」选「预设仓库」后，她每次学完画画就从这里拿一张，当成自己画的举给你看。\r\n按文件名的先后拿，用过的不再拿；想让她越画越好，把名字编成 01、02、03 就行。\r\n画的名字写在文件名里（03_窗边的猫.png），或者旁边放一个同名的 .txt。\r\n「随手画画」画的是涂鸦，单从里面的「涂鸦」文件夹拿。"),
-                    (Path.Combine(StockDir(cfg), PaintStock.DoodleFolder), "这里放简单的小涂鸦（png / jpg / webp）。\r\n她「随手画画」之后从这里拿一张；「学画画」拿的是外面那层的画。规矩和外面一样：按文件名先后拿，用过的不再拿。"),
+                    (RefDir(cfg), "这里放你喜欢的画（png / jpg / webp）。\r\n设置 → 她的生活 → 学画画 → 细调里点「看参考图，写风格提示词」，她会看这些画的画风写一份绘画提示词。\r\n学画画时，每隔几张也会挑一张来临摹（需要绘画接口支持参考图）。"),
+                    (StockDir(cfg), "这里放现成的画（png / jpg / webp）。\r\n设置 → 她的生活 → 学画画 →「她的画」选「预设仓库」后，她每次学完画画就从这里拿一张，当成自己画的举给你看。\r\n按文件名的顺序拿，用过的不再拿。想让她越画越好，可以把文件名编成 01、02、03。\r\n画的名字写在文件名里（03_窗边的猫.png），或者写在旁边同名的 .txt 里。\r\n「随手画画」画的是涂鸦，只从里面的「涂鸦」文件夹拿。"),
+                    (Path.Combine(StockDir(cfg), PaintStock.DoodleFolder), "这里放简单的小涂鸦（png / jpg / webp）。\r\n她「随手画画」之后从这里拿一张。「学画画」用的是上一层文件夹里的画。拿法和上一层一样：按文件名的顺序拿，用过的不再拿。"),
                 })
                 {
                     Directory.CreateDirectory(dir);

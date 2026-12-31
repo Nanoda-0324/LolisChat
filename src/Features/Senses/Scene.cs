@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
 using LolisChat.Core;
 
 namespace LolisChat.Features.Senses
@@ -28,13 +31,24 @@ namespace LolisChat.Features.Senses
             return fullscreen && p.Length > 0 && !p.Equals("explorer", StringComparison.OrdinalIgnoreCase) ? Game : Other;
         }
 
+        /// <summary>认得标题的播放器（进程名）。</summary>
+        public static readonly string[] Players = { "cloudmusic", "QQMusic", "Spotify", "KuGou", "KwMusic", "foobar2000", "AIMP", "MusicBee" };
+
+        /// <summary>程序自己藏着用的窗口，标题里带一串 {编号}，比如网易云的「MediaPlayer SMTC window - {…}」。</summary>
+        private static readonly Regex Inner = new Regex(@"\{[0-9A-Fa-f]{8}-[0-9A-Fa-f-]{27}\}", RegexOptions.Compiled);
+
+        /// <summary>
+        /// 一个播放器的几个窗口标题里，哪个是在放的歌；都不是返回 null。
+        /// 主窗口之外还有桌面歌词、迷你播放器这些，标题不是歌名，挨个看过去就跳过了。
+        /// </summary>
+        public static string SongIn(string process, IEnumerable<string> titles) => titles.Select(t => Song(process, t)).FirstOrDefault(s => s != null);
+
         /// <summary>播放器窗口标题 → 「歌名 - 歌手」；空闲/暂停时的标题（就是播放器名）返回 null，标题设成了显示文件位置的也是（那会带出他的用户名、文件夹）。</summary>
         public static string Song(string process, string title)
         {
-            string p = (process ?? "").ToLowerInvariant(), t = (title ?? "").Trim();
-            if (t.Length == 0 || !t.Contains(" - ") || Txt.HasPath(t)) return null;
-            bool player = p == "cloudmusic" || p == "qqmusic" || p == "spotify" || p == "kugou" || p == "kwmusic" || p == "foobar2000" || p == "aimp" || p == "musicbee";
-            if (!player) return null;
+            string t = (title ?? "").Trim();
+            if (!t.Contains(" - ") || Txt.HasPath(t) || Inner.IsMatch(t)) return null;
+            if (!Players.Contains(process, StringComparer.OrdinalIgnoreCase)) return null;
             return t.Length > 50 ? t.Substring(0, 50) : t;
         }
 

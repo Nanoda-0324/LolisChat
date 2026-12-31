@@ -55,7 +55,7 @@ namespace LolisChat.Plugin
             var head = new DockPanel { LastChildFill = true };
             var titleRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             titleRow.Children.Add(new TextBlock { Text = card.Title, FontSize = SettingsTheme.BodySize + 1.5, FontWeight = FontWeights.SemiBold, Foreground = SettingsTheme.Text });
-            if (card.Costs) titleRow.Children.Add(SettingsTheme.Chip("¥", SettingsTheme.PaleGold, "打开会花钱（按你的模型 / 绘画价格算，受预算管着）"));
+            if (card.Costs) titleRow.Children.Add(SettingsTheme.Chip("¥", SettingsTheme.PaleGold, "开启会产生费用（按你的模型 / 绘画价格计算，受预算限制）"));
             var lead = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
             var inner = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
             // 用不上的整张变淡；还剩一部分的只多写一句（Limits）
@@ -153,7 +153,7 @@ namespace LolisChat.Plugin
                 if (resettable.Count > 0 || _alsoReset.Any(a => a.card == cardKey))
                 {
                     var reset = SettingsTheme.LinkButton("恢复默认", SettingsTheme.Faint);
-                    reset.ToolTip = "这张卡里的项回到默认值（总开关不动）；点错了可以撤销";
+                    reset.ToolTip = "把这张卡片里的项恢复默认值（总开关不变），点错了可以撤销";
                     reset.HorizontalAlignment = HorizontalAlignment.Right;
                     reset.Margin = new Thickness(0, inner.Children.Count > 0 ? 6 : 2, 0, -2);
                     reset.Click += (_, __) => ResetCard(card, resettable);
@@ -211,7 +211,7 @@ namespace LolisChat.Plugin
             }
             Draw();
             _bound.Add(new Bound { Source = source, Refresh = Draw });
-            return LabeledRow(preset.Label, preset.Hint ?? "一档同时改好几项细调；改过细调会显示「自定」", holder, false, false, null, null);
+            return LabeledRow(preset.Label, preset.Hint ?? "选择档位会同时调整多项细调，手动修改细调后显示「自定」", holder, false, false, null, null);
         }
 
         // ---------------- 一行设置 ----------------
@@ -281,7 +281,7 @@ namespace LolisChat.Plugin
                         if (!s.TryParse(tb.Text, out var v, out var why))
                         {
                             tb.BorderBrush = SettingsTheme.Bad;
-                            Toast($"「{s.Label}」{why}，没存", undo: false, error: true);
+                            Toast($"「{s.Label}」{why}，未保存", undo: false, error: true);
                             return;
                         }
                         tb.BorderBrush = SettingsTheme.InputBorder;
@@ -310,10 +310,10 @@ namespace LolisChat.Plugin
             {
                 bool changed = !s.Same(Now(), def);
                 dot.Visibility = changed ? Visibility.Visible : Visibility.Collapsed;
-                dot.ToolTip = "改过 · 默认：" + (s.Display(def) is { Length: > 0 } d ? d : "（空）");
+                dot.ToolTip = "已修改 · 默认：" + (s.Display(def) is { Length: > 0 } d ? d : "（空）");
             }
             Mark();
-            var row = LabeledRow(s.Label, "", editor, below, faint, s.Costs ? "打开会花钱" : null, dot);
+            var row = LabeledRow(s.Label, "", editor, below, faint, s.Costs ? "开启会产生费用" : null, dot);
             var note = (TextBlock)row.Tag;
             void Note()
             {

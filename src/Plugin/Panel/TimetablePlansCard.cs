@@ -10,7 +10,7 @@ using LolisChat.Features.Life;
 
 namespace LolisChat.Plugin
 {
-    /// <summary>「存着的日程」：一套一块，能套用到一批日子、编辑、照着抄一套、删。每块是常驻的，刷新时不动他正在填的。</summary>
+    /// <summary>「已保存的日程」：一套一块，能套用到一批日子、编辑、照着抄一套、删。每块是常驻的，刷新时不动他正在填的。</summary>
     internal sealed class TimetablePlansCard : StackPanel
     {
         private readonly TimetableFace _face;
@@ -37,7 +37,7 @@ namespace LolisChat.Plugin
             var plans = _face.State.Plans;
             _top.Children.Clear();
             if (TimetableParts.Undo(_face) is { } undo) _top.Children.Add(undo);
-            if (plans.Count == 0) _top.Children.Add(SettingsTheme.Small("还没有。新建一套，再套用到想要的日子。"));
+            if (plans.Count == 0) _top.Children.Add(SettingsTheme.Small("还没有日程。新建一套，再套用到需要的日期。"));
             foreach (int gone in _blocks.Keys.Where(id => plans.All(p => p.Id != id)).ToList())
             {
                 _list.Children.Remove(_blocks[gone]);
@@ -104,7 +104,7 @@ namespace LolisChat.Plugin
             label.VerticalAlignment = VerticalAlignment.Center;
             label.Margin = new Thickness(0, 0, 8, 0);
             foreach (UIElement x in new UIElement[] { label, _name, _nameSaid, _where }) line.Children.Add(x);
-            _editor = new TimetableEditor(face, "加一条", () => TimetablePlace.In(_id));
+            _editor = new TimetableEditor(face, "添加一条", () => TimetablePlace.In(_id));
             foreach (UIElement x in new UIElement[] { line, _rows, _editor }) _edit.Children.Add(x);
             foreach (UIElement x in new UIElement[] { _head, _apply, _edit }) Children.Add(x);
         }
@@ -130,9 +130,9 @@ namespace LolisChat.Plugin
             var line = new DockPanel();
             var links = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             links.Children.Add(TimetableParts.Link(_apply.Visibility == Visibility.Visible ? "收起套用" : "套用到", "这一套用在哪几天", () => { _span = null; Toggle(_apply); }));
-            links.Children.Add(TimetableParts.Link(Editing ? "收起" : "编辑", "改名字、改每一条", () => Toggle(_edit)));
-            links.Children.Add(TimetableParts.Link("复制", "照着这一套再建一套", () => _copy(_id)));
-            links.Children.Add(TimetableParts.Link("删", "删掉这一套，用着它的日子就空着；能撤销", () => _face.Change(b => b.Drop(_id, _face.Now))));
+            links.Children.Add(TimetableParts.Link(Editing ? "收起" : "编辑", "修改名称和每一条内容", () => Toggle(_edit)));
+            links.Children.Add(TimetableParts.Link("复制", "按这一套再新建一套", () => _copy(_id)));
+            links.Children.Add(TimetableParts.Link("删", "删除这一套，用到它的日期会变为空白，可以撤销", () => _face.Change(b => b.Drop(_id, _face.Now))));
             DockPanel.SetDock(links, Dock.Right);
             line.Children.Add(links);
             var dot = PanelParts.Dot(TimetableParts.ColorOf(p), 10);
@@ -141,7 +141,7 @@ namespace LolisChat.Plugin
             DockPanel.SetDock(dot, Dock.Left);
             line.Children.Add(dot);
             var name = SettingsTheme.Body(p.Name);
-            name.Inlines.Add(new System.Windows.Documents.Run($"　{p.Items.Count} 条 · " + (used == 0 ? "还没用上" : $"用在 {used} 天")) { FontSize = SettingsTheme.SmallSize, Foreground = SettingsTheme.SubText });
+            name.Inlines.Add(new System.Windows.Documents.Run($"　{p.Items.Count} 条 · " + (used == 0 ? "还没有使用" : $"用在 {used} 天")) { FontSize = SettingsTheme.SmallSize, Foreground = SettingsTheme.SubText });
             line.Children.Add(name);
             _head.Children.Add(line);
             var items = p.Items.OrderBy(i => i.At, StringComparer.Ordinal).ToList();
@@ -176,19 +176,19 @@ namespace LolisChat.Plugin
                 b.Click += (_, _) => Apply(id);
                 row.Children.Add(b);
             }
-            var own = SettingsTheme.Button("自己点日子");
+            var own = SettingsTheme.Button("自己选日期");
             own.Margin = new Thickness(0, 4, 8, 0);
             own.Click += (_, _) => { Toggle(_apply); _pickDays(_id); };
             row.Children.Add(own);
             _apply.Children.Add(row);
             if (_span == null) return;
             var ask = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-            var text = SettingsTheme.Small($"{TimetableBook.Spans.First(x => x.id == _span).label}里有 {TimetableBook.Taken(_face.State, _id, TimetableBook.Span(_span, _face.Today))} 天排了别的：");
+            var text = SettingsTheme.Small($"{TimetableBook.Spans.First(x => x.id == _span).label}里有 {TimetableBook.Taken(_face.State, _id, TimetableBook.Span(_span, _face.Today))} 天已有其他安排：");
             text.VerticalAlignment = VerticalAlignment.Center;
             ask.Children.Add(text);
-            ask.Children.Add(TimetableParts.Link("换掉", "这几天也改用这一套", () => Go(false)));
-            ask.Children.Add(TimetableParts.Link("只填空着的", "排了别的日子不动", () => Go(true)));
-            ask.Children.Add(TimetableParts.Link("算了", null, () => { _span = null; FillApply(); }));
+            ask.Children.Add(TimetableParts.Link("替换", "这几天也改用这一套", () => Go(false)));
+            ask.Children.Add(TimetableParts.Link("只填空白日期", "已有安排的日期不变", () => Go(true)));
+            ask.Children.Add(TimetableParts.Link("取消", null, () => { _span = null; FillApply(); }));
             _apply.Children.Add(ask);
         }
 
@@ -210,11 +210,11 @@ namespace LolisChat.Plugin
         private void FillEdit(TimetablePlan p, List<TimetableItem> items, int used)
         {
             if (!_name.IsKeyboardFocused) _name.Text = p.Name;
-            _where.Text = used > 0 ? $"改了，用着它的 {used} 天都跟着变" : "";
+            _where.Text = used > 0 ? $"修改后，使用它的 {used} 天会一起改变" : "";
             _rows.Children.Clear();
             foreach (var i in items)
                 _rows.Children.Add(TimetableParts.Row(_face, i, null, false, _face.Worry(i, items, _face.Today), false,
-                    ("改", "改这一条", () => _editor.Edit(i, "改这一条")), ("删", "不要这一条了", () => _face.Change(b => b.Remove(TimetablePlace.In(_id), i, _face.Now)))));
+                    ("改", "改这一条", () => _editor.Edit(i, "改这一条")), ("删", "删除这一条", () => _face.Change(b => b.Remove(TimetablePlace.In(_id), i, _face.Now)))));
             if (_face.Passes(items, _face.Today) is string passes) _rows.Children.Add(TimetableParts.Warn(passes));
             if (_editor.Editing is { } old && items.All(i => i.Row != old.Row)) _editor.Stop();
         }

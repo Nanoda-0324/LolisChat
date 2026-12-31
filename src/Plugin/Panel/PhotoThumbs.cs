@@ -124,7 +124,7 @@ namespace LolisChat.Plugin
         {
             if (ct.IsCancellationRequested) return;
             if (image != null) tile.Background = new ImageBrush(image) { Stretch = whole ? Stretch.Uniform : Stretch.UniformToFill, AlignmentY = whole ? AlignmentY.Center : AlignmentY.Top };   // 竖图留上半截：脸在上面
-            else tile.Child = new TextBlock { Text = "（图打不开）", FontSize = SettingsTheme.SmallSize, Foreground = SettingsTheme.Faint, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            else tile.Child = new TextBlock { Text = "（图片无法打开）", FontSize = SettingsTheme.SmallSize, Foreground = SettingsTheme.Faint, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         });
     }
 }

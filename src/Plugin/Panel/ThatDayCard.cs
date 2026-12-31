@@ -153,12 +153,12 @@ namespace LolisChat.Plugin
 
         private void Show()
         {
-            if (Day is not DateTime day) { _holder.Content = SettingsTheme.Small("还没有能翻的日子。", SettingsTheme.Faint); return; }
+            if (Day is not DateTime day) { _holder.Content = SettingsTheme.Small("还没有可以查看的日子。", SettingsTheme.Faint); return; }
             try { _holder.Content = Digest(day); }
             catch (Exception ex)
             {
                 Log.Write("回忆册：那天没摆出来 " + ex.Message);
-                _holder.Content = SettingsTheme.Small("这一天没摆出来，看看日志。", SettingsTheme.Faint);
+                _holder.Content = SettingsTheme.Small("这一天的内容无法显示，请查看日志。", SettingsTheme.Faint);
             }
         }
 
@@ -187,8 +187,8 @@ namespace LolisChat.Plugin
             var counts = new List<string>();
             void Count(int n, string what) { if (n > 0) counts.Add(what.Replace("#", n.ToString(CultureInfo.InvariantCulture))); }
             Count(chats, "你说了 # 句");
-            Count(sum.Talks, "她主动找你 # 次");
-            Count(sum.Mutters, "嘀咕 # 句");
+            Count(sum.Talks, "她主动搭话 # 次");
+            Count(sum.Mutters, "自言自语 # 句");
             Count(sum.Paintings, "画了 # 张");
             Count(sum.Research, "笔记 # 篇");
             Count(sum.QuestsDone, "委托完成 # 个");
@@ -198,7 +198,7 @@ namespace LolisChat.Plugin
             if (digest.MusicSessions > 0) counts.Add(Num.Format($"跟着音乐应援 {digest.MusicSessions} 场（{digest.MusicMinutes:0} 分钟）"));
             if (counts.Count > 0) Add(panel, SettingsTheme.Small(string.Join(" · ", counts)), 4);
             var done = digest.Activities;
-            if (done.Count > 0) Add(panel, SettingsTheme.Small("干了：" + string.Join("、", done.Take(8)) + (done.Count > 8 ? $" 等 {done.Count} 件" : "")), 2);
+            if (done.Count > 0) Add(panel, SettingsTheme.Small("做了：" + string.Join("、", done.Take(8)) + (done.Count > 8 ? $" 等 {done.Count} 件" : "")), 2);
             if (digest.Weather != null) Add(panel, SettingsTheme.Small("天气：" + digest.Weather, SettingsTheme.SubText), 2);
             var range = _sample != null ? null : SafeRange(day);
             var mood = DayParts.MoraleLine(range, _host.Morale?.Style ?? MoraleStyle.Persona, sum);

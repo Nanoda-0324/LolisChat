@@ -69,13 +69,17 @@ internal static partial class Program
         Check(ChatPics.Choose(few, null, PicMood.Fine, day, new[] { "一", "二", "三", "四" }, new Random(1)).Select(p => p.Name).OrderBy(n => n).SequenceEqual(new[] { "三", "四" }.OrderBy(n => n)), "刚发过的先不给；解锁得少，只避开一半");
         Check(ChatPics.Choose(Array.Empty<ChatPic>(), "哈哈", PicMood.Fine, day, Array.Empty<string>(), new Random(1)).Count == 0, "一张都没解锁：不给");
         var want = new PicCue(true, Array.Empty<string>(), Array.Empty<string>());
+        var cheers = new[] { Pic("笑", "happy") };
+        foreach (var state in new[] { PicMood.Unwell, PicMood.Asleep })
+            Check(ChatPics.Choose(cheers, "发张开心的表情", state, day, Array.Empty<string>(), new Random(1), PicCues.Read("发张开心的表情")).Count == 0,
+                $"指名但只有不合状态的图，不用它凑数 {state}");
         var meals = new[] { Pic("饭", ChatPics.Topic, "吃饭"), Pic("面", ChatPics.Topic, "吃面") };
         Check(ChatPics.Choose(meals, "发个表情包", PicMood.Fine, day, Array.Empty<string>(), new Random(1)).Count == 0 && ChatPics.Choose(meals, "发个表情包", PicMood.Fine, day, Array.Empty<string>(), new Random(1), want).Count == 2, "他开口要，对得上的没有：手上有什么给什么");
         Check(ChatPics.Choose(meals, "发个表情包", PicMood.Low, day, Array.Empty<string>(), new Random(1), want).Count == 0, "她低落着：不拿不相干的凑数");
 
         Console.WriteLine("[表情图] 他是不是在要");
         string Wrong(string[] said, bool yes, bool just = false) => string.Join("｜", said.Where(t => PicCues.Asked(t, just) != yes));
-        string[] plain = { "发个表情包", "来张表情", "表情图呢", "发几个表情看看", "斗图！", "在吗，给我发个表情包", "想看你的表情包", "换张别的表情包", "特别想看你发表情", "再来一张表情图",
+        string[] plain = { "帮我发个表情包", "替我发张表情", "发个表情包", "来张表情", "表情图呢", "发几个表情看看", "斗图！", "在吗，给我发个表情包", "想看你的表情包", "换张别的表情包", "特别想看你发表情", "再来一张表情图",
             "有表情包吗", "有没有表情包", "你有表情包吗", "你有什么好玩的表情包吗", "整个表情包", "整一张表情", "配个表情", "用表情包回我", "用表情回复我", "表情包", "表情包表情包", "表情包来", "发个梗图", "跟我斗图", "来斗图", "这个表情不错，再来一张表情", "刚才那个再发一张表情", "能不能发个表情包", "发张哭的表情包" };
         string[] others = { "你什么表情", "看他的表情", "发消息给我", "", "别发表情包了", "不要发表情", "刚才那个表情包好丑", "我在做表情包", "同事群里都在斗图", "他给我发了个表情包", "我发个表情包给他", "你发的表情包真好看",
             "看看你的表情", "整理表情包", "我有表情包", "没有表情包", "有个表情包特别好笑", "表情包好可爱", "控制一下你的表情", "表情包来源是哪", "再来一张", "换一张", "来个开心的" };

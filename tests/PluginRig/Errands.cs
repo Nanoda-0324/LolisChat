@@ -183,12 +183,12 @@ internal static partial class Program
         using (File.Open(Path.Combine(_root, "data", "settings.json"), FileMode.Open, FileAccess.Read, FileShare.Read))
         {
             Exception thrown = null;
-            try { await Click("不要了"); } catch (Exception ex) { thrown = ex.GetBaseException(); }
+            try { await Click("取消收藏"); } catch (Exception ex) { thrown = ex.GetBaseException(); }
             bool saved = thrown == null && Favorites(mod) == One + "｜文档站 = https://example.org/docs" && GetField(Get(mod, "Errand"), "_kept") != null;
             Console.WriteLine((saved ? "通过" : "不对") + "  收藏撤销写不进去时保留原项和重试机会，界面无异常 " + thrown?.GetType().Name);
             if (!saved) _wrong++;
         }
-        await Click("不要了");
+        await Click("取消收藏");
         await Step("卡片上点「不要了」，下一轮告诉她", "好了", new[] { "嗯。" }, "", One, b => b.Contains("从收藏里去掉了"));
         await Step("没查过、只说了名字要记：先问是不是", "把样例网盘加到收藏", new[] { Keep("样例网盘", "pan.example.com"), "是 pan.example.com 吗？" }, "", One, b => b.Contains("没核对过"));
         await Step("…他点头：记", "嗯", new[] { Keep("样例网盘", "pan.example.com"), "记好啦。" }, Card, One + "｜样例网盘 = https://pan.example.com");

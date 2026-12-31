@@ -91,7 +91,7 @@ namespace LolisChat.Plugin
         internal static CornerCard Card(List<Nudge> list, DateTime now) => new CornerCard
         {
             Key = CardKey,
-            Head = list.Count == 1 ? "有一个提醒到点了，你当时没看见" : $"有 {list.Count} 个提醒到点了，你当时没看见",
+            Head = list.Count == 1 ? "有一个提醒已到时间，你当时没有看到" : $"有 {list.Count} 个提醒已到时间，你当时没有看到",
             Look = CardLook.Said,
             Direct = true,   // 他自己定的时间：安静一会儿时也补
             Body = () =>

@@ -160,12 +160,12 @@ namespace LolisChat.Kernel.Storage
 
         public static string Word(LegacyAction a) => a switch
         {
-            LegacyAction.Move => "搬家",
+            LegacyAction.Move => "迁移",
             LegacyAction.Settings => "转成设置",
             LegacyAction.Journal => "转成事件簿",
             LegacyAction.Archive => "收进备份区",
-            LegacyAction.Drop => "删掉（调试残留）",
-            LegacyAction.Unknown => "不认识，留在原地",
+            LegacyAction.Drop => "删除（调试残留）",
+            LegacyAction.Unknown => "不认识，留在原处",
             _ => a.ToString(),
         };
 
@@ -257,9 +257,9 @@ namespace LolisChat.Kernel.Storage
             {
                 string target = Path.Combine(root, i.Target!);
                 bool there = i.IsDirectory ? Directory.Exists(target) : File.Exists(target);
-                if (!there) { bad.Add($"{i.Source} 没搬到 {i.Target}"); continue; }
-                if (before.TryGetValue(i.Source, out var print) && Print(target, i.IsDirectory) != print) bad.Add($"{i.Source} 搬过去以后内容对不上");
-                if (i.IsDirectory ? Directory.Exists(Path.Combine(root, i.Source)) : File.Exists(Path.Combine(root, i.Source))) bad.Add($"{i.Source} 旧位置还在");
+                if (!there) { bad.Add($"{i.Source} 没有迁移到 {i.Target}"); continue; }
+                if (before.TryGetValue(i.Source, out var print) && Print(target, i.IsDirectory) != print) bad.Add($"{i.Source} 迁移后内容不一致");
+                if (i.IsDirectory ? Directory.Exists(Path.Combine(root, i.Source)) : File.Exists(Path.Combine(root, i.Source))) bad.Add($"{i.Source} 在旧位置仍然存在");
             }
             return bad;
         }

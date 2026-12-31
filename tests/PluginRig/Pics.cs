@@ -73,7 +73,7 @@ internal static partial class Program
         // ---- 多久发一张，能调 ----
         Set(cfg, "ChatPicGap", 0);
         state = await Turn("哈哈", "[自若]嗯。");
-        Ok(state.Contains("｜这次可以顺手"), "「发过一张后至少隔」调成 0：刚发过，这句照样给她挑", state);
+        Ok(state.Contains("｜这次可以顺手"), "「发过一张后，至少隔几句再发」调成 0：刚发过，这句照样给她挑", state);
         Set(cfg, "ChatPicChance", 0.0); state = await Turn("哈哈哈", "[自若]嗯。");
         Ok(!state.Contains("发图"), "机会调成 0：不给她挑", state);
         Set(cfg, "ChatPicChance", 100.0); Set(cfg, "ChatPicGap", 2);
@@ -128,7 +128,7 @@ internal static partial class Program
         // ---- 小纸条：聊天页中间一张纸 ----
         Call(Get(mod, "Agent"), "AppendTurn", T("LolisChat.Features.Bond.QuestPrompts").GetMethod("NoteStub", Any).Invoke(null, new object[] { "第一次一起听歌" }), "［实况 12-26］", "虚构的主人：\n今天那两首歌，我后来又哼了一下午。\n晚霞的颜色也是边哼边调的，所以橘色多了一点。\n——她", "quest", null);
         await Ui(() => Call(View(), "Refresh"));
-        Grid Paper() => Inside(View()).OfType<Grid>().FirstOrDefault(g => g.ToolTip is string tip && tip.EndsWith("点开去回忆册"));
+        Grid Paper() => Inside(View()).OfType<Grid>().FirstOrDefault(g => g.ToolTip is string tip && tip.EndsWith("点击打开回忆册"));
         Ok(await Ui(() => Paper() is { HorizontalAlignment: HorizontalAlignment.Center } note && Inside(note).OfType<TextBlock>().Any(t => t.Text == "——她" && t.TextAlignment == TextAlignment.Right) && !Inside(View()).OfType<Border>().Any(b => b.HorizontalAlignment == HorizontalAlignment.Left && Inside(b).OfType<TextBlock>().Any(t => t.Text.Contains("哼了一下午")) && b.MaxWidth < 9000)), "小纸条：中间一张纸，落款在右下，不套话框");
         await Snap("小纸条_聊天", View);
 

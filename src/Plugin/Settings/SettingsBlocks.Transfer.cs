@@ -28,10 +28,10 @@ namespace LolisChat.Plugin
             v.OnLeave(armed.Stop);
             reset.Click += (_, __) =>
             {
-                if (!armed.IsEnabled) { reset.Content = "再点一下：所有设置回到默认"; armed.Start(); return; }
+                if (!armed.IsEnabled) { reset.Content = "再点一次：所有设置恢复默认"; armed.Start(); return; }
                 armed.Stop();
                 reset.Content = resetLabel;
-                Replace(v, null, "恢复默认前", "所有设置回到默认了");
+                Replace(v, null, "恢复默认前", "所有设置已恢复默认");
             };
             var row = Buttons(("导出设置", () => Export(v)), ("导入设置", () => Import(v)));
             ((Panel)row).Children.Add(reset);
@@ -54,9 +54,9 @@ namespace LolisChat.Plugin
                 var env = SettingsTransfer.Export(store.Snapshot(), LolisChatPlugin.Version, v.Host.Now);
                 AtomicFile.Write(dlg.FileName, env.ToJsonString(KernelJson.Settings));
                 Log.Write("设置页：导出设置 → " + Path.GetFileName(dlg.FileName));
-                v.Toast("导出了：" + Path.GetFileName(dlg.FileName) + "。分享前请检查手填内容", undo: false);
+                v.Toast("已导出：" + Path.GetFileName(dlg.FileName) + "。分享前请检查手填内容", undo: false);
             }
-            catch (Exception ex) { v.Toast("没导出成：" + ex.Message, undo: false, error: true); }
+            catch (Exception ex) { v.Toast("导出失败：" + ex.Message, undo: false, error: true); }
         }
 
         private static void Import(SettingsView v)
@@ -67,14 +67,14 @@ namespace LolisChat.Plugin
             try
             {
                 root = SettingsTransfer.Import(File.ReadAllText(dlg.FileName), out string error, key => v.Host.Settings.Store.Find(key) != null);
-                if (root == null) { v.Toast("没导入：" + error, undo: false, error: true); return; }
+                if (root == null) { v.Toast("导入失败：" + error, undo: false, error: true); return; }
             }
-            catch (Exception ex) { v.Toast("读不了这个文件：" + ex.Message, undo: false, error: true); return; }
+            catch (Exception ex) { v.Toast("无法读取这个文件：" + ex.Message, undo: false, error: true); return; }
             var missing = v.Host.Settings.Store.Snapshot().Select(kv => kv.Key).Except(root.Select(kv => kv.Key)).ToList();
             string preview = missing.Count > 0 ? "以下节会恢复默认：" + string.Join("、", missing) : "将替换当前设置。";
             if (MessageBox.Show(Window.GetWindow(v), preview + "\n导入前会备份。继续吗？", "导入设置",
                 MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-            Replace(v, root, "导入前", $"导入了 {root.Count} 节设置（{Path.GetFileName(dlg.FileName)}）");
+            Replace(v, root, "导入前", $"已导入 {root.Count} 节设置（{Path.GetFileName(dlg.FileName)}）");
         }
 
         /// <summary>先把现在的 settings.json 存一份进 backups，再整份换掉；换完重画当前页。</summary>
@@ -90,15 +90,15 @@ namespace LolisChat.Plugin
                 string stem = Path.Combine(dir, $"设置-{why}-{now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}");
                 backup = LolisSettings.KeepBeforeReplace(stem, SettingsTransfer.Export(store.Snapshot(), LolisChatPlugin.Version, now));
             }
-            catch (Exception ex) { v.Toast("现在的设置没存上底，先不动：" + ex.Message, undo: false, error: true); return; }
+            catch (Exception ex) { v.Toast("当前设置未能备份，先不做修改：" + ex.Message, undo: false, error: true); return; }
             try
             {
                 v.Host.Settings.ReplaceSettings(root);
                 Log.Write($"设置页：{done}；原来的存在 backups\\{Path.GetFileName(backup)}");
                 v.Open(v.CurrentPage);
-                v.Toast(done + "。原来的存在 backups\\" + Path.GetFileName(backup), undo: false);
+                v.Toast(done + "。原设置已备份至 backups\\" + Path.GetFileName(backup), undo: false);
             }
-            catch (Exception ex) { v.Toast("没换成：" + ex.Message, undo: false, error: true); }
+            catch (Exception ex) { v.Toast("没有替换成功：" + ex.Message, undo: false, error: true); }
         }
     }
 }

@@ -14,7 +14,7 @@ namespace LolisChat.Plugin
 {
     /// <summary>
     /// 月历：每格写着日子、节日、用哪一套日程。点过去的一天去看她那天做了什么；点今天起一个月内的一天，下面显示那天的时刻表。
-    /// 「自己点日子」时先只在月历上画着，点「好了」才一次改完。
+    /// 「自己选日期」时先只在月历上画着，点「好了」才一次改完。
     /// </summary>
     internal sealed class CalendarMonth : StackPanel
     {
@@ -110,7 +110,7 @@ namespace LolisChat.Plugin
         {
             var row = new DockPanel();
             var go = new StackPanel { Orientation = Orientation.Horizontal };
-            var ok = SettingsTheme.Button("好了", primary: true);
+            var ok = SettingsTheme.Button("确定", primary: true);
             ok.IsEnabled = _on.Count + _off.Count > 0;
             ok.Click += (_, _) =>
             {
@@ -119,13 +119,13 @@ namespace LolisChat.Plugin
                 _brush = 0;
                 Refresh();
             };
-            var cancel = SettingsTheme.Button("算了");
+            var cancel = SettingsTheme.Button("取消");
             cancel.Click += (_, _) => { _brush = 0; Refresh(); };
             go.Children.Add(ok);
             go.Children.Add(cancel);
             DockPanel.SetDock(go, Dock.Right);
             row.Children.Add(go);
-            var text = SettingsTheme.Small($"给「{plan.Name}」点日子：点一下用它，再点一下还原。" + (_on.Count + _off.Count == 0 ? "" : $"　选了 {_on.Count} 天" + (_off.Count > 0 ? $"，去掉 {_off.Count} 天" : "")), SettingsTheme.Text);
+            var text = SettingsTheme.Small($"为「{plan.Name}」选日期：点一下套用，再点一下还原。" + (_on.Count + _off.Count == 0 ? "" : $"　选了 {_on.Count} 天" + (_off.Count > 0 ? $"，去掉 {_off.Count} 天" : "")), SettingsTheme.Text);
             text.VerticalAlignment = VerticalAlignment.Center;
             row.Children.Add(text);
             return new Border { Background = SettingsTheme.Tint(TimetableParts.ColorOf(plan), 0.18), CornerRadius = new CornerRadius(6), Padding = new Thickness(12, 6, 4, 6), Margin = new Thickness(0, 0, 0, 8), Child = row };
@@ -147,7 +147,7 @@ namespace LolisChat.Plugin
                 var strip = new Border
                 {
                     Background = SettingsTheme.Tint(tint, past ? 0.14 : 0.3), CornerRadius = new CornerRadius(4), Margin = new Thickness(6, 0, 6, 5), Padding = new Thickness(4, 0, 4, 1),
-                    Child = new TextBlock { Text = plan == null ? $"单排 {extra} 条" : plan.Name + (extra > 0 ? " ＋" : ""), FontSize = 11, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = past ? SettingsTheme.SubText : SettingsTheme.Darken(tint) },
+                    Child = new TextBlock { Text = plan == null ? $"单独安排 {extra} 条" : plan.Name + (extra > 0 ? " ＋" : ""), FontSize = 11, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = past ? SettingsTheme.SubText : SettingsTheme.Darken(tint) },
                 };
                 DockPanel.SetDock(strip, Dock.Bottom);
                 cell.Children.Add(strip);
@@ -201,10 +201,10 @@ namespace LolisChat.Plugin
             var today = _face.Today;
             var until = TimetableBook.Until(_face.State, today);
             var foot = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
-            foot.Children.Add(SettingsTheme.Small("点过去看记录，点以后排日程。"
+            foot.Children.Add(SettingsTheme.Small("点过去的日期查看记录，点之后的日期安排日程。"
                 + (until is { } u ? Num.Format($"日程排到 {u:MM-dd}，最远能排到 {TimetableBook.Last(today):MM-dd}。") : Num.Format($"最远能排到 {TimetableBook.Last(today):MM-dd}。"))));
             if (until is { } end && (end - today).Days <= 3)
-                foot.Children.Add(TimetableParts.Link("照前一周接着往后排", "后面空着的日子，照上一周同一天的那套排到一个月", () => _face.Change(b => b.Extend(_face.Now) > 0 ? null : "没有能接着排的")));
+                foot.Children.Add(TimetableParts.Link("按前一周继续往后排", "后面空着的日期，按上一周同一天的日程排，最多排一个月", () => _face.Change(b => b.Extend(_face.Now) > 0 ? null : "没有可以继续排的日程")));
             return foot;
         }
     }
